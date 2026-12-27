@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { coverageLevels, coverageLocationSchema, validateCoverage } from "./classification";
 
 /** Accept database ISO offsets, then serialize the same instant as UTC. */
 export const publicationTimestamp = z
@@ -20,6 +21,9 @@ export const articleInputSchema = z.object({
     blocks: z.array(z.record(z.string(), z.unknown())).max(2000),
   }),
   category_id: z.string().uuid(),
+  secondary_categories: z.array(z.string().uuid()).max(20).optional(),
+  coverage_level: z.enum(coverageLevels).optional(),
+  locations: z.array(coverageLocationSchema).max(20).optional(),
   location_scope: z.enum(["none", "state", "city"]),
   location_state: z.string().trim().min(1).max(80).nullable(),
   location_city: z.string().trim().min(1).max(80).nullable(),
@@ -35,6 +39,8 @@ export const articleInputSchema = z.object({
   published_at: publicationTimestamp.nullable(),
   tags: z.array(z.string().uuid()).max(50),
   media: z.array(z.string().uuid()).max(100),
+}).superRefine((data,ctx)=>{
+  if(data.coverage_level !== undefined && data.locations !== undefined){ const message=validateCoverage(data.coverage_level,data.locations);if(message)ctx.addIssue({code:"custom",path:["locations"],message});}
 });
 
 const fieldLabels: Record<string, string> = {
@@ -43,6 +49,9 @@ const fieldLabels: Record<string, string> = {
   slug: "Slug",
   excerpt: "Excerpt",
   category_id: "Category",
+  secondary_categories: "Secondary categories",
+  locations: "Coverage locations",
+  coverage_level: "Coverage level",
   location_state: "State",
   location_city: "City",
   seo_title: "SEO title",

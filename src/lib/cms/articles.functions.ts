@@ -5,6 +5,7 @@ import { requireStaff } from "./staff.server";
 import type { Json } from "@/integrations/supabase/types";
 import { validateContent } from "./content";
 import { articleInputSchema } from "./article-input";
+import { normalizeLocations, secondaryCategories } from "./classification";
 import { mediaDeliveryUrl } from "./cloudinary.server";
 
 export const articleOptions = createServerFn({ method: "GET" })
@@ -14,7 +15,7 @@ export const articleOptions = createServerFn({ method: "GET" })
     const [categories, authors, tags] = await Promise.all([
       context.supabase
         .from("categories")
-        .select("id,name_hi,name_en")
+        .select("id,name_hi,name_en,parent_id")
         .eq("is_active", true)
         .limit(200),
       context.supabase
@@ -54,10 +55,14 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
       .neq("id", article.id)
       .limit(2);
     if (translationError) throw new Error("Translation status unavailable.");
+    const [assigned,locations] = await Promise.all([context.supabase.from("article_categories").select("category_id").eq("article_id",data.id),context.supabase.from("article_locations").select("country,state,district,city").eq("article_id",data.id)]);
+    if(assigned.error || locations.error) throw new Error("Article classification unavailable.");
     const { search_vector, ...dto } = article;
     void search_vector;
     return {
       article: dto,
+      secondaryCategories: (assigned.data ?? []).map(c=>c.category_id).filter(id=>id!==article.category_id),
+      locations: (locations.data ?? []).map(l=>({country:l.country,state:l.state??"",district:l.district??"",city:l.city??""})),
       tags: tags?.map((t) => t.tag_id) ?? [],
       translations: translations ?? [],
     };
@@ -79,6 +84,8 @@ export const saveArticle = createServerFn({ method: "POST" })
     if (data.location_scope === "city" && !data.location_city)
       throw new Error("Choose or enter a city.");
     const { tags, media: ignoredMedia, ...article } = data;
+    if(article.secondary_categories) article.secondary_categories=secondaryCategories(article.category_id,article.secondary_categories);
+    if(article.coverage_level && article.locations) article.locations=normalizeLocations(article.coverage_level,article.locations);
     if (article.location_scope === "none") article.location_state = null;
     if (article.location_scope !== "city") article.location_city = null;
     const media = validateContent(article.content.blocks);

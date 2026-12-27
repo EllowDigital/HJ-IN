@@ -1,3 +1,4 @@
+import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, useNavigate, redirect } from "@tanstack/react-router";
 import { Search } from "lucide-react";
@@ -17,7 +18,9 @@ import { absoluteSiteUrl } from "@/lib/site-url";
 export const Route = createFileRoute("/search")({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { q?: string; page?: number; state?: string | undefined; city?: string | undefined } => ({
+  ): { q?: string; page?: number; country?:string | undefined; district?:string | undefined; coverage?:string | undefined; category?:string | undefined; state?: string | undefined; city?: string | undefined } => ({
+    ...cleanGeographicFilter(s),
+    ...(typeof s["category"] === "string" && s["category"] ? {category:s["category"].slice(0,100)} : {}),
     ...(typeof s["state"] === "string" && s["state"] ? { state: s["state"].slice(0, 80) } : {}),
     ...(typeof s["city"] === "string" && s["city"] ? { city: s["city"].slice(0, 80) } : {}),
     q: typeof s["q"] === "string" ? s["q"] : "",
@@ -26,6 +29,7 @@ export const Route = createFileRoute("/search")({
   loaderDeps: ({ search }) => ({
     q: search.q ?? "",
     page: search.page ?? 1,
+    country: search.country, district:search.district, coverage:search.coverage, category:search.category,
     state: search.state,
     city: search.city,
   }),
@@ -36,8 +40,8 @@ export const Route = createFileRoute("/search")({
         q: deps.q.slice(0, 120),
         page: Math.max(1, Math.floor(deps.page)),
         lang: storedLang(),
-        ...(deps.state ? { state: deps.state } : {}),
-        ...(deps.state && deps.city ? { city: deps.city } : {}),
+        ...cleanGeographicFilter(deps),
+        ...(deps.category?{category:deps.category}:{}),
       },
     });
   },
@@ -57,14 +61,14 @@ export const Route = createFileRoute("/search")({
 });
 
 function SearchPage() {
-  const { q = "", page = 1, state = "", city = "" } = Route.useSearch();
+  const { q = "", page = 1, state = "", city = "", country="", district="", coverage="", category="" } = Route.useSearch();
   const { t, lang } = useLang();
   const result = usePublishedList(
     {
       q: q.slice(0, 120),
       page: Math.max(1, Math.floor(page)),
-      ...(state ? { state } : {}),
-      ...(state && city ? { city } : {}),
+      ...cleanGeographicFilter({state,city,country,district,coverage}),
+      ...(category?{category}:{}),
     },
     Route.useLoaderData(),
   );
@@ -83,6 +87,7 @@ function SearchPage() {
       search: {
         q: value.trim().slice(0, 120),
         page: 1,
+        country: country || undefined,district:district || undefined,coverage:coverage || undefined,category:category || undefined,
         state: state || undefined,
         city: city || undefined,
       },
@@ -106,11 +111,11 @@ function SearchPage() {
       </form>
       <LocationFilter
         state={state}
-        city={city}
+        city={city} country={country} district={district} coverage={coverage}
         onChange={(next) =>
           navigate({
             to: "/search",
-            search: { q, page: 1, state: next.state || undefined, city: next.city || undefined },
+            search: {q,page:1,category:category||undefined,state:next.state||undefined,city:next.city||undefined,country:next.country||undefined,district:next.district||undefined,coverage:next.coverage||undefined},
           })
         }
       />
@@ -139,7 +144,8 @@ function SearchPage() {
               to: "/search",
               search: {
                 q,
-                state: state || undefined,
+                country: country || undefined,district:district || undefined,coverage:coverage || undefined,category:category || undefined,
+        state: state || undefined,
                 city: city || undefined,
                 page: Math.max(1, Math.floor(page)) - 1,
               },
@@ -160,7 +166,8 @@ function SearchPage() {
               to: "/search",
               search: {
                 q,
-                state: state || undefined,
+                country: country || undefined,district:district || undefined,coverage:coverage || undefined,category:category || undefined,
+        state: state || undefined,
                 city: city || undefined,
                 page: Math.max(1, Math.floor(page)) + 1,
               },

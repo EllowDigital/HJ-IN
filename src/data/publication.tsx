@@ -2,6 +2,7 @@ import { keepPreviousData, queryOptions, useQuery, useSuspenseQuery } from "@tan
 import { listPublished } from "./search.functions";
 import { getPublication } from "./publication.functions";
 import { useLang } from "@/lib/use-lang";
+import type { GeographicFilter } from "@/lib/cms/classification";
 import type { Lang } from "@/lib/translations";
 
 /** Publication data scoped to one content language: a story appears only in its own language. */
@@ -16,7 +17,7 @@ export function usePublication() {
   return useSuspenseQuery(publicationOptions(lang)).data;
 }
 
-type ListInput = { q?: string; category?: string; page: number; state?: string; city?: string };
+type ListInput = { q?: string; category?: string; page: number } & GeographicFilter;
 type ListResult = Awaited<ReturnType<typeof listPublished>>;
 /** Paginated list in the current interface language; reuses loader data when its language matches. */
 export function usePublishedList(input: ListInput, initial: ListResult) {

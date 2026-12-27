@@ -1,3 +1,4 @@
+import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { searchPublication } from "./search.server";
@@ -8,6 +9,9 @@ export const listPublished = createServerFn({ method: "GET" })
       q: z.string().max(120).optional(),
       category: z.string().max(100).optional(),
       lang: z.enum(["hi", "en"]).default("hi"),
+      coverage: z.string().max(80).optional(),
+      country: z.string().max(80).optional(),
+      district: z.string().max(80).optional(),
       state: z.string().max(80).optional(),
       city: z.string().max(80).optional(),
       page: z
@@ -23,8 +27,7 @@ export const listPublished = createServerFn({ method: "GET" })
       lang: data.lang,
       ...(data.q?.trim() ? { q: data.q.trim() } : {}),
       ...(data.category ? { category: data.category } : {}),
-      ...(data.state ? { state: data.state } : {}),
-      ...(data.state && data.city ? { city: data.city } : {}),
+      ...cleanGeographicFilter(data),
     });
     return { articles: result.articles, total: result.total, pageSize: 12, lang: data.lang };
   });

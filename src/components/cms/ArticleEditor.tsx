@@ -22,7 +22,8 @@ import { FormSkeleton } from "@/components/loading/Loaders";
 import { suggestSeo } from "@/lib/cms/seo-ai.functions";
 import { Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { indianStates, upCities, UP, type LocationScope } from "@/data/locations";
+import { ArticleClassification } from "./ArticleClassification";
+import { normalizeLocations, emptyLocation, type CoverageLevel, type CoverageLocation } from "@/lib/cms/classification";
 
 import {
   articleInputSchema,
@@ -64,9 +65,9 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     [slug, setSlug] = useState(""),
     [excerpt, setExcerpt] = useState(""),
     [category, setCategory] = useState(""),
-    [scope, setScope] = useState<LocationScope>("none"),
-    [locState, setLocState] = useState(""),
-    [locCity, setLocCity] = useState(""),
+    [secondary, setSecondary] = useState<string[]>([]),
+    [coverage, setCoverage] = useState<CoverageLevel>("none"),
+    [locations, setLocations] = useState<CoverageLocation[]>([]),
     [author, setAuthor] = useState(""),
     [seoTitle, setSeoTitle] = useState(""),
     [seoDescription, setSeoDescription] = useState(""),
@@ -106,9 +107,9 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     setSlug(a.slug);
     setExcerpt(a.excerpt ?? "");
     setCategory(a.category_id);
-    setScope((a.location_scope as LocationScope) ?? "none");
-    setLocState(a.location_state ?? "");
-    setLocCity(a.location_city ?? "");
+    setSecondary(loaded.data.secondaryCategories ?? []);
+    setCoverage((a.coverage_level !== "none" ? a.coverage_level : a.location_scope === "city" ? "local" : a.location_scope === "state" ? "state" : "none") as CoverageLevel);
+    setLocations(loaded.data.locations ?? (a.location_state ? [{...emptyLocation(),state:a.location_state,city:a.location_city??""}] : []));
     setAuthor(a.author_id ?? "");
     setSeoTitle(a.seo_title ?? "");
     setSeoDescription(a.seo_description ?? "");
@@ -167,6 +168,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     setPending(true);
     setMessage("");
     try {
+      const normalizedLocations = normalizeLocations(coverage,locations);
+      const firstLocation = normalizedLocations[0];
       const parsed = articleInputSchema.safeParse({
         id,
         expected_updated_at: version,
@@ -178,9 +181,12 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         excerpt,
         content: { version: 1, blocks: (content.content ?? []) as Record<string, unknown>[] },
         category_id: category,
-        location_scope: scope,
-        location_state: scope === "none" ? null : locState || null,
-        location_city: scope === "city" ? locCity.trim() || null : null,
+        secondary_categories: secondary,
+        coverage_level: coverage,
+        locations: normalizedLocations,
+        location_scope: coverage === "local" ? "city" : ["state","district"].includes(coverage)?"state":"none",
+        location_state: firstLocation?.state || null,
+        location_city: coverage === "local" ? firstLocation?.city || null : null,
         author_id: author || null,
         featured_media_id: featuredMedia,
         social_media_id: socialMedia,
@@ -327,94 +333,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
             className="mt-2"
           />
         </div>
-        <fieldset className="grid gap-4 border border-border p-4 md:grid-cols-3">
-          <legend className="px-1 text-sm font-semibold">News location</legend>
-          <Label>
-            Location type
-            <select
-              value={scope}
-              onChange={(e) => {
-                setScope(e.target.value as LocationScope);
-                setDirty(true);
-              }}
-              className="mt-2 w-full border border-border bg-background p-2"
-            >
-              <option value="none">No specific location</option>
-              <option value="state">State-level news</option>
-              <option value="city">City-level news</option>
-            </select>
-          </Label>
-          {scope !== "none" && (
-            <Label>
-              State
-              <select
-                value={locState}
-                onChange={(e) => {
-                  setLocState(e.target.value);
-                  setLocCity("");
-                  setDirty(true);
-                }}
-                className="mt-2 w-full border border-border bg-background p-2"
-              >
-                <option value="">Choose state</option>
-                {indianStates.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </Label>
-          )}
-          {scope === "city" && (
-            <Label>
-              City
-              {locState === UP ? (
-                <select
-                  value={locCity}
-                  onChange={(e) => {
-                    setLocCity(e.target.value);
-                    setDirty(true);
-                  }}
-                  className="mt-2 w-full border border-border bg-background p-2"
-                >
-                  <option value="">Choose city</option>
-                  {upCities.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <Input
-                  value={locCity}
-                  maxLength={80}
-                  placeholder="City name"
-                  onChange={(e) => {
-                    setLocCity(e.target.value);
-                    setDirty(true);
-                  }}
-                  className="mt-2"
-                />
-              )}
-            </Label>
-          )}
-        </fieldset>
+        <ArticleClassification categories={options.data?.categories ?? []} lang={language} primary={category} secondary={secondary} level={coverage} locations={locations} onCategories={(primary,selected)=>{setCategory(primary);setSecondary(selected);setDirty(true);}} onCoverage={(level,selected)=>{setCoverage(level);setLocations(selected);setDirty(true);}} />
         <div className="grid gap-4 md:grid-cols-2">
-          <Label>
-            Category
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="mt-2 w-full border border-border p-2 bg-background"
-            >
-              <option value="">Choose category</option>
-              {options.data?.categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {language === "hi" ? c.name_hi : c.name_en}
-                </option>
-              ))}
-            </select>
-          </Label>
           <Label>
             Author
             <select

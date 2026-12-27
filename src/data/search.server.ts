@@ -7,6 +7,9 @@ export async function searchPublication(filter: {
   lang: "hi" | "en";
   state?: string;
   city?: string;
+  country?: string;
+  district?: string;
+  coverage?: string;
 }) {
   return readPublication({ ...filter, pageSize: PAGE_SIZE });
 }

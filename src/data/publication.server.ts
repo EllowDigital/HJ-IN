@@ -3,6 +3,7 @@ import type { Database } from "@/integrations/supabase/types";
 import type { Article } from "./news";
 import { publicationSchema } from "@/lib/publication-settings";
 import { mediaDeliveryUrl } from "@/lib/cms/cloudinary.server";
+import { categoryDescendants, coverageSummary } from "@/lib/cms/classification";
 import type { ArticleNode } from "@/lib/cms/content";
 /** Anonymous, session-less client: public reads only see what row-level security allows. */
 function publicDb() {
@@ -46,6 +47,9 @@ export async function readPublication(
     group?: string;
     state?: string;
     city?: string;
+    country?: string;
+    district?: string;
+    coverage?: string;
     q?: string;
     category?: string;
     page?: number;
@@ -55,51 +59,38 @@ export async function readPublication(
   const db = publicDb();
   const pageSize = filter.pageSize ?? 100;
   const from = ((filter.page ?? 1) - 1) * pageSize;
-  let categoryId: string | null = null;
-  if (filter.category && filter.category !== "latest") {
-    const found = await db
-      .from("categories")
-      .select("id")
-      .eq("slug", filter.category)
-      .eq("is_active", true)
-      .maybeSingle();
-    if (found.error) throw new Error("Published news could not be loaded.");
-    if (!found.data)
-      return {
-        articles: [],
-        categories: [],
-        settings: null,
-        breaking: [],
-        truncated: false,
-        total: 0,
-      };
-    categoryId = found.data.id;
-  }
+  const categories = await db.from("categories").select("id,slug,name_hi,name_en,parent_id").eq("is_active",true).order("display_order").limit(1000);
+  if(categories.error) throw new Error("Publication categories could not be loaded.");
+  const category = filter.category && filter.category !== "latest" ? categories.data.find(c=>c.slug===filter.category) : null;
+  if(filter.category && filter.category !== "latest" && !category) return {articles:[],categories:categories.data,settings:null,breaking:[],truncated:false,total:0};
+  const geo = Boolean(filter.country || filter.state || filter.district || filter.city);
+  const columns = "id,slug,language,title,subtitle,excerpt,content,category_id,author_id,featured_media_id,social_media_id,translation_group_id,location_state,location_city,coverage_level,published_at,is_featured,is_breaking,seo_title,seo_description,article_categories(category_id),article_locations(country,state,district,city)" + (category ? ",matches_categories:article_categories!inner(category_id)" : "") + (geo ? ",matches_locations:article_locations!inner(country,state,district,city)" : "");
+  type PublicationRow = Database["public"]["Tables"]["articles"]["Row"] & {article_categories?:{category_id:string}[];article_locations?:{country:string;state:string|null;district:string|null;city:string|null}[]};
   let articleQuery = db
     .from("articles")
     .select(
-      "id,slug,language,title,subtitle,excerpt,content,category_id,author_id,featured_media_id,social_media_id,translation_group_id,location_state,location_city,published_at,is_featured,is_breaking,seo_title,seo_description",
+      columns,
       { count: "exact" },
     )
     .eq("status", "published")
     .lte("published_at", new Date().toISOString())
     .order("published_at", { ascending: false })
     .order("id", { ascending: false })
-    .range(from, from + pageSize - 1);
+    .range(from, from + pageSize - 1)
+    .returns<PublicationRow[]>();
   if (filter.slug) articleQuery = articleQuery.eq("slug", filter.slug);
   if (filter.lang) articleQuery = articleQuery.eq("language", filter.lang);
   if (filter.group) articleQuery = articleQuery.eq("translation_group_id", filter.group);
-  if (filter.state) articleQuery = articleQuery.eq("location_state", filter.state);
-  if (filter.city) articleQuery = articleQuery.eq("location_city", filter.city);
-  if (categoryId) articleQuery = articleQuery.eq("category_id", categoryId);
+  for(const field of ["country","state","district","city"] as const)if(filter[field])articleQuery=articleQuery.eq(`matches_locations.${field}`,filter[field]);
+  if(filter.coverage)articleQuery=articleQuery.eq("coverage_level",filter.coverage);
+  if(category)articleQuery=articleQuery.in("matches_categories.category_id",categoryDescendants(categories.data,category.id));
   if (filter.q?.trim())
     articleQuery = articleQuery.textSearch("search_vector", filter.q.trim(), {
       config: "simple",
       type: "plain",
     });
-  const [initialArticles, categories, authors, breaking, settings] = await Promise.all([
+  const [initialArticles, authors, breaking, settings] = await Promise.all([
     articleQuery,
-    db.from("categories").select("id,slug,name_hi,name_en").eq("is_active", true).limit(200),
     db.from("authors").select("id,name_hi,name_en").eq("is_active", true).limit(200),
     db
       .from("breaking_news")
@@ -215,6 +206,10 @@ export async function readPublication(
       excerpt: a.excerpt ?? "",
       body,
       category: category.slug,
+      categories: [...new Set([category.slug,...(a.article_categories??[]).map(link=>categories.data.find(c=>c.id===link.category_id)?.slug).filter((slug):slug is string=>Boolean(slug))])],
+      categoryAncestors: categories.data.filter(c=>categoryDescendants(categories.data,c.id).some(id=>(a.article_categories??[{category_id:a.category_id}]).some(link=>link.category_id===id))).map(c=>c.slug),
+      coverageLevel: a.coverage_level ?? "none",
+      coverageLocations: (a.article_locations??[]).map(l=>({country:l.country,state:l.state??"",district:l.district??"",city:l.city??""})),
       tags: [category.slug],
       image: image ? (delivery.get(image.id) ?? "") : "",
       structuredBody: (content.blocks ?? []).map(normalized),
@@ -222,7 +217,7 @@ export async function readPublication(
       imageCredit: image?.credit ?? "",
       imageAlt: (a.language === "hi" ? image?.alt_text_hi : image?.alt_text_en) ?? "",
       author: (a.language === "hi" ? author?.name_hi : author?.name_en) ?? "",
-      location: [a.location_city, a.location_state].filter(Boolean).join(", "),
+      location: a.article_locations?.length ? coverageSummary(a.article_locations.map(l=>({country:l.country,state:l.state??"",district:l.district??"",city:l.city??""}))) : [a.location_city, a.location_state].filter(Boolean).join(", "),
       publishedAt: a.published_at,
       readMins: Math.max(1, Math.ceil(body.join(" ").length / 1000)),
       isFeatured: a.is_featured,

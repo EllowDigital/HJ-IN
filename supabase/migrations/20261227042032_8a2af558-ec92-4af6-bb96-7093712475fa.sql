@@ -1,0 +1,15 @@
+REVOKE ALL ON FUNCTION public.sync_primary_category() FROM anon,authenticated;
+DROP POLICY article_categories_public ON public.article_categories;
+DROP POLICY article_categories_staff_read ON public.article_categories;
+DROP POLICY article_categories_manage ON public.article_categories;
+CREATE POLICY article_categories_read ON public.article_categories FOR SELECT TO anon,authenticated USING (EXISTS(SELECT 1 FROM public.articles a WHERE a.id=article_id));
+CREATE POLICY article_categories_insert ON public.article_categories FOR INSERT TO authenticated WITH CHECK(public.can_edit_article(article_id));
+CREATE POLICY article_categories_update ON public.article_categories FOR UPDATE TO authenticated USING(public.can_edit_article(article_id)) WITH CHECK(public.can_edit_article(article_id));
+CREATE POLICY article_categories_delete ON public.article_categories FOR DELETE TO authenticated USING(public.can_edit_article(article_id));
+DROP POLICY article_locations_public ON public.article_locations;
+DROP POLICY article_locations_staff_read ON public.article_locations;
+DROP POLICY article_locations_manage ON public.article_locations;
+CREATE POLICY article_locations_read ON public.article_locations FOR SELECT TO anon,authenticated USING (EXISTS(SELECT 1 FROM public.articles a WHERE a.id=article_id));
+CREATE POLICY article_locations_insert ON public.article_locations FOR INSERT TO authenticated WITH CHECK(public.can_edit_article(article_id));
+CREATE POLICY article_locations_update ON public.article_locations FOR UPDATE TO authenticated USING(public.can_edit_article(article_id)) WITH CHECK(public.can_edit_article(article_id));
+CREATE POLICY article_locations_delete ON public.article_locations FOR DELETE TO authenticated USING(public.can_edit_article(article_id));

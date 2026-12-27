@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { cleanGeographicFilter } from "./classification";
 
 export const articleStatusLabels: Record<string, string> = {
   draft: "Draft",
@@ -16,6 +17,12 @@ export const articleStatuses = [
 ] as const;
 
 export const articleListSearchSchema = z.object({
+  category: z.string().optional(),
+  coverage: z.string().optional(),
+  country: z.string().optional(),
+  state: z.string().optional(),
+  district: z.string().optional(),
+  city: z.string().optional(),
   q: z.string().default("").catch(""),
   status: z.string().default("").catch(""),
   language: z.string().default("").catch(""),
@@ -24,6 +31,8 @@ export const articleListSearchSchema = z.object({
 export type ArticleListFilters = z.infer<typeof articleListSearchSchema>;
 export function normalizeArticleFilters(filters: ArticleListFilters): ArticleListFilters {
   return {
+    ...cleanGeographicFilter({coverage:filters.coverage,country:filters.country,state:filters.state,district:filters.district,city:filters.city}),
+    ...(filters.category ? {category: filters.category} : {}),
     q: filters.q.slice(0, 120),
     status: articleStatuses.some((s) => s === filters.status) ? filters.status : "",
     language: filters.language === "hi" || filters.language === "en" ? filters.language : "",

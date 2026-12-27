@@ -14,6 +14,85 @@ export type Database = {
   }
   public: {
     Tables: {
+      article_categories: {
+        Row: {
+          article_id: string
+          category_id: string
+          created_at: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          article_id: string
+          category_id: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          article_id?: string
+          category_id?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_categories_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "article_categories_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_locations: {
+        Row: {
+          article_id: string
+          city: string | null
+          country: string
+          created_at: string
+          district: string | null
+          id: string
+          state: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          article_id: string
+          city?: string | null
+          country: string
+          created_at?: string
+          district?: string | null
+          id?: string
+          state?: string | null
+          updated_at?: string
+        }
+        Update: {
+          article_id?: string
+          city?: string | null
+          country?: string
+          created_at?: string
+          district?: string | null
+          id?: string
+          state?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_locations_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       article_media: {
         Row: {
           article_id: string
@@ -163,6 +242,7 @@ export type Database = {
           author_id: string | null
           category_id: string
           content: NonNullable<Json>
+          coverage_level: string
           created_at: string
           created_by: string
           excerpt: string | null
@@ -194,6 +274,7 @@ export type Database = {
           author_id?: string | null
           category_id: string
           content?: NonNullable<Json>
+          coverage_level?: string
           created_at?: string
           created_by?: string
           excerpt?: string | null
@@ -224,6 +305,7 @@ export type Database = {
           author_id?: string | null
           category_id?: string
           content?: NonNullable<Json>
+          coverage_level?: string
           created_at?: string
           created_by?: string
           excerpt?: string | null
@@ -448,6 +530,7 @@ export type Database = {
           is_active: boolean
           name_en: string
           name_hi: string
+          parent_id: string | null
           slug: string
           updated_at: string
         }
@@ -461,6 +544,7 @@ export type Database = {
           is_active?: boolean
           name_en: string
           name_hi: string
+          parent_id?: string | null
           slug: string
           updated_at?: string
         }
@@ -473,10 +557,19 @@ export type Database = {
           is_active?: boolean
           name_en?: string
           name_hi?: string
+          parent_id?: string | null
           slug?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "categories_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       contact_messages: {
         Row: {

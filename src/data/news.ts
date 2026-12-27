@@ -1,4 +1,5 @@
 /** Published-news models and query helpers. No sample reporting is bundled. */
+import type { CoverageLocation } from "@/lib/cms/classification";
 import type { Lang } from "@/lib/translations";
 import type { ArticleNode } from "@/lib/cms/content";
 
@@ -22,6 +23,10 @@ export type Article = ArticleContent & {
   lang: Lang;
   translations?: Partial<Record<Lang, ArticleContent>>;
   category: string;
+  categories?: string[];
+  categoryAncestors?: string[];
+  coverageLevel?: string;
+  coverageLocations?: CoverageLocation[];
   tags: string[];
   image: string;
   imageAlt: string;
@@ -69,7 +74,7 @@ export const getTrending = (limit = 6, source?: Article[]) =>
     .sort((x, y) => y.views - x.views)
     .slice(0, limit);
 export const getByCategory = (slug: string, limit?: number, source?: Article[]) => {
-  const list = sorted(source).filter((x) => !x.isVideo && x.category === slug);
+  const list = sorted(source).filter((x) => !x.isVideo && (x.category === slug || x.categories?.includes(slug) || x.categoryAncestors?.includes(slug)));
   return limit ? list.slice(0, limit) : list;
 };
 export const getBySlug = (slug: string, source?: Article[], language?: Lang) =>

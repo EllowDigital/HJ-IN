@@ -1,3 +1,4 @@
+import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { NewsCard } from "@/components/news/NewsCard";
 import { SectionHeader } from "@/components/news/SectionHeader";
@@ -16,12 +17,14 @@ import { absoluteSiteUrl } from "@/lib/site-url";
 export const Route = createFileRoute("/category/$slug")({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { page?: number; state?: string | undefined; city?: string | undefined } => ({
+  ): { page?: number; country?:string | undefined; district?:string | undefined; coverage?:string | undefined; category?:string | undefined; state?: string | undefined; city?: string | undefined } => ({
+    ...cleanGeographicFilter(s),
+    ...(typeof s["category"] === "string" && s["category"] ? {category:s["category"].slice(0,100)} : {}),
     ...(typeof s["state"] === "string" && s["state"] ? { state: s["state"].slice(0, 80) } : {}),
     ...(typeof s["city"] === "string" && s["city"] ? { city: s["city"].slice(0, 80) } : {}),
     page: Number(s["page"]) || 1,
   }),
-  loaderDeps: ({ search }) => ({ page: search.page ?? 1, state: search.state, city: search.city }),
+  loaderDeps: ({ search }) => ({ page: search.page ?? 1, ...cleanGeographicFilter(search) }),
   loader: async ({ params, context, deps }) => {
     const publication = await context.queryClient.ensureQueryData(publicationOptions(storedLang()));
     const category = publication.categories.find((c) => c.slug === params.slug);
@@ -31,8 +34,7 @@ export const Route = createFileRoute("/category/$slug")({
         category: params.slug,
         page: Math.max(1, Math.floor(deps.page)),
         lang: storedLang(),
-        ...(deps.state ? { state: deps.state } : {}),
-        ...(deps.state && deps.city ? { city: deps.city } : {}),
+        ...cleanGeographicFilter(deps),
       },
     });
     return { slug: params.slug, category, ...result };
@@ -67,7 +69,7 @@ export const Route = createFileRoute("/category/$slug")({
 
 function CategoryPage() {
   const { slug, category, ...initial } = Route.useLoaderData();
-  const { page = 1, state = "", city = "" } = Route.useSearch();
+  const { page = 1, state = "", city = "", country="", district="", coverage="" } = Route.useSearch();
   const {
     articles: list,
     total,
@@ -76,8 +78,7 @@ function CategoryPage() {
     {
       category: slug,
       page: Math.max(1, Math.floor(page)),
-      ...(state ? { state } : {}),
-      ...(state && city ? { city } : {}),
+      ...cleanGeographicFilter({state,city,country,district,coverage}),
     },
     initial,
   );
@@ -103,15 +104,14 @@ function CategoryPage() {
       </p>
       <LocationFilter
         state={state}
-        city={city}
+        city={city} country={country} district={district} coverage={coverage}
         onChange={(next) =>
           navigate({
             to: "/category/$slug",
             params: { slug },
             search: {
               page: 1,
-              ...(next.state ? { state: next.state } : {}),
-              ...(next.city ? { city: next.city } : {}),
+              ...cleanGeographicFilter(next),
             },
           })
         }
@@ -142,7 +142,8 @@ function CategoryPage() {
               to: "/category/$slug",
               params: { slug },
               search: {
-                state: state || undefined,
+                country: country || undefined,district:district || undefined,coverage:coverage || undefined,
+        state: state || undefined,
                 city: city || undefined,
                 page: Math.max(1, Math.floor(page)) - 1,
               },
@@ -163,7 +164,8 @@ function CategoryPage() {
               to: "/category/$slug",
               params: { slug },
               search: {
-                state: state || undefined,
+                country: country || undefined,district:district || undefined,coverage:coverage || undefined,
+        state: state || undefined,
                 city: city || undefined,
                 page: Math.max(1, Math.floor(page)) + 1,
               },

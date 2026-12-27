@@ -4,6 +4,7 @@ import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireStaff } from "./staff.server";
+import { categoryDescendants } from "./classification";
 import { applyArticleFilters } from "./listing";
 
 export const recordTables = [
@@ -21,6 +22,12 @@ export const recordTables = [
 ] as const;
 export type RecordTable = (typeof recordTables)[number];
 const listSchema = z.object({
+  category: z.string().uuid().optional(),
+  coverage: z.enum(["none","local","district","state","national","international"]).optional(),
+  country: z.string().max(80).optional(),
+  state: z.string().max(80).optional(),
+  district: z.string().max(80).optional(),
+  city: z.string().max(80).optional(),
   table: z.enum(recordTables),
   page: z.number().int().min(0).max(10000).default(0),
   q: z.string().max(120).default(""),
@@ -37,16 +44,23 @@ export const listRecords = createServerFn({ method: "GET" })
       context.userId,
       ["profiles", "contact_messages", "site_settings", "audit_logs"].includes(data.table),
     );
+    const geo = data.table === "articles" && Boolean(data.country || data.state || data.district || data.city);
+    const columns = data.table === "articles" ? `*,article_categories${data.category?"!inner":""}(category_id),article_locations${geo?"!inner":""}(country,state,district,city)` : "*";
     let query = context.supabase
       .from(data.table)
-      .select("*", { count: "exact" })
+      .select(columns, { count: "exact" })
       .order(
         data.table === "site_settings" || data.table === "articles" ? "updated_at" : "created_at",
         { ascending: false },
       )
       .order("id", { ascending: false })
       .range(data.page * 20, data.page * 20 + 19);
-    if (data.table === "articles") query = applyArticleFilters(query, data);
+    if (data.table === "articles") {
+      query = applyArticleFilters(query, data);
+      if(data.category){const categories=await context.supabase.from("categories").select("id,parent_id").limit(1000);if(categories.error)throw new Error("Categories could not be loaded."); query=query.in("article_categories.category_id",categoryDescendants(categories.data,data.category));}
+      if(data.coverage)query=query.eq("coverage_level",data.coverage);
+      for(const field of ["country","state","district","city"] as const)if(data[field])query=query.eq(`article_locations.${field}`,data[field]);
+    }
     if (data.q) {
       const field =
         data.table === "articles"
@@ -66,7 +80,7 @@ export const listRecords = createServerFn({ method: "GET" })
                       : null;
       if (field) query = query.ilike(field, `%${data.q.replace(/[%_]/g, "")}%`);
     }
-    const { data: rows, error, count } = await query;
+    const { data: rows, error, count } = await query.returns<Record<string,unknown>[]>();
     if (error) throw new Error("Records could not be loaded.");
     const safeRows = (rows ?? []).map((row) => {
       if ("search_vector" in row) {
@@ -90,6 +104,7 @@ const common = {
 };
 const category = z.object({
   ...common,
+  parent_id: z.string().uuid().nullable().default(null),
   description_hi: z.string().max(2000).nullable().default(null),
   description_en: z.string().max(2000).nullable().default(null),
   display_order: z.number().int().default(0),
