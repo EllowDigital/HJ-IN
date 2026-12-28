@@ -76,8 +76,7 @@ export async function readPublication(
     .lte("published_at", new Date().toISOString())
     .order("published_at", { ascending: false })
     .order("id", { ascending: false })
-    .range(from, from + pageSize - 1)
-    .returns<PublicationRow[]>();
+    .range(from, from + pageSize - 1);
   if (filter.slug) articleQuery = articleQuery.eq("slug", filter.slug);
   if (filter.lang) articleQuery = articleQuery.eq("language", filter.lang);
   if (filter.group) articleQuery = articleQuery.eq("translation_group_id", filter.group);
@@ -90,7 +89,7 @@ export async function readPublication(
       type: "plain",
     });
   const [initialArticles, authors, breaking, settings] = await Promise.all([
-    articleQuery,
+    articleQuery.returns<PublicationRow[]>(),
     db.from("authors").select("id,name_hi,name_en").eq("is_active", true).limit(200),
     db
       .from("breaking_news")
@@ -107,7 +106,7 @@ export async function readPublication(
   ]);
   let articles = initialArticles;
   if (initialArticles.error?.code === "PGRST103") {
-    const first = await articleQuery.range(0, 0);
+    const first = await articleQuery.range(0, 0).returns<PublicationRow[]>();
     if (first.error) throw new Error("Published news could not be loaded.");
     articles = { ...first, data: [] };
   }

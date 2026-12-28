@@ -45,7 +45,7 @@ export function categoryPath(categories: readonly CategoryNode[], id:string, lan
 }
 export function secondaryCategories(primary:string, ids: string[]) { return [...new Set(ids)].filter(id=>id!==primary); }
 export function coverageSummary(locations: CoverageLocation[]) {return locations.map(l=>[l.city,l.district,l.state,l.country].filter(Boolean).join(", ")).join(" · ");}
-export type GeographicFilter = {coverage?:string;country?:string;state?:string;district?:string;city?:string};
+export type GeographicFilter = {coverage?:string|undefined;country?:string|undefined;state?:string|undefined;district?:string|undefined;city?:string|undefined};
 export function cleanGeographicFilter(input: GeographicFilter) {
  return Object.fromEntries(Object.entries(input).filter(([key,value])=>value && (key!=="coverage" || coverageLevels.includes(value as CoverageLevel))).map(([key,value])=>[key,value!.trim().slice(0,80)])) as GeographicFilter;
 }

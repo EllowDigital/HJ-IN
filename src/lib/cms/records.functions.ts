@@ -1,3 +1,4 @@
+import type {Json} from "@/integrations/supabase/types";
 import { publicationTimestamp } from "./article-input";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
@@ -58,7 +59,7 @@ export const listRecords = createServerFn({ method: "GET" })
     if (data.table === "articles") {
       query = applyArticleFilters(query, data);
       if(data.category){const categories=await context.supabase.from("categories").select("id,parent_id").limit(1000);if(categories.error)throw new Error("Categories could not be loaded."); query=query.in("article_categories.category_id",categoryDescendants(categories.data,data.category));}
-      if(data.coverage)query=query.eq("coverage_level",data.coverage);
+      if(data.coverage)query=query.filter("coverage_level","eq",data.coverage);
       for(const field of ["country","state","district","city"] as const)if(data[field])query=query.eq(`article_locations.${field}`,data[field]);
     }
     if (data.q) {
@@ -80,7 +81,7 @@ export const listRecords = createServerFn({ method: "GET" })
                       : null;
       if (field) query = query.ilike(field, `%${data.q.replace(/[%_]/g, "")}%`);
     }
-    const { data: rows, error, count } = await query.returns<Record<string,unknown>[]>();
+    const { data: rows, error, count } = await query.returns<Record<string,Json>[]>();
     if (error) throw new Error("Records could not be loaded.");
     const safeRows = (rows ?? []).map((row) => {
       if ("search_vector" in row) {
