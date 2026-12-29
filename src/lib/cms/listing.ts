@@ -2,11 +2,11 @@ import { z } from "zod";
 import { cleanGeographicFilter } from "./classification";
 
 export const articleStatusLabels: Record<string, string> = {
-  draft: "Draft",
-  in_review: "In review",
-  scheduled: "Scheduled",
-  published: "Published",
-  archived: "Archived",
+  draft: "मसौदा",
+  in_review: "समीक्षाधीन",
+  scheduled: "निर्धारित",
+  published: "प्रकाशित",
+  archived: "संग्रहित",
 };
 export const articleStatuses = [
   "draft",
@@ -25,7 +25,7 @@ export const articleListSearchSchema = z.object({
   city: z.string().optional(),
   q: z.string().default("").catch(""),
   status: z.string().default("").catch(""),
-  language: z.string().default("").catch(""),
+  author:z.string().optional(),from:z.string().optional(),to:z.string().optional(),sort:z.enum(["updated","published","oldest","number"]).optional().catch(undefined),
   page: z.number().default(1).catch(1),
 });
 export type ArticleListFilters = z.infer<typeof articleListSearchSchema>;
@@ -41,7 +41,7 @@ export function normalizeArticleFilters(filters: ArticleListFilters): ArticleLis
     ...(filters.category ? { category: filters.category } : {}),
     q: filters.q.slice(0, 120),
     status: articleStatuses.some((s) => s === filters.status) ? filters.status : "",
-    language: filters.language === "hi" || filters.language === "en" ? filters.language : "",
+    ...(filters.author?{author:filters.author}:{}),...(filters.from?{from:filters.from}:{}),...(filters.to?{to:filters.to}:{}),...(filters.sort?{sort:filters.sort}:{}),
     page: Number.isFinite(filters.page)
       ? Math.min(10001, Math.max(1, Math.floor(filters.page)))
       : 1,
@@ -50,10 +50,10 @@ export function normalizeArticleFilters(filters: ArticleListFilters): ArticleLis
 
 export function applyArticleFilters<T extends { eq: (column: string, value: string) => T }>(
   query: T,
-  filters: { status?: string; language?: string },
+  filters: { status?: string },
 ): T {
   if (filters.status) query = query.eq("status", filters.status);
-  if (filters.language) query = query.eq("language", filters.language);
+  query=query.eq("language","hi");
   return query;
 }
 
@@ -69,7 +69,7 @@ export function recordLabel(row: Record<string, unknown>): string {
       row["action"] ??
       row["view_date"] ??
       row["id"] ??
-      "Record",
+      "प्रविष्टि",
   );
 }
 

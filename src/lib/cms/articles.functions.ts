@@ -1,3 +1,4 @@
+import {placeKey} from "@/data/locations";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -15,18 +16,18 @@ export const articleOptions = createServerFn({ method: "GET" })
     const [categories, authors, tags] = await Promise.all([
       context.supabase
         .from("categories")
-        .select("id,name_hi,name_en,parent_id")
+        .select("id,name_hi,parent_id")
         .eq("is_active", true)
-        .limit(200),
+        .limit(1000),
       context.supabase
         .from("authors")
-        .select("id,name_hi,name_en")
+        .select("id,name_hi")
         .eq("is_active", true)
-        .limit(200),
-      context.supabase.from("tags").select("id,name_hi,name_en").eq("is_active", true).limit(200),
+        .limit(1000),
+      context.supabase.from("tags").select("id,name_hi").eq("is_active", true).limit(1000),
     ]);
     if (categories.error || authors.error || tags.error)
-      throw new Error("Article options could not be loaded.");
+      throw new Error("लेखक और श्रेणियाँ नहीं मिलीं।");
     return {
       categories: categories.data ?? [],
       authors: authors.data ?? [],
@@ -40,33 +41,27 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
     await requireStaff(context.supabase, context.userId);
     const { data: article, error } = await context.supabase
       .from("articles")
-      .select("*")
+      .select("id,article_number,title,subtitle,slug,excerpt,content,category_id,coverage_level,location_scope,location_state,location_city,author_id,seo_title,seo_description,status,published_at,scheduled_at,updated_at,is_featured,is_breaking,featured_media_id,social_media_id").eq("language","hi")
       .eq("id", data.id)
       .maybeSingle();
-    if (error || !article) throw new Error("Article unavailable.");
-    const { data: tags } = await context.supabase
+    if (error || !article) throw new Error("ख़बर उपलब्ध नहीं है।");
+    const { data: tags,error:tagsError } = await context.supabase
       .from("article_tags")
       .select("tag_id")
       .eq("article_id", data.id);
-    const { data: translations, error: translationError } = await context.supabase
-      .from("articles")
-      .select("id,language,status,title")
-      .eq("translation_group_id", article.translation_group_id)
-      .neq("id", article.id)
-      .limit(2);
-    if (translationError) throw new Error("Translation status unavailable.");
-    const [assigned, locations] = await Promise.all([
+    const [assigned,locations,videos] = await Promise.all([
+
       context.supabase.from("article_categories").select("category_id").eq("article_id", data.id),
       context.supabase
         .from("article_locations")
         .select("country,state,district,city")
         .eq("article_id", data.id),
-    ]);
-    if (assigned.error || locations.error) throw new Error("Article classification unavailable.");
-    const { search_vector, ...dto } = article;
-    void search_vector;
+      context.supabase.from("article_media").select("media_asset_id").eq("article_id",data.id).eq("purpose","video").limit(1)
+ ]);
+ if(tagsError||videos.error||assigned.error||locations.error) throw new Error("श्रेणियाँ और स्थान नहीं मिले।");
+
     return {
-      article: dto,
+      article,videoId:videos.data?.[0]?.media_asset_id??null,
       secondaryCategories: (assigned.data ?? [])
         .map((c) => c.category_id)
         .filter((id) => id !== article.category_id),
@@ -77,7 +72,7 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
         city: l.city ?? "",
       })),
       tags: tags?.map((t) => t.tag_id) ?? [],
-      translations: translations ?? [],
+
     };
   });
 export const saveArticle = createServerFn({ method: "POST" })
@@ -86,16 +81,16 @@ export const saveArticle = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const role = await requireStaff(context.supabase, context.userId);
     if (role === "journalist" && !["draft", "in_review"].includes(data.status))
-      throw new Error("Journalists cannot publish or schedule.");
+      throw new Error("पत्रकार सीधे प्रकाशन नहीं कर सकते।");
     if (
       data.status === "scheduled" &&
       (!data.scheduled_at || new Date(data.scheduled_at).getTime() <= Date.now())
     )
-      throw new Error("Choose a future publication time.");
+      throw new Error("भविष्य का समय चुनें।");
     if (data.location_scope !== "none" && !data.location_state)
-      throw new Error("Choose a state for this location.");
+      throw new Error("इस स्थान का राज्य चुनें।");
     if (data.location_scope === "city" && !data.location_city)
-      throw new Error("Choose or enter a city.");
+      throw new Error("शहर चुनें या लिखें।");
     const { tags, media: ignoredMedia, ...article } = data;
     if (article.secondary_categories)
       article.secondary_categories = secondaryCategories(
@@ -103,7 +98,13 @@ export const saveArticle = createServerFn({ method: "POST" })
         article.secondary_categories,
       );
     if (article.coverage_level && article.locations)
-      article.locations = normalizeLocations(article.coverage_level, article.locations);
+      article.locations = normalizeLocations(article.coverage_level, article.locations).map(l=>({country:placeKey(l.country),state:placeKey(l.state),district:placeKey(l.district),city:placeKey(l.city)}));
+    if(article.locations){
+      const first=article.locations[0];
+      article.location_scope=first?.city?"city":first?.state?"state":"none";
+      article.location_city=first?.city||null;
+      article.location_state=first?.state||null;
+    }
     if (article.location_scope === "none") article.location_state = null;
     if (article.location_scope !== "city") article.location_city = null;
     const media = validateContent(article.content.blocks);
@@ -127,7 +128,7 @@ export const saveArticle = createServerFn({ method: "POST" })
       (assets ?? []).length !== referenced.length ||
       assets?.some((a) => a.resource_type !== "image")
     )
-      throw new Error("Choose ready images from the media library.");
+      throw new Error("मीडिया से उपलब्ध तस्वीरें चुनें।");
     function normalize(node: Record<string, unknown>): Record<string, unknown> {
       const attrs = node["attrs"] as Record<string, unknown> | undefined;
       const result = { ...node };
@@ -140,31 +141,26 @@ export const saveArticle = createServerFn({ method: "POST" })
       return result;
     }
     article.content.blocks = article.content.blocks.map(normalize);
-    const { data: id, error } = await context.supabase.rpc("save_editorial_article", {
+    const { data: saved, error } = await context.supabase.rpc("save_hindi_article", {
       _article: article as unknown as Json,
       _tags: tags,
       _media: media,
     });
-    if (error)
-      throw new Error(
-        "Article could not be saved. Check permissions, unique slug and concurrent changes.",
-      );
-    return { id };
-  });
-
-export const createTranslation = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator(z.object({ id: z.string().uuid() }))
-  .handler(async ({ data, context }) => {
-    await requireStaff(context.supabase, context.userId);
-    const { data: id, error } = await context.supabase.rpc("create_article_translation", {
-      _source: data.id,
-    });
-    if (error || !id)
-      throw new Error("Translation draft could not be created. Check for an existing translation.");
-    return { id };
-  });
-
+    if(error)throw new Error(error.code==="23505"?"यह लिंक पहले से इस्तेमाल हुआ है। दूसरा नाम लिखें।":error.message.includes("changed elsewhere")?"ख़बर किसी और ने बदली है। अपनी सामग्री सुरक्षित करके पेज फिर खोलें।":"ख़बर नहीं सहेजी जा सकी। अनुमति और जानकारी जाँचें।");
+ return z.object({id:z.string().uuid(),article_number:z.number(),updated_at:z.string(),published_at:z.string().nullable()}).parse(saved);
+});
+export const articleHistory=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).validator(z.object({id:z.string().uuid(),page:z.number().int().min(0).max(10000)})).handler(async({context,data})=>{
+ await requireStaff(context.supabase,context.userId);
+ const {data:rows,error}=await context.supabase.from("article_revisions").select("revision,saved_at,snapshot").eq("article_id",data.id).order("revision",{ascending:false}).range(data.page*5,data.page*5+5);
+ if(error)throw new Error("पुराने संस्करण नहीं मिल सके।");
+ return {more:rows.length>5,rows:rows.slice(0,5).map(row=>{
+ const old=z.object({title:z.string(),excerpt:z.string().nullable(),content:z.object({blocks:z.array(z.unknown())})}).parse(row.snapshot);
+ return {revision:row.revision,date:row.saved_at,title:old.title,excerpt:old.excerpt,body:plainText(old.content.blocks)};
+ })};
+});
+function plainText(nodes:unknown[]):string{
+ return nodes.map(item=>{const node=item as {text?:string;content?:unknown[]};return node.text??(node.content?plainText(node.content):"")}).join(" ");
+}
 export const editorialMedia = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator(z.object({ ids: z.array(z.string().uuid()).max(100) }))
@@ -176,6 +172,6 @@ export const editorialMedia = createServerFn({ method: "GET" })
       .select("id,secure_url,resource_type")
       .in("id", data.ids)
       .eq("status", "ready");
-    if (error) throw new Error("Article images unavailable.");
+    if (error) throw new Error("तस्वीरें नहीं मिलीं।");
     return Promise.all(assets.map(async (a) => ({ id: a.id, url: await mediaDeliveryUrl(a) })));
   });

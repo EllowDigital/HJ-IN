@@ -21,6 +21,7 @@ import { Route as AdminSetupRouteImport } from './routes/admin.setup'
 import { Route as ArticleSlugRouteImport } from './routes/article.$slug'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
 import { Route as NIdRouteImport } from './routes/n.$id'
+import { Route as NewsSlugRouteImport } from './routes/news.$slug'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated.admin.index'
 import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authenticated.admin.analytics'
 import { Route as AuthenticatedAdminArticlesRouteImport } from './routes/_authenticated.admin.articles'
@@ -95,6 +96,11 @@ const CategorySlugRoute = CategorySlugRouteImport.update({
 const NIdRoute = NIdRouteImport.update({
   id: '/n/$id',
   path: '/n/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewsSlugRoute = NewsSlugRouteImport.update({
+  id: '/news/$slug',
+  path: '/news/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
@@ -202,6 +208,7 @@ export interface FileRoutesByFullPath {
   '/article/$slug': typeof ArticleSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/n/$id': typeof NIdRoute
+  '/news/$slug': typeof NewsSlugRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/articles': typeof AuthenticatedAdminArticlesRouteWithChildren
   '/admin/authors': typeof AuthenticatedAdminAuthorsRoute
@@ -230,6 +237,7 @@ export interface FileRoutesByTo {
   '/article/$slug': typeof ArticleSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/n/$id': typeof NIdRoute
+  '/news/$slug': typeof NewsSlugRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/authors': typeof AuthenticatedAdminAuthorsRoute
   '/admin/breaking-news': typeof AuthenticatedAdminBreakingNewsRoute
@@ -260,6 +268,7 @@ export interface FileRoutesById {
   '/article/$slug': typeof ArticleSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/n/$id': typeof NIdRoute
+  '/news/$slug': typeof NewsSlugRoute
   '/_authenticated/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/_authenticated/admin/articles': typeof AuthenticatedAdminArticlesRouteWithChildren
   '/_authenticated/admin/authors': typeof AuthenticatedAdminAuthorsRoute
@@ -291,6 +300,7 @@ export interface FileRouteTypes {
     | '/article/$slug'
     | '/category/$slug'
     | '/n/$id'
+    | '/news/$slug'
     | '/admin/analytics'
     | '/admin/articles'
     | '/admin/authors'
@@ -319,6 +329,7 @@ export interface FileRouteTypes {
     | '/article/$slug'
     | '/category/$slug'
     | '/n/$id'
+    | '/news/$slug'
     | '/admin/analytics'
     | '/admin/authors'
     | '/admin/breaking-news'
@@ -348,6 +359,7 @@ export interface FileRouteTypes {
     | '/article/$slug'
     | '/category/$slug'
     | '/n/$id'
+    | '/news/$slug'
     | '/_authenticated/admin/analytics'
     | '/_authenticated/admin/articles'
     | '/_authenticated/admin/authors'
@@ -378,6 +390,7 @@ export interface RootRouteChildren {
   ArticleSlugRoute: typeof ArticleSlugRoute
   CategorySlugRoute: typeof CategorySlugRoute
   NIdRoute: typeof NIdRoute
+  NewsSlugRoute: typeof NewsSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -464,6 +477,13 @@ declare module '@tanstack/react-router' {
       path: '/n/$id'
       fullPath: '/n/$id'
       preLoaderRoute: typeof NIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/news/$slug': {
+      id: '/news/$slug'
+      path: '/news/$slug'
+      fullPath: '/news/$slug'
+      preLoaderRoute: typeof NewsSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
@@ -659,6 +679,7 @@ const rootRouteChildren: RootRouteChildren = {
   ArticleSlugRoute: ArticleSlugRoute,
   CategorySlugRoute: CategorySlugRoute,
   NIdRoute: NIdRoute,
+  NewsSlugRoute: NewsSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

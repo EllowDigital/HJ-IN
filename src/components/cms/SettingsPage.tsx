@@ -14,7 +14,7 @@ import { CMSPageHeader, CMSPanel } from "./WorkspaceUI";
 type Settings = Awaited<ReturnType<typeof getSettings>>;
 const fieldLabels: Record<string, string> = {
   name_hi: "Publication name · Hindi",
-  name_en: "Publication name · English",
+
   tagline: "Tagline",
   contact_email: "Contact email",
   contact_phone: "Contact phone",
@@ -52,7 +52,7 @@ export function SettingsPage() {
   function field(
     key:
       | "name_hi"
-      | "name_en"
+
       | "tagline"
       | "contact_email"
       | "contact_phone"
@@ -80,7 +80,7 @@ export function SettingsPage() {
           <Input
             {...props}
             type={key === "contact_email" ? "email" : key === "contact_phone" ? "tel" : "text"}
-            required={key === "name_hi" || key === "name_en"}
+            required={key === "name_hi"}
           />
         )}
       </div>
@@ -115,11 +115,11 @@ export function SettingsPage() {
           <fieldset disabled={mutation.isPending} className="space-y-6">
             <CMSPanel
               title="Publication identity"
-              description="Your masthead and branding, in both languages."
+              description="प्रकाशन का नाम और पहचान।"
             >
               <div className="grid gap-5 sm:grid-cols-2">
                 {field("name_hi")}
-                {field("name_en")}
+
                 <div className="sm:col-span-2">{field("tagline")}</div>
                 <MediaPicker
                   label="Publication logo"
@@ -145,25 +145,11 @@ export function SettingsPage() {
             </CMSPanel>
             <CMSPanel
               title="Website defaults"
-              description="Default language, search descriptions and footer copy."
+              description="खोज विवरण और पृष्ठ का निचला भाग।"
             >
               <div className="space-y-5">
                 <div>
-                  <Label htmlFor="default-language">Default language</Label>
-                  <select
-                    id="default-language"
-                    className="mt-2 block w-full rounded-sm border border-input bg-background px-3 py-2 sm:max-w-xs"
-                    value={value.default_language}
-                    onChange={(e) =>
-                      setValue({
-                        ...value,
-                        default_language: e.target.value === "en" ? "en" : "hi",
-                      })
-                    }
-                  >
-                    <option value="hi">Hindi</option>
-                    <option value="en">English</option>
-                  </select>
+                  
                 </div>
                 {field("seo_description")}
                 {field("footer")}

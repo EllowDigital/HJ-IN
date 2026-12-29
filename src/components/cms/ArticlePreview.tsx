@@ -1,3 +1,4 @@
+import { articleStatusLabels } from "@/lib/cms/listing";
 import { coverageSummary, coverageLabels, type CoverageLevel } from "@/lib/cms/classification";
 import { FormSkeleton } from "@/components/loading/Loaders";
 import { useServerFn } from "@tanstack/react-start";
@@ -13,20 +14,20 @@ export function ArticlePreview({ id }: { id: string }) {
     queryFn: () => get({ data: { id } }),
     retry: false,
   });
-  if (query.error) return <p role="alert">Article unavailable.</p>;
+  if (query.error) return <p role="alert">ख़बर उपलब्ध नहीं है।</p>;
   if (!query.data) return <FormSkeleton fields={4} />;
   const a = query.data.article;
   const body = a.content as { blocks?: JSONContent[] };
   return (
     <article className="mx-auto w-full min-w-0 max-w-4xl md:py-2">
       <Link to="/admin/articles/$id/edit" params={{ id }} className="text-primary">
-        ← Edit article
+        ← संपादन करें
       </Link>
       <p className="my-5 text-muted-foreground">
-        Private preview · {a.status.replace("_", " ")} · {a.language.toUpperCase()}
+        निजी पूर्वावलोकन · {articleStatusLabels[a.status]} · #{a.article_number}
       </p>
       <p className="my-3 text-sm text-muted-foreground">
-        {coverageLabels[(a.coverage_level ?? "none") as CoverageLevel].en} ·{" "}
+        {coverageLabels[(a.coverage_level ?? "none") as CoverageLevel]} ·{" "}
         {coverageSummary(query.data.locations)}
       </p>
       <h1 className="text-2xl leading-tight sm:text-4xl">{a.title}</h1>

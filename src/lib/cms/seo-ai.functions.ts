@@ -17,8 +17,8 @@ export const suggestSeo = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const role = await requireStaff(context.supabase, context.userId);
     if (!canSuggestSeo(role))
-      throw new Error("Editor permission is required for AI SEO suggestions.");
+      throw new Error("सुझाव पाने के लिए संपादक की अनुमति चाहिए।");
     if (!data.title && data.body.trim().length < 40)
-      throw new Error("Add a headline or more article text first.");
+      throw new Error("पहले शीर्षक या सामग्री लिखें।");
     return generateSeoSuggestions(data);
   });

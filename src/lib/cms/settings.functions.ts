@@ -23,12 +23,12 @@ export const getSettings = createServerFn({ method: "GET" })
           }
         : {
             name_hi: "हिन्दुस्तान जनमत",
-            name_en: "HINDUSTAN JANMAT",
-            tagline: "Your News. Your Voice. Your Nation.",
+
+            tagline: "आपकी ख़बर। आपकी आवाज़। आपका राष्ट्र।",
             contact_email: "",
             contact_phone: "",
             address: "",
-            default_language: "hi",
+
             seo_description: "",
             footer: "",
           },
@@ -40,10 +40,13 @@ export const saveSettings = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     await requireStaff(context.supabase, context.userId, true);
     const { logo_media_id, favicon_media_id, ...settings } = data;
-    const { error } = await context.supabase
+    const {data:prior,error:readError}=await context.supabase.from("site_settings").select("setting_value").eq("setting_key","publication").maybeSingle();
+ if(readError)throw new Error("सेटिंग्स नहीं मिलीं।");
+ const retained=(prior?.setting_value??{}) as Record<string,import("@/integrations/supabase/types").Json>;
+ const { error } = await context.supabase
       .from("site_settings")
       .upsert(
-        { setting_key: "publication", setting_value: settings, logo_media_id, favicon_media_id },
+        { setting_key: "publication", setting_value:{...retained,...settings}, logo_media_id, favicon_media_id },
         { onConflict: "setting_key" },
       );
     if (error) throw new Error("Settings could not be saved.");
@@ -83,7 +86,7 @@ export const analyticsData = createServerFn({ method: "GET" })
           }),
         ),
         categories: z.array(
-          z.object({ id: z.string(), name_hi: z.string(), name_en: z.string(), views: z.number() }),
+          z.object({ id: z.string(), name_hi: z.string(), views: z.number() }),
         ),
         publication: z.array(z.object({ date: z.string(), articles: z.number() })),
       })

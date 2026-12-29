@@ -5,11 +5,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { MediaLibrary } from "./MediaLibrary";
 import type { MediaChoice } from "@/lib/cms/media";
 export function MediaPicker({
-  label,
+  label,video=false,uploadContext,
   value,
   onChange,
 }: {
-  label: string;
+  label:string;video?:boolean;uploadContext?:import("@/lib/cms/media").UploadContext;
   value: string | null;
   onChange: (asset: MediaChoice | null) => void;
 }) {
@@ -20,15 +20,15 @@ export function MediaPicker({
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => setOpen(true)}>
           <ImagePlus />
-          {value ? "Change image" : "Choose image"}
+          {value ? "मीडिया बदलें" : "मीडिया चुनें"}
         </Button>
         {value && (
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            title="Remove image"
-            aria-label={`Remove ${label}`}
+            title="मीडिया हटाएँ"
+            aria-label={`${label} हटाएँ`}
             onClick={() => onChange(null)}
           >
             <X />
@@ -41,7 +41,7 @@ export function MediaPicker({
             <DialogTitle>{label}</DialogTitle>
           </DialogHeader>
           <MediaLibrary
-            imagesOnly
+            imagesOnly={!video} videosOnly={video} uploadContext={uploadContext}
             onSelect={(asset) => {
               onChange(asset);
               setOpen(false);

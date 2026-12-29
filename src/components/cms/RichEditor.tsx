@@ -23,11 +23,11 @@ import {
 export function RichEditor({
   value,
   onChange,
-  readOnly = false,
+  readOnly = false,uploadContext,
 }: {
   value: JSONContent;
   onChange: (value: JSONContent) => void;
-  readOnly?: boolean;
+  readOnly?: boolean;uploadContext?:import("@/lib/cms/media").UploadContext;
 }) {
   const [mediaOpen, setMediaOpen] = useState(false);
   const editor = useEditor({
@@ -53,7 +53,7 @@ export function RichEditor({
       attributes: {
         class: "cms-prose min-h-80 p-4 sm:p-6 outline-none",
         role: "textbox",
-        "aria-label": "Article body",
+        "aria-label": "समाचार सामग्री",
         "aria-multiline": "true",
       },
     },
@@ -79,6 +79,7 @@ export function RichEditor({
       editor.commands.setContent(value, { emitUpdate: false });
   }, [editor, value]);
   if (!editor) return null;
+  const labels:Record<string,string>={Bold:"मोटा",Italic:"तिरछा",Underline:"रेखांकित",Heading:"उपशीर्षक","Bullet list":"बिंदुवार सूची","Ordered list":"क्रमांकित सूची",Quote:"उद्धरण",Link:"लिंक"};
   const tools = [
     { label: "Bold", icon: Bold, run: () => editor.chain().focus().toggleBold().run() },
     { label: "Italic", icon: Italic, run: () => editor.chain().focus().toggleItalic().run() },
@@ -107,7 +108,7 @@ export function RichEditor({
       label: "Link",
       icon: Link2,
       run: () => {
-        const url = window.prompt("HTTPS link");
+        const url = window.prompt("सुरक्षित लिंक (https://)");
         if (url && /^https:\/\//.test(url)) editor.chain().focus().setLink({ href: url }).run();
       },
     },
@@ -124,8 +125,8 @@ export function RichEditor({
                 active?.[tool.label as keyof NonNullable<typeof active>] ? "secondary" : "ghost"
               }
               size="icon"
-              title={tool.label}
-              aria-label={tool.label}
+              title={labels[tool.label]}
+              aria-label={labels[tool.label]}
               aria-pressed={active?.[tool.label as keyof NonNullable<typeof active>] ?? false}
               onClick={tool.run}
             >
@@ -136,8 +137,8 @@ export function RichEditor({
             type="button"
             variant="ghost"
             size="icon"
-            title="Undo"
-            aria-label="Undo"
+            title="पूर्ववत करें"
+            aria-label="पूर्ववत करें"
             onClick={() => editor.chain().focus().undo().run()}
           >
             <Undo2 />
@@ -146,8 +147,8 @@ export function RichEditor({
             type="button"
             variant="ghost"
             size="icon"
-            title="Redo"
-            aria-label="Redo"
+            title="दोहराएँ"
+            aria-label="दोहराएँ"
             onClick={() => editor.chain().focus().redo().run()}
           >
             <Redo2 />
@@ -156,8 +157,8 @@ export function RichEditor({
             type="button"
             variant="ghost"
             size="icon"
-            title="Insert image"
-            aria-label="Insert image"
+            title="तस्वीर डालें"
+            aria-label="तस्वीर डालें"
             onClick={() => setMediaOpen(true)}
           >
             <ImagePlus />
@@ -168,10 +169,10 @@ export function RichEditor({
       <Dialog open={mediaOpen} onOpenChange={setMediaOpen}>
         <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Article body image</DialogTitle>
+            <DialogTitle>ख़बर में तस्वीर जोड़ें</DialogTitle>
           </DialogHeader>
           <MediaLibrary
-            imagesOnly
+            imagesOnly uploadContext={uploadContext}
             onSelect={(asset) => {
               editor
                 .chain()
@@ -181,8 +182,8 @@ export function RichEditor({
                   attrs: {
                     mediaId: asset.id,
                     src: asset.url,
-                    alt: asset.alt_text_hi ?? asset.alt_text_en ?? "",
-                    caption: asset.caption_hi ?? asset.caption_en ?? "",
+                    alt: asset.alt_text_hi ?? "",
+                    caption: asset.caption_hi ?? "",
                     credit: asset.credit ?? "",
                   },
                 })

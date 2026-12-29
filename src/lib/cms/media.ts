@@ -12,8 +12,8 @@ export type MediaChoice = {
   url: string;
   resource_type: string;
   alt_text_hi: string | null;
-  alt_text_en: string | null;
   caption_hi: string | null;
-  caption_en: string | null;
   credit: string | null;
 };
+
+export type UploadContext={title:string;number?:number|undefined;kind:"cover"|"body"|"video"|"social"|"media"};

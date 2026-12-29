@@ -1,3 +1,9 @@
+import {changeStories} from "@/lib/cms/records.functions";
+import {articleOptions} from "@/lib/cms/articles.functions";
+import {getStaffAccess} from "@/lib/cms/access.functions";
+import {ShareButton} from "@/components/news/ShareButton";
+import {articleSharePath} from "@/lib/share";
+import {Eye} from "lucide-react";
 import { TableSkeleton } from "@/components/loading/Loaders";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -49,32 +55,28 @@ import { categoryDescendants, categoryPath, cleanGeographicFilter } from "@/lib/
 import { ArticleStatusBadge, CMSEmptyState, CMSPageHeader } from "./WorkspaceUI";
 
 type Editable = "categories" | "tags" | "authors" | "breaking_news";
-type Deletable = "articles" | Editable | "contact_messages";
+type Deletable = Editable | "contact_messages";
 const fields: Record<Editable, string[]> = {
-  categories: ["name_hi", "name_en", "slug", "description_hi", "description_en", "display_order"],
-  tags: ["name_hi", "name_en", "slug"],
-  authors: ["name_hi", "name_en", "slug", "bio_hi", "bio_en", "designation"],
-  breaking_news: ["text_hi", "text_en", "link", "display_order", "starts_at", "expires_at"],
+  categories: ["name_hi", "slug", "description_hi", "display_order"],
+  tags: ["name_hi", "slug"],
+  authors: ["name_hi", "slug", "bio_hi", "designation"],
+  breaking_news: ["text_hi", "link", "display_order", "starts_at", "expires_at"],
 };
 const fieldLabels: Record<string, string> = {
   name_hi: "Name · Hindi",
-  name_en: "Name · English",
   slug: "URL slug",
   description_hi: "Description · Hindi",
-  description_en: "Description · English",
   bio_hi: "Biography · Hindi",
-  bio_en: "Biography · English",
   display_order: "Display order",
   designation: "Designation",
   text_hi: "Ticker text · Hindi",
-  text_en: "Ticker text · English",
   link: "Link (website path or HTTPS)",
   starts_at: "Starts at · local time",
   expires_at: "Expires at · local time (optional)",
 };
 const descriptions: Partial<Record<RecordTable, string>> = {
   articles:
-    "Find a story, check its progress and continue editing. Each language publishes independently.",
+    "शीर्षक या क्रमांक से ख़बर खोजें और प्रकाशन की स्थिति देखें।",
   categories: "Organize your real publication sections and control their display order.",
   tags: "Keep related stories discoverable with consistent topic labels.",
   authors: "Manage the people and bylines behind your reporting.",
@@ -102,8 +104,16 @@ export function RecordsPage({
   const q = articleFilters?.q ?? localQ;
   const page = articleFilters ? articleFilters.page - 1 : localPage;
   const status = articleStatuses.find((s) => s === articleFilters?.status) ?? "";
-  const language =
-    articleFilters?.language === "hi" ? "hi" : articleFilters?.language === "en" ? "en" : "";
+  const extra={...(articleFilters?.author?{author:articleFilters.author}:{}),...(articleFilters?.from?{from:articleFilters.from}:{}),...(articleFilters?.to?{to:articleFilters.to}:{}),...(articleFilters?.sort?{sort:articleFilters.sort}:{})};
+  const options=useServerFn(articleOptions), staff=useServerFn(getStaffAccess), modify=useServerFn(changeStories);
+  const {data:choices}=useQuery({queryKey:["article-options"],queryFn:()=>options(),enabled:table==="articles"});
+  const {data:access}=useQuery({queryKey:["staff-access"],queryFn:()=>staff(),enabled:table==="articles"});
+  const canEdit=Boolean(access&&access.role!=="journalist");
+  const [selected,setSelected]=useState<string[]>([]);
+  const [quick,setQuick]=useState<{id:string;version:string;title:string;is_featured:boolean;is_breaking:boolean}|null>(null);
+  const mutation=useMutation({mutationFn:(input:Parameters<typeof modify>[0]["data"])=>modify({data:input}),
+  onSuccess:async(result)=>{setQuick(null);setSelected([]);toast.success(result.count+" ख़बरें बदली गईं।");await refresh();await client.invalidateQueries({queryKey:["editorial-article"]});},
+  onError:()=>toast.error("बदलाव सहेजे नहीं जा सके। पेज फिर खोलें और अनुमति जाँचें।")});
   const search = useDebouncedValue(q);
   const client = useQueryClient();
   const [record, setRecord] = useState<Record<string, unknown> | null>(null);
@@ -120,7 +130,7 @@ export function RecordsPage({
   const categoryFilter = articleFilters?.category ?? "";
   const geography = cleanGeographicFilter(articleFilters ?? {});
   const rows = useQuery({
-    queryKey: ["cms-records", table, page, search, status, language, categoryFilter, geography],
+    queryKey: ["cms-records", table, page, search, status, extra, categoryFilter, geography],
     queryFn: () =>
       list({
         data: {
@@ -130,7 +140,7 @@ export function RecordsPage({
           ...(table === "articles"
             ? {
                 status,
-                language,
+                ...extra,
                 ...(categoryFilter ? { category: categoryFilter } : {}),
                 ...geography,
               }
@@ -181,7 +191,6 @@ export function RecordsPage({
       ? table
       : null;
   const canDelete = [
-    "articles",
     "categories",
     "tags",
     "authors",
@@ -225,8 +234,11 @@ export function RecordsPage({
       setPage(0);
     }
   }
+  const scope=JSON.stringify([page,q,status,extra,categoryFilter,geography]);
+  const [lastScope,setLastScope]=useState(scope);
+  if(scope!==lastScope){setLastScope(scope);setSelected([])}
   const filtered = Boolean(
-    q || status || language || categoryFilter || Object.keys(geography).length,
+    q || status || Object.keys(extra).length || categoryFilter || Object.keys(geography).length,
   );
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl md:py-2">
@@ -259,7 +271,7 @@ export function RecordsPage({
         className="overflow-hidden rounded-sm border border-border bg-background"
         aria-label={`${title} list`}
       >
-        <div className="grid gap-3 border-b border-border p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="grid gap-3 border-b border-border p-4 xl:grid-cols-[minmax(14rem,1fr)_2fr]">
           <div className="relative min-w-0 sm:max-w-md">
             <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" />
             <Input
@@ -270,7 +282,7 @@ export function RecordsPage({
               className="pl-9"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 [&_select]:basis-32">
             {articleFilters && onArticleFiltersChange && (
               <>
                 <select
@@ -282,7 +294,7 @@ export function RecordsPage({
                   <option value="">All categories</option>
                   {categoryOptions.data?.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {categoryPath(categoryOptions.data ?? [], c.id, "en")}
+                      {categoryPath(categoryOptions.data ?? [], c.id)}
                     </option>
                   ))}
                 </select>
@@ -299,16 +311,11 @@ export function RecordsPage({
                     </option>
                   ))}
                 </select>
-                <select
-                  aria-label="Article language"
-                  className="min-w-0 flex-1 rounded-sm border border-input bg-background px-3 py-2 text-sm sm:flex-none"
-                  value={language}
-                  onChange={(e) => onArticleFiltersChange({ language: e.target.value, page: 1 })}
-                >
-                  <option value="">Both languages</option>
-                  <option value="hi">Hindi</option>
-                  <option value="en">English</option>
-                </select>
+<select aria-label="लेखक" className="min-h-11 min-w-0 flex-1 border bg-background px-2" value={extra.author??""} onChange={e=>onArticleFiltersChange({author:e.target.value,page:1})}>
+ <option value="">सभी लेखक</option>{choices?.authors.map(a=><option key={a.id} value={a.id}>{a.name_hi}</option>)}</select>
+ <select aria-label="क्रम" className="min-h-11 min-w-0 flex-1 border bg-background px-2" value={extra.sort??"updated"} onChange={e=>onArticleFiltersChange({sort:e.target.value as ArticleListFilters["sort"],page:1})}>
+ <option value="updated">हाल के बदलाव</option><option value="published">नया प्रकाशन</option><option value="oldest">पुराना प्रकाशन</option><option value="number">क्रमांक</option></select>
+
               </>
             )}
             <Button
@@ -329,6 +336,7 @@ export function RecordsPage({
         </div>
         {articleFilters && onArticleFiltersChange && (
           <div className="px-4">
+<div className="mb-4 grid gap-3 sm:grid-cols-2">{(["from","to"] as const).map(key=><label className="grid min-w-0 gap-1 text-sm" key={key}>{key==="from"?"प्रकाशन तारीख से":"प्रकाशन तारीख तक"}<Input type="date" value={extra[key]??""} onChange={e=>onArticleFiltersChange({[key]:e.target.value,page:1})}/></label>)}</div>
             <CoverageFilter
               value={geography}
               onChange={(next) =>
@@ -362,7 +370,7 @@ export function RecordsPage({
                 onArticleFiltersChange?.({
                   q: "",
                   status: "",
-                  language: "",
+                  author:"",from:"",to:"",sort:undefined,
                   category: "",
                   coverage: "",
                   country: "",
@@ -382,6 +390,15 @@ export function RecordsPage({
             {error}
           </p>
         )}
+{canEdit&&table==="articles"&&<div className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
+<label><input type="checkbox" disabled={!rows.data?.rows.length||rows.isFetching} checked={Boolean(rows.data?.rows.length&&rows.data.rows.every(row=>selected.includes(String(row["id"]))))} onChange={e=>setSelected(e.target.checked?rows.data?.rows.map(row=>String(row["id"]))??[]:[])}/> इस पेज की सभी ख़बरें</label>
+{selected.length>0&&<><span>{selected.length} चुनी गईं</span>{(["archived","draft"] as const).map(action=><Button key={action} variant="outline" disabled={mutation.isPending||rows.isFetching} onClick={()=>{if(window.confirm("चुनी हुई ख़बरें सार्वजनिक पन्नों से हटाकर "+articleStatusLabels[action]+" में भेजें?"))mutation.mutate({action,ids:selected})}}>{articleStatusLabels[action]} में भेजें</Button>)}</>}
+</div>}
+<Dialog open={Boolean(quick)} onOpenChange={o=>{if(!o)setQuick(null)}}><DialogContent aria-describedby={undefined}><DialogTitle>त्वरित संपादन</DialogTitle>{quick&&<>
+<Label>शीर्षक<Input value={quick.title} maxLength={500} onChange={e=>setQuick({...quick,title:e.target.value})}/></Label>
+<label><input type="checkbox" checked={quick.is_featured} onChange={e=>setQuick({...quick,is_featured:e.target.checked})}/> विशेष ख़बर</label>
+<label><input type="checkbox" checked={quick.is_breaking} onChange={e=>setQuick({...quick,is_breaking:e.target.checked})}/> ब्रेकिंग ख़बर</label>
+<Button disabled={mutation.isPending||!/[ऀ-ॿ]/.test(quick.title)} onClick={()=>mutation.mutate({action:"edit",...quick})}>बदलाव सहेजें</Button></>}</DialogContent></Dialog>
         {rows.error && (
           <div role="alert" className="border-b border-destructive/20 p-4 text-sm text-destructive">
             Records could not be refreshed.{" "}
@@ -434,13 +451,15 @@ export function RecordsPage({
                         )}
                         {table === "articles" && (
                           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                            <Badge variant="outline" className="text-[10px]">
-                              {String(row["language"] ?? "").toUpperCase()}
-                            </Badge>
+                            {canEdit&&<input type="checkbox" aria-label={label+" चुनें"} checked={selected.includes(id)} disabled={rows.isFetching} onChange={e=>setSelected(e.target.checked?[...selected,id]:selected.filter(k=>k!==id))}/>}
+ <button className="min-h-10 px-1 font-semibold text-primary" title="क्रमांक कॉपी करें" onClick={()=>navigator.clipboard.writeText(String(row["article_number"])).then(()=>toast.success("क्रमांक कॉपी हुआ।")).catch(()=>toast.error("कॉपी नहीं हुआ।"))}>#{String(row["article_number"])}</button>
+ {canEdit&&<Button variant="link" className="px-1" onClick={()=>setQuick({id,title:label,version:String(row["updated_at"]),is_featured:Boolean(row["is_featured"]),is_breaking:Boolean(row["is_breaking"])})}>त्वरित संपादन</Button>}
+ <Button variant="ghost" size="icon" asChild><Link to="/admin/articles/$id/preview" params={{id}} aria-label="पूर्वावलोकन"><Eye/></Link></Button>
+ {row["status"]==="published"&&<ShareButton path={articleSharePath(Number(row["article_number"]))} title={label}/>}
                             {Boolean(row["updated_at"]) && (
                               <span>
                                 Updated{" "}
-                                {new Date(String(row["updated_at"])).toLocaleDateString("en-IN", {
+                                {new Date(String(row["updated_at"])).toLocaleDateString("hi-IN", {
                                   day: "numeric",
                                   month: "short",
                                   year: "numeric",
@@ -474,7 +493,7 @@ export function RecordsPage({
                         ) : (
                           <Badge variant="outline" className="text-xs capitalize">
                             {String(
-                              row["status"] ??
+                              ({read:"पढ़ा",new:"नया",resolved:"हल हुआ",spam:"अवांछित"} as Record<string,string>)[String(row["status"])] ??
                                 (row["is_active"] === false
                                   ? "Inactive"
                                   : (row["view_count"] ?? row["resource_type"] ?? "Active")),
@@ -641,7 +660,7 @@ export function RecordsPage({
                               ? "datetime-local"
                               : "text"
                         }
-                        required={["name_hi", "name_en", "slug", "starts_at"].includes(field)}
+                        required={["name_hi", "slug", "starts_at"].includes(field)}
                         value={
                           field.endsWith("_at")
                             ? localDateTime(record?.[field])
@@ -679,7 +698,7 @@ export function RecordsPage({
                       )
                       .map((c) => (
                         <option key={c.id} value={c.id}>
-                          {categoryPath(categoryOptions.data ?? [], c.id, "en")}
+                          {categoryPath(categoryOptions.data ?? [], c.id)}
                         </option>
                       ))}
                   </select>

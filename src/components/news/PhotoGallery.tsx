@@ -61,7 +61,7 @@ export function PhotoGallery() {
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:grid-rows-2">
         {photoGallery.map((p, i) => (
           <PhotoCard
-            key={p.id}
+            key={p.articleNumber}
             photo={p}
             onOpen={() => setOpen(i)}
             className={
@@ -90,7 +90,7 @@ export function PhotoGallery() {
                   <button
                     type="button"
                     onClick={() => step(-1)}
-                    aria-label="Previous"
+                    aria-label="पिछला"
                     className="border border-navy-foreground/30 p-2 hover:bg-primary"
                   >
                     <ChevronLeft className="h-4 w-4" />
@@ -98,7 +98,7 @@ export function PhotoGallery() {
                   <button
                     type="button"
                     onClick={() => step(1)}
-                    aria-label="Next"
+                    aria-label="अगला"
                     className="border border-navy-foreground/30 p-2 hover:bg-primary"
                   >
                     <ChevronRight className="h-4 w-4" />

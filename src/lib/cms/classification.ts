@@ -1,3 +1,4 @@
+import {placeLabel} from "@/data/locations";
 import { z } from "zod";
 export const coverageLevels = [
   "none",
@@ -8,13 +9,13 @@ export const coverageLevels = [
   "international",
 ] as const;
 export type CoverageLevel = (typeof coverageLevels)[number];
-export const coverageLabels: Record<CoverageLevel, { hi: string; en: string }> = {
-  none: { hi: "कोई विशिष्ट क्षेत्र नहीं", en: "No specific coverage" },
-  local: { hi: "स्थानीय समाचार", en: "Local news" },
-  district: { hi: "जिला समाचार", en: "District news" },
-  state: { hi: "राज्य समाचार", en: "State news" },
-  national: { hi: "राष्ट्रीय समाचार", en: "National news" },
-  international: { hi: "अंतरराष्ट्रीय समाचार", en: "International news" },
+export const coverageLabels: Record<CoverageLevel, string> = {
+  none: "कोई विशिष्ट क्षेत्र नहीं",
+  local: "स्थानीय समाचार",
+  district: "जिला समाचार",
+  state: "राज्य समाचार",
+  national: "राष्ट्रीय समाचार",
+  international: "अंतरराष्ट्रीय समाचार",
 };
 export const coverageLocationSchema = z.object({
   country: z.string().trim().min(1).max(80),
@@ -24,7 +25,7 @@ export const coverageLocationSchema = z.object({
 });
 export type CoverageLocation = z.infer<typeof coverageLocationSchema>;
 export const emptyLocation = (): CoverageLocation => ({
-  country: "India",
+  country: "भारत",
   state: "",
   district: "",
   city: "",
@@ -55,18 +56,18 @@ export function validateCoverage(
   locations: CoverageLocation[],
 ): string | null {
   if (level === "none")
-    return locations.length ? "Remove locations for no specific coverage." : null;
-  if (!locations.length) return "Add at least one coverage location.";
-  if (locations.length > 20) return "Choose at most 20 coverage locations.";
+    return locations.length ? "क्षेत्र नहीं चुना है तो स्थान हटाएँ।" : null;
+  if (!locations.length) return "कम से कम एक स्थान जोड़ें।";
+  if (locations.length > 20) return "अधिकतम 20 स्थान चुनें।";
   for (const location of locations) {
     if (!coverageLocationSchema.safeParse(location).success)
-      return "Enter a country and keep location names under 80 characters.";
+      return "देश लिखें। स्थान के नाम में 80 से अधिक अक्षर न हों।";
     if (coverageFields(level).state && !location.state.trim())
-      return "Choose a state for each coverage location.";
+      return "हर स्थान का राज्य चुनें।";
     if (level === "district" && !location.district.trim())
-      return "Enter a district for each coverage location.";
+      return "हर स्थान का जिला लिखें।";
     if (level === "local" && !location.city.trim())
-      return "Enter a city for each coverage location.";
+      return "हर स्थान का शहर लिखें।";
   }
   return null;
 }
@@ -75,7 +76,7 @@ export type CategoryNode = {
   parent_id?: string | null;
   slug?: string;
   name_hi: string;
-  name_en: string;
+
 };
 export function categoryDescendants<T extends Pick<CategoryNode, "id" | "parent_id">>(
   categories: readonly T[],
@@ -96,14 +97,14 @@ export function categoryDescendants<T extends Pick<CategoryNode, "id" | "parent_
 export function categoryPath(
   categories: readonly CategoryNode[],
   id: string,
-  lang: "hi" | "en",
+
 ): string {
   const parts: string[] = [];
   const seen = new Set<string>();
   let current = categories.find((c) => c.id === id);
   while (current && !seen.has(current.id)) {
     seen.add(current.id);
-    parts.unshift(lang === "hi" ? current.name_hi : current.name_en);
+    parts.unshift(current.name_hi);
     current = categories.find((c) => c.id === current?.parent_id);
   }
   return parts.join(" › ");
@@ -113,7 +114,7 @@ export function secondaryCategories(primary: string, ids: string[]) {
 }
 export function coverageSummary(locations: CoverageLocation[]) {
   return locations
-    .map((l) => [l.city, l.district, l.state, l.country].filter(Boolean).join(", "))
+    .map((l) => [l.city, l.district, l.state, l.country].filter(Boolean).map(placeLabel).join(", "))
     .join(" · ");
 }
 export type GeographicFilter = {

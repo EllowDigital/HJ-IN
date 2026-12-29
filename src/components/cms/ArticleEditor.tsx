@@ -1,13 +1,21 @@
+import {storySlug} from "@/lib/cms/slug";
+import {articleStatusLabels} from "@/lib/cms/listing";
+import {formatDate} from "@/data/news";
+import {ArticleBody} from "@/components/news/ArticleBody";
+import {ShareButton} from "@/components/news/ShareButton";
+import {articleSharePath} from "@/lib/share";
+import {Dialog, DialogContent, DialogTitle} from "@/components/ui/dialog";
+import {toast} from "sonner";
 import { useEffect, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate, useBlocker } from "@tanstack/react-router";
+import { Link, useBlocker } from "@tanstack/react-router";
 import {
   articleOptions,
   saveArticle,
   getEditorialArticle,
-  createTranslation,
+  articleHistory,
   editorialMedia,
 } from "@/lib/cms/articles.functions";
 import { MediaPicker } from "./MediaPicker";
@@ -38,14 +46,13 @@ import {
 
 type Status = "draft" | "in_review" | "scheduled" | "published" | "archived";
 export function ArticleEditor({ articleId }: { articleId?: string }) {
-  const navigate = useNavigate();
+
   const client = useQueryClient();
   const generateSeo = useServerFn(suggestSeo);
   const [seoPending, setSeoPending] = useState(false),
     [seoError, setSeoError] = useState(""),
     [suggestions, setSuggestions] = useState<Awaited<ReturnType<typeof suggestSeo>> | null>(null);
-  const translate = useServerFn(createTranslation),
-    mediaFn = useServerFn(editorialMedia);
+  const mediaFn = useServerFn(editorialMedia);
   const optionsFn = useServerFn(articleOptions),
     saveFn = useServerFn(saveArticle),
     getFn = useServerFn(getEditorialArticle),
@@ -64,8 +71,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     refetchOnMount: false,
     retry: false,
   });
-  const [language, setLanguage] = useState<"hi" | "en">("hi"),
-    [title, setTitle] = useState(""),
+  const [title, setTitle] = useState(""),
     [subtitle, setSubtitle] = useState(""),
     [slug, setSlug] = useState(""),
     [excerpt, setExcerpt] = useState(""),
@@ -88,25 +94,27 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     [pending, setPending] = useState(false),
     [id, setId] = useState<string | null>(articleId ?? null),
     [version, setVersion] = useState<string | null>(null),
-    [group, setGroup] = useState<string | null>(null),
+    [number,setNumber]=useState<number>(),[video,setVideo]=useState<string|null>(null),[videoUrl,setVideoUrl]=useState(""),[manual,setManual]=useState(false),[preview,setPreview]=useState(false),
     [publishedAt, setPublishedAt] = useState<string | null>(null),
     [status, setStatus] = useState<Status>("draft");
   const [featuredMedia, setFeaturedMedia] = useState<string | null>(null),
     [socialMedia, setSocialMedia] = useState<string | null>(null),
     [featuredUrl, setFeaturedUrl] = useState(""),
     [dirty, setDirty] = useState(false);
+  const initialized=useRef(false),editCount=useRef(0);
+  const [change,setChange]=useState(0);
+  function changed(){editCount.current++;setChange(editCount.current);setDirty(true);setMessage("")}
   useBlocker({
     shouldBlockFn: () =>
-      dirty && !window.confirm("Leave this article and discard unsaved changes?"),
+      dirty && !window.confirm("बिना सहेजे बदलाव छोड़ें?"),
     enableBeforeUnload: dirty,
   });
   useEffect(() => {
-    if (!loaded.data) return;
+    if (!loaded.data || initialized.current) return; initialized.current=true;
     const a = loaded.data.article;
     setId(a.id);
     setVersion(a.updated_at);
-    setGroup(a.translation_group_id);
-    setLanguage(a.language === "en" ? "en" : "hi");
+    setNumber(a.article_number); setVideo(loaded.data.videoId??null); setManual(true);
     setTitle(a.title);
     setSubtitle(a.subtitle ?? "");
     setSlug(a.slug);
@@ -150,9 +158,12 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     }
     const mediaIds = validateImageIds(body.blocks ?? []);
     if (a.featured_media_id) mediaIds.push(a.featured_media_id);
+    const movie=loaded.data.videoId; if(movie)mediaIds.push(movie);
     if (mediaIds.length)
       void mediaFn({ data: { ids: [...new Set(mediaIds)] } })
         .then((assets) => {
+          if(editCount.current)return;
+setVideoUrl(assets.find(x=>x.id===movie)?.url??"");
           setFeaturedUrl(assets.find((x) => x.id === a.featured_media_id)?.url ?? "");
           const replace = (node: JSONContent): JSONContent => ({
             ...node,
@@ -170,15 +181,17 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           });
           setContent({ type: "doc", content: (body.blocks ?? []).map(replace) });
         })
-        .catch(() => setMessage("Some images could not be loaded."));
+        .catch(() => setMessage("कुछ तस्वीरें उपलब्ध नहीं हैं।"));
   }, [loaded.data, mediaFn]);
+
   const saving = useRef(false);
-  async function save(next: Status) {
+  async function save(next: Status,automatic=false) {
     if (saving.current) return;
+    const at=editCount.current;
     if (
       (next === "published" || next === "archived") &&
       !window.confirm(
-        next === "published" ? "Publish this language version now?" : "Archive this article?",
+        next === "published" ? "ख़बर अभी प्रकाशित करें?" : "ख़बर संग्रह में भेजें?",
       )
     )
       return;
@@ -191,8 +204,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       const parsed = articleInputSchema.safeParse({
         id,
         expected_updated_at: version,
-        translation_group_id: group,
-        language,
+        video_id:video,
         title,
         subtitle,
         slug,
@@ -216,11 +228,10 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         status: next,
         is_featured: featured,
         is_breaking: breaking,
-        seo_title: seoTitle || title,
-        seo_description: seoDescription || excerpt,
+        seo_title: seoTitle || title.slice(0,70),
+        seo_description: seoDescription || excerpt.slice(0,170),
         scheduled_at: next === "scheduled" ? scheduledPublicationTime(schedule) : null,
-        published_at:
-          next === "published" ? (publishedAt ?? new Date().toISOString()) : publishedAt,
+        published_at: next === "published" ? (publishedAt ?? new Date().toISOString()) : publishedAt,
         tags,
         media: [],
       });
@@ -229,373 +240,138 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         return;
       }
       const result = await saveFn({ data: parsed.data });
-      const refreshed = await getFn({ data: { id: result.id } });
+
       setId(result.id);
-      setVersion(refreshed.article.updated_at);
-      setGroup(refreshed.article.translation_group_id);
-      setPublishedAt(refreshed.article.published_at);
-      setStatus(refreshed.article.status);
-      setDirty(false);
-      setMessage("Article saved.");
-      client.setQueryData(["editorial-article", result.id], refreshed);
-      void Promise.all([
-        client.invalidateQueries({ queryKey: ["cms-records", "articles"] }),
-        client.invalidateQueries({ queryKey: ["cms-dashboard"] }),
-        client.invalidateQueries({ queryKey: ["cms-analytics"] }),
-      ]);
-    } catch (e) {
-      setMessage(e instanceof Error ? e.message : "Save failed.");
-    } finally {
-      saving.current = false;
-      setPending(false);
-    }
+      setNumber(result.article_number);
+      setVersion(result.updated_at);
+      setPublishedAt(result.published_at);
+      setStatus(next);
+      if(at===editCount.current){
+        setDirty(false);
+        setMessage(automatic?"मसौदा अपने आप सहेजा गया।":"ख़बर सहेजी गई।");
+      }
+      client.removeQueries({queryKey:["editorial-article",result.id],type:"inactive"});
+      void Promise.all(["cms-records","cms-dashboard","cms-analytics","published-news","cms-media","article-history","search-suggestions","editorial-article"].map(key=>client.invalidateQueries({queryKey:[key]})));
+    }catch(e){setMessage(e instanceof Error && /[ऀ-ॿ]/.test(e.message)?e.message:"ख़बर नहीं सहेजी गई। कनेक्शन और अनुमति जाँचें।");}
+    finally{saving.current=false;setPending(false)}
   }
-  const mayPublish = access.data?.role && access.data.role !== "journalist";
-  if (options.isPending || access.isPending || (articleId && loaded.isPending))
-    return <FormSkeleton fields={7} />;
-  if (options.error || loaded.error)
-    return (
-      <main className="py-6">
-        <h1>Article unavailable</h1>
-        <p>Check staff permissions and the article link.</p>
-      </main>
-    );
-  return (
-    <main className="mx-auto max-w-5xl w-full min-w-0 md:py-2">
-      <Link to="/admin/articles" className="text-primary text-sm">
-        ← Articles
-      </Link>
-      <div className="my-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl sm:text-3xl">{id ? "Edit article" : "Write news"}</h1>
-          <p className="mt-1 text-xs text-muted-foreground" role="status">
-            {pending ? "Saving…" : dirty ? "Unsaved changes" : id ? "Saved" : "New draft"}
-          </p>
-        </div>
-        <Badge variant="secondary" className="shrink-0 capitalize">
-          {status.replace("_", " ")}
-        </Badge>
+  const saveCurrent=useRef(save);
+  useEffect(()=>{saveCurrent.current=save});
+  useEffect(()=>{
+    if(!dirty||status!=="draft"||pending||message||!category||!title||!slug)return;
+    const timer=setTimeout(()=>void saveCurrent.current("draft",true),2500);
+    return ()=>clearTimeout(timer);
+  },[change,dirty,status,pending,message,category,title,slug]);
+  const mayPublish=access.data && access.data.role!=="journalist";
+  if(options.isPending||access.isPending||(articleId&&loaded.isPending))return <FormSkeleton fields={7}/>;
+  if(options.error||access.error||loaded.error||!options.data)return <p role="alert">ख़बर या उससे जुड़ी जानकारी नहीं मिली। अपनी अनुमति जाँचें।</p>;
+  const data=options.data;
+  const context={title,number};
+  const plain=bodyText(content.content??[]);
+  const box="grid min-w-0 gap-4 border border-border p-4 sm:p-5";
+  const suggestedTitle=title.slice(0,60);
+  const suggestedDescription=(excerpt||plain).trim().slice(0,155);
+  function field(label:string,value:string,set:(v:string)=>void,max:number,long=false,required=false){
+   const props={value,maxLength:max,"aria-label":label,required,onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>{set(e.target.value);changed()}};
+   return <label className="grid min-w-0 gap-2 text-sm font-medium"><span>{label}{required?" *":" · वैकल्पिक"} <small className="float-right tabular-nums">{value.length}/{max}</small></span>{long?<Textarea {...props}/>:<Input {...props}/>}</label>
+  }
+  return <div className="mx-auto max-w-5xl space-y-5">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+     <div><Link to="/admin/articles" className="text-sm text-primary">← सभी ख़बरें</Link>
+     <h1 className="mt-2 text-3xl">{id?"ख़बर संपादित करें":"नई ख़बर"}</h1></div>
+     <Badge>{articleStatusLabels[status]}</Badge>
+     {number&&<Button variant="outline" onClick={()=>navigator.clipboard.writeText(String(number)).then(()=>toast.success("क्रमांक कॉपी हुआ।")).catch(()=>toast.error("क्रमांक कॉपी नहीं हुआ।"))}>#{number} · कॉपी करें</Button>}
+     {status==="published"&&number&&<ShareButton title={title} path={articleSharePath(number)}/>}
+    </div>
+    <p className="text-sm text-muted-foreground">* ज़रूरी जानकारी। शीर्षक और मुख्य श्रेणी देने पर मसौदा अपने आप सहेजा जाता है।</p>
+    <section className={box}>
+      <h2 className="text-xl">१. समाचार शीर्षक और मूल जानकारी</h2>
+      {field("शीर्षक",title,v=>{setTitle(v);if(!manual)setSlug(storySlug(v))},500,false,true)}
+      {field("उपशीर्षक",subtitle,setSubtitle,500)}
+      <Label className="grid gap-2">लेखक · वैकल्पिक<select className="min-h-11 w-full border bg-background p-2" value={author} onChange={e=>{setAuthor(e.target.value);changed()}}><option value="">लेखक चुनें</option>{data.authors.map(a=><option key={a.id} value={a.id}>{a.name_hi}</option>)}</select></Label>
+      <details><summary>लिंक का नाम बदलें</summary>{field("लिंक का नाम",slug,v=>{setManual(true);setSlug(v)},300,false,true)}
+      <Button variant="outline" onClick={()=>{setSlug(storySlug(title));setManual(false);changed()}}>शीर्षक से बनाएं</Button></details>
+      <small className="break-all text-muted-foreground" dir="ltr">/news/{slug||"…"}-{number??"…"}</small>
+    </section>
+    <section className={box}>
+     <h2 className="text-xl">२. समाचार सामग्री और विवरण</h2>
+     {field("सारांश",excerpt,setExcerpt,3000,true)}
+     <RichEditor uploadContext={{...context,kind:"body"}} value={content} onChange={value=>{setContent(value);changed()}}/>
+     <small>{plain.length} अक्षर · {plain.split(/\s+/).filter(Boolean).length} शब्द</small>
+     {data.tags.length>0&&<details><summary>विषय टैग · वैकल्पिक ({tags.length})</summary><div className="flex flex-wrap gap-4">{data.tags.map(t=><label className="flex min-h-11 items-center gap-2" key={t.id}><input type="checkbox" checked={tags.includes(t.id)} onChange={e=>{setTags(e.target.checked?[...tags,t.id]:tags.filter(x=>x!==t.id));changed()}}/>{t.name_hi}</label>)}</div></details>}
+    </section>
+    <ArticleClassification categories={data.categories} primary={category} secondary={secondary} level={coverage} locations={locations} onCategories={(primary,others)=>{setCategory(primary);setSecondary(others);changed()}} onCoverage={(level,places)=>{setCoverage(level);setLocations(places);changed()}}/>
+    <section className={box}>
+     <h2 className="text-xl">४. मुख्य तस्वीर और मीडिया</h2>
+     <MediaPicker label="मुख्य तस्वीर · वैकल्पिक" uploadContext={{...context,kind:"cover"}} value={featuredMedia} onChange={asset=>{setFeaturedMedia(asset?.id??null);setFeaturedUrl(asset?.url??"");changed()}}/>
+     {featuredUrl&&<img src={featuredUrl} alt={title} className="max-h-72 w-full object-contain"/>}
+     <MediaPicker label="वीडियो · वैकल्पिक" video uploadContext={{...context,kind:"video"}} value={video} onChange={asset=>{setVideo(asset?.id??null);setVideoUrl(asset?.url??"");changed()}}/>
+     {videoUrl&&<video src={videoUrl} controls preload="metadata" className="w-full max-h-72"/>}
+    </section>
+    <details className={box}>
+     <summary className="cursor-pointer text-xl font-bold">५. खोज और सोशल मीडिया सेटिंग्स</summary>
+     <div className="mt-4 grid gap-4">
+      {field("खोज शीर्षक",seoTitle,setSeoTitle,200)}
+      {field("खोज विवरण",seoDescription,setSeoDescription,500,true)}
+      <p className="break-words text-sm">सुझाव · {suggestedTitle} — {suggestedDescription}</p>
+      <div className="flex flex-wrap gap-2">
+       <Button variant="outline" disabled={!suggestedTitle} onClick={()=>{setSeoTitle(suggestedTitle);setSeoDescription(suggestedDescription);changed()}}>सुझाव भरें</Button>
+       {mayPublish&&<Button variant="outline" disabled={seoPending||!title} onClick={async()=>{
+        setSeoPending(true);setSeoError("");setSuggestions(null);
+        try{setSuggestions(await generateSeo({data:{title,excerpt,body:plain.slice(0,12000)}}))}
+        catch{setSeoError("सुझाव नहीं मिले। थोड़ी देर बाद दोबारा प्रयास करें।")}
+        finally{setSeoPending(false)}
+       }}><Sparkles/>{seoPending?"सुझाव बन रहे हैं…":"एआई सुझाव लें"}</Button>}
       </div>
-      {id && (
-        <Button asChild variant="outline" className="mb-5">
-          <Link to="/admin/articles/$id/preview" params={{ id }}>
-            Private preview
-          </Link>
-        </Button>
-      )}
-      <div className="space-y-5" onChange={() => setDirty(true)}>
-        {id && (
-          <section className="border-y border-border py-4">
-            <h2 className="mb-3 text-lg">Language versions</h2>
-            {loaded.data?.translations.map((tr) => (
-              <Link
-                key={tr.id}
-                to="/admin/articles/$id/edit"
-                params={{ id: tr.id }}
-                className="mr-4 text-sm text-primary"
-              >
-                {tr.language === "hi" ? "हिन्दी" : "English"} · {tr.status.replace("_", " ")}
-              </Link>
-            ))}
-            {!loaded.data?.translations.length && (
-              <Button
-                variant="outline"
-                disabled={pending || dirty}
-                onClick={async () => {
-                  if (!id) return;
-                  setPending(true);
-                  try {
-                    const result = await translate({ data: { id } });
-                    await navigate({ to: "/admin/articles/$id/edit", params: { id: result.id } });
-                  } catch (failure) {
-                    setMessage(
-                      failure instanceof Error ? failure.message : "Translation unavailable.",
-                    );
-                  } finally {
-                    setPending(false);
-                  }
-                }}
-              >
-                Create {language === "hi" ? "English" : "Hindi"} translation draft
-              </Button>
-            )}
-          </section>
-        )}
-        <Label className="grid gap-2 sm:grid-cols-[auto_160px] sm:items-center sm:justify-start">
-          Article language
-          <select
-            className="w-full border border-border bg-background p-2"
-            value={language}
-            onChange={(e) => setLanguage(e.target.value === "en" ? "en" : "hi")}
-          >
-            <option value="hi">हिन्दी</option>
-            <option value="en">English</option>
-          </select>
-        </Label>
-        {[
-          { label: "Headline", value: title, set: setTitle },
-          { label: "Subtitle", value: subtitle, set: setSubtitle },
-          { label: "Slug", value: slug, set: setSlug },
-        ].map((f) => (
-          <div key={f.label}>
-            <Label htmlFor={f.label}>{f.label}</Label>
-            <Input
-              id={f.label}
-              value={f.value}
-              onChange={(e) => f.set(e.target.value)}
-              className="mt-2"
-            />
-          </div>
-        ))}
-        <div>
-          <Label htmlFor="excerpt">Excerpt</Label>
-          <Textarea
-            id="excerpt"
-            value={excerpt}
-            onChange={(e) => setExcerpt(e.target.value)}
-            className="mt-2"
-          />
-        </div>
-        <ArticleClassification
-          categories={options.data?.categories ?? []}
-          lang={language}
-          primary={category}
-          secondary={secondary}
-          level={coverage}
-          locations={locations}
-          onCategories={(primary, selected) => {
-            setCategory(primary);
-            setSecondary(selected);
-            setDirty(true);
-          }}
-          onCoverage={(level, selected) => {
-            setCoverage(level);
-            setLocations(selected);
-            setDirty(true);
-          }}
-        />
-        <div className="grid gap-4 md:grid-cols-2">
-          <Label>
-            Author
-            <select
-              value={author}
-              onChange={(e) => setAuthor(e.target.value)}
-              className="mt-2 w-full border border-border p-2 bg-background"
-            >
-              <option value="">No author</option>
-              {options.data?.authors.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {language === "hi" ? a.name_hi : a.name_en}
-                </option>
-              ))}
-            </select>
-          </Label>
-        </div>
-        <div className="flex flex-wrap gap-4">
-          {options.data?.tags.map((tag) => (
-            <Label key={tag.id} className="flex gap-2">
-              <input
-                type="checkbox"
-                checked={tags.includes(tag.id)}
-                onChange={(e) =>
-                  setTags(e.target.checked ? [...tags, tag.id] : tags.filter((x) => x !== tag.id))
-                }
-              />
-              {language === "hi" ? tag.name_hi : tag.name_en}
-            </Label>
-          ))}
-        </div>
-        <MediaPicker
-          label="Featured image"
-          value={featuredMedia}
-          onChange={(asset) => {
-            setFeaturedMedia(asset?.id ?? null);
-            setFeaturedUrl(asset?.url ?? "");
-            setDirty(true);
-          }}
-        />
-        {featuredUrl && (
-          <img
-            src={featuredUrl}
-            alt="Selected featured image"
-            className="max-h-64 w-full object-contain"
-          />
-        )}
-        <RichEditor
-          value={content}
-          onChange={(value) => {
-            setContent(value);
-            setDirty(true);
-          }}
-        />
-        <div className="border-t border-border pt-5">
-          <h2 className="mb-4 text-xl">Search and sharing</h2>
-          {mayPublish && (
-            <div className="mb-5 space-y-3">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={seoPending || (!title && !excerpt)}
-                onClick={async () => {
-                  setSeoPending(true);
-                  setSeoError("");
-                  setSuggestions(null);
-                  function text(node: JSONContent): string {
-                    return node.text ?? (node.content ?? []).map(text).join(" ");
-                  }
-                  try {
-                    setSuggestions(
-                      await generateSeo({
-                        data: { title, excerpt, body: text(content).slice(0, 20000) },
-                      }),
-                    );
-                  } catch (error) {
-                    setSeoError(
-                      error instanceof Error ? error.message : "Suggestions unavailable.",
-                    );
-                  } finally {
-                    setSeoPending(false);
-                  }
-                }}
-              >
-                <Sparkles />
-                {seoPending ? "Generating…" : "Generate Hindi & English SEO"}
-              </Button>
-              {seoError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {seoError}
-                </p>
-              )}
-              {suggestions && (
-                <div className="grid gap-5 sm:grid-cols-2">
-                  {(["hi", "en"] as const).map((l) => (
-                    <section key={l} className="space-y-2 border-l border-border pl-4">
-                      <h3 className="font-semibold">{l === "hi" ? "हिन्दी" : "English"}</h3>
-                      <p lang={l}>{suggestions[l].title}</p>
-                      <p lang={l} className="text-sm text-muted-foreground">
-                        {suggestions[l].description}
-                      </p>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={language !== l}
-                        onClick={() => {
-                          setSeoTitle(suggestions[l].title);
-                          setSeoDescription(suggestions[l].description);
-                          setDirty(true);
-                        }}
-                      >
-                        Apply {l === "hi" ? "Hindi" : "English"}
-                      </Button>
-                    </section>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          <MediaPicker
-            label="Social sharing image"
-            value={socialMedia}
-            onChange={(asset) => {
-              setSocialMedia(asset?.id ?? null);
-              setDirty(true);
-            }}
-          />
-          <p className="my-3 break-all text-sm text-muted-foreground">
-            /article/{slug || "…"}?lang={language}
-          </p>
-          <Label htmlFor="seo-title">SEO title</Label>
-          <Input
-            id="seo-title"
-            className="my-2"
-            value={seoTitle}
-            onChange={(e) => setSeoTitle(e.target.value)}
-          />
-          <Label htmlFor="seo-description">Meta description</Label>
-          <Textarea
-            id="seo-description"
-            className="mt-2"
-            value={seoDescription}
-            onChange={(e) => setSeoDescription(e.target.value)}
-          />
-        </div>
-        <div className="flex gap-5">
-          <Label className="flex gap-2">
-            <input
-              type="checkbox"
-              checked={featured}
-              onChange={(e) => setFeatured(e.target.checked)}
-            />
-            Featured
-          </Label>
-          <Label className="flex gap-2">
-            <input
-              type="checkbox"
-              checked={breaking}
-              onChange={(e) => setBreaking(e.target.checked)}
-            />
-            Breaking
-          </Label>
-        </div>
-        {mayPublish && (
-          <Label className="block">
-            Publication time (local)
-            <Input
-              type="datetime-local"
-              className="mt-2 max-w-sm"
-              value={schedule}
-              onChange={(e) => setSchedule(e.target.value)}
-            />
-          </Label>
-        )}
-        {message && (
-          <p
-            role={message === "Article saved." ? "status" : "alert"}
-            className="break-words text-sm"
-          >
-            {message}
-          </p>
-        )}
-        <div className="cms-savebar sticky bottom-0 z-20 grid grid-cols-2 gap-2 border-t border-border bg-background py-3 sm:flex sm:flex-wrap sm:gap-3">
-          <Button disabled={pending || !category || !title || !slug} onClick={() => save("draft")}>
-            Save draft
-          </Button>
-          <Button
-            variant="outline"
-            disabled={pending || !category || !title || !slug}
-            onClick={() => save("in_review")}
-          >
-            Submit for review
-          </Button>
-          {mayPublish && (
-            <>
-              <Button
-                disabled={pending || !category || !title || !slug}
-                onClick={() => save("published")}
-              >
-                {status === "published" ? "Update published article" : "Publish now"}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={pending || !schedule || !category}
-                onClick={() => save("scheduled")}
-              >
-                Schedule
-              </Button>
-              {id && (
-                <Button variant="outline" disabled={pending} onClick={() => save("archived")}>
-                  Archive
-                </Button>
-              )}
-            </>
-          )}
-        </div>
+      {seoError&&<p role="alert">{seoError}</p>}
+      {suggestions&&<div className="space-y-2"><h3>{suggestions.title}</h3><p>{suggestions.description}</p><Button onClick={()=>{setSeoTitle(suggestions.title);setSeoDescription(suggestions.description);changed()}}>एआई सुझाव लागू करें</Button></div>}
+      <MediaPicker label="सोशल मीडिया की तस्वीर · वैकल्पिक" uploadContext={{...context,kind:"social"}} value={socialMedia} onChange={asset=>{setSocialMedia(asset?.id??null);changed()}}/>
+     </div>
+    </details>
+    <section className={box}>
+     <h2 className="text-xl">६. पूर्वावलोकन और प्रकाशन</h2>
+     {mayPublish&&<>
+      <div className="flex flex-wrap gap-4"><label><input type="checkbox" checked={featured} onChange={e=>{setFeatured(e.target.checked);changed()}}/> विशेष ख़बर</label>
+      <label><input type="checkbox" checked={breaking} onChange={e=>{setBreaking(e.target.checked);changed()}}/> ब्रेकिंग ख़बर</label></div>
+      <label className="grid min-w-0 gap-2">प्रकाशन समय (स्थानीय)<Input type="datetime-local" value={schedule} onChange={e=>{setSchedule(e.target.value);if(status!=="draft")changed()}}/></label>
+      <p className="text-sm text-muted-foreground">निर्धारित ख़बरें तय समय के बाद अगली घंटेवार जाँच में प्रकाशित होती हैं।</p>
+      <div className="flex flex-wrap gap-2">
+      <Button variant="outline" disabled={pending||!schedule} onClick={()=>save("scheduled")}>समय तय करें</Button>
+      {id&&status!=="archived"&&<Button variant="outline" disabled={pending} onClick={()=>save("archived")}>संग्रह में भेजें</Button>}
       </div>
-    </main>
-  );
+     </>}
+     {id&&<HistoryPanel id={id}/>}
+    </section>
+    <div className="sticky bottom-0 z-20 space-y-2 border-t-2 border-primary bg-background p-3 shadow-lg">
+     {message?<p role={message.includes("सहेज")&&!message.includes("नहीं")?"status":"alert"} className="text-sm">{message}</p>:<p className="text-sm text-muted-foreground" role="status">{pending?"सहेज रहे हैं…":dirty?"बदलाव अभी सहेजे नहीं गए हैं।":number?"ख़बर क्रमांक "+number:"नया मसौदा"}</p>}
+     <div className="flex flex-wrap gap-2">
+      <Button variant="outline" disabled={pending} onClick={()=>{if(status==="draft"||window.confirm("ख़बर वापस मसौदे में भेजें?"))void save("draft")}}>मसौदा सहेजें</Button>
+      <Button variant="outline" onClick={()=>setPreview(true)}>पूर्वावलोकन</Button>
+      {status==="draft"&&<Button variant="outline" disabled={pending} onClick={()=>save("in_review")}>समीक्षा के लिए भेजें</Button>}
+      {mayPublish&&<Button disabled={pending} onClick={()=>save("published")}>{status==="published"?"प्रकाशित ख़बर अपडेट करें":"अभी प्रकाशित करें"}</Button>}
+     </div>
+    </div>
+    <Dialog open={preview} onOpenChange={setPreview}><DialogContent aria-describedby={undefined} className="max-h-[90dvh] max-w-3xl overflow-y-auto">
+      <DialogTitle className="pr-8 text-3xl">{title||"पूर्वावलोकन"}</DialogTitle>
+      <p>{subtitle}</p><p>{excerpt}</p>
+      {featuredUrl&&<img src={featuredUrl} alt={title}/>}
+      {videoUrl&&<video controls src={videoUrl} className="w-full"/>}
+      <ArticleBody blocks={content.content??[]}/>
+    </DialogContent></Dialog>
+  </div>
 }
-
+function HistoryPanel({id}:{id:string}){const [open,setOpen]=useState(false);return <details onToggle={e=>setOpen(e.currentTarget.open)}><summary>संस्करण इतिहास</summary>{open&&<History id={id}/>}</details>}
+function History({id}:{id:string}){
+ const [page,setPage]=useState(0);
+ const history=useServerFn(articleHistory);
+ const query=useQuery({queryKey:["article-history",id,page],queryFn:()=>history({data:{id,page}}),retry:false});
+ if(query.error)return <p>इतिहास उपलब्ध नहीं है।</p>;
+ if(!query.data)return <p>संस्करण लोड हो रहे हैं…</p>;
+ return <div className="space-y-2 py-3">{!query.data.rows.length&&<p>अभी कोई पुराना संस्करण नहीं है।</p>}
+ {query.data.rows.map(row=><details key={row.revision}><summary>{formatDate(row.date)} · {row.title}</summary><p>{row.excerpt}</p><p className="whitespace-pre-wrap">{row.body}</p></details>)}
+ {page>0&&<Button onClick={()=>setPage(page-1)}>नए संस्करण</Button>}{query.data.more&&<Button onClick={()=>setPage(page+1)}>पुराने संस्करण</Button>}</div>
+}
+function bodyText(nodes:JSONContent[]):string{return nodes.map(n=>n.text??bodyText(n.content??[])).join(" ").trim()}
 function validateImageIds(nodes: JSONContent[]): string[] {
   return nodes.flatMap((node) => [
     ...(node.type === "image" && typeof node.attrs?.["mediaId"] === "string"

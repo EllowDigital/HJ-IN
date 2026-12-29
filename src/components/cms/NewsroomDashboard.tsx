@@ -42,7 +42,7 @@ export default function NewsroomDashboard() {
             [
               "/admin/articles/new",
               "Write a story",
-              "Start a new language-specific draft",
+              "नई ख़बर का मसौदा लिखें",
               PenSquare,
             ],
             [
@@ -165,7 +165,7 @@ export default function NewsroomDashboard() {
                           </div>
                           <span className="flex items-center gap-2">
                             <Badge variant="outline" className="text-[10px]">
-                              {a.language.toUpperCase()}
+                              #{a.article_number}
                             </Badge>
                             <ArticleStatusBadge status={a.status} />
                           </span>
@@ -201,7 +201,7 @@ export default function NewsroomDashboard() {
                         >
                           <p className="line-clamp-2 text-sm font-medium">{a.title}</p>
                           <p className="mt-1 text-xs text-muted-foreground">
-                            {a.language.toUpperCase()} · Published
+                            #{a.article_number} · Published
                           </p>
                         </Link>
                       ))}

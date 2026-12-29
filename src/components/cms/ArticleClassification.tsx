@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { indianStates, upCities } from "@/data/locations";
+import {indianStates,upCities,upDistricts,placeLabel,placeKey,placeFields} from "@/data/locations";
 import {
   categoryPath,
   secondaryCategories,
@@ -18,7 +18,7 @@ import {
 
 export function ArticleClassification({
   categories,
-  lang,
+
   primary,
   secondary,
   level,
@@ -27,7 +27,7 @@ export function ArticleClassification({
   onCoverage,
 }: {
   categories: CategoryNode[];
-  lang: "hi" | "en";
+
   primary: string;
   secondary: string[];
   level: CoverageLevel;
@@ -38,7 +38,7 @@ export function ArticleClassification({
   const [search, setSearch] = useState("");
   const fields = coverageFields(level);
   const filtered = categories.filter((c) =>
-    [c.name_hi, c.name_en, categoryPath(categories, c.id, lang)]
+    [c.name_hi, categoryPath(categories, c.id)]
       .join(" ")
       .toLowerCase()
       .includes(search.toLowerCase()),
@@ -46,14 +46,13 @@ export function ArticleClassification({
   return (
     <section className="space-y-5 border border-border p-4 sm:p-5">
       <div>
-        <h2 className="text-xl">Categories & coverage</h2>
+        <h2 className="text-xl">३. श्रेणियाँ और कवरेज क्षेत्र</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Choose one primary section and optional secondary sections. Coverage is separate from
-          topics.
+          एक मुख्य श्रेणी और ज़रूरत के अनुसार अन्य श्रेणियाँ चुनें। स्थान अलग से भरें।
         </p>
       </div>
       <Label className="grid gap-2">
-        Primary category · required
+        मुख्य श्रेणी *
         <select
           value={primary}
           onChange={(e) =>
@@ -61,21 +60,21 @@ export function ArticleClassification({
           }
           className="min-w-0 w-full border border-input bg-background p-2"
         >
-          <option value="">Choose category</option>
+          <option value="">श्रेणी चुनें</option>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>
-              {categoryPath(categories, c.id, lang)}
+              {categoryPath(categories, c.id)}
             </option>
           ))}
         </select>
       </Label>
       <fieldset className="space-y-3">
         <legend className="text-sm font-semibold">
-          Secondary categories · optional ({secondary.length}/20)
+          अन्य श्रेणियाँ · वैकल्पिक ({secondary.length}/20)
         </legend>
         <Input
-          aria-label="Search article categories"
-          placeholder="Search Hindi or English categories"
+          aria-label="श्रेणियाँ खोजें"
+          placeholder="श्रेणी का नाम लिखें"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -95,20 +94,20 @@ export function ArticleClassification({
                 }
               />
               <span>
-                {categoryPath(categories, c.id, lang)}
-                {c.id === primary ? " · Primary" : ""}
+                {categoryPath(categories, c.id)}
+                {c.id === primary ? " · मुख्य" : ""}
               </span>
             </Label>
           ))}
           {!filtered.length && (
-            <p className="text-sm text-muted-foreground">No matching categories.</p>
+            <p className="text-sm text-muted-foreground">कोई श्रेणी नहीं मिली।</p>
           )}
         </div>
       </fieldset>
       <fieldset className="space-y-4 border-t border-border pt-4">
-        <legend className="text-lg font-semibold">News coverage area</legend>
+        <legend className="text-lg font-semibold">समाचार कवरेज क्षेत्र</legend>
         <Label className="grid gap-2">
-          Coverage level
+          कवरेज का स्तर
           <select
             value={level}
             onChange={(e) => {
@@ -122,7 +121,7 @@ export function ArticleClassification({
           >
             {coverageLevels.map((l) => (
               <option key={l} value={l}>
-                {coverageLabels[l].en} · {coverageLabels[l].hi}
+                {coverageLabels[l]}
               </option>
             ))}
           </select>
@@ -133,25 +132,25 @@ export function ArticleClassification({
               key={index}
               className="grid min-w-0 gap-3 border border-border p-3 sm:grid-cols-2"
             >
-              <legend className="px-1 text-sm font-semibold">Location {index + 1}</legend>
+              <legend className="px-1 text-sm font-semibold">स्थान {index + 1}</legend>
               {(["country", "state", "district", "city"] as const)
                 .filter((key) => key === "country" || fields[key])
                 .map((key) => (
                   <Label key={key} className="grid min-w-0 gap-2">
-                    {key.charAt(0).toUpperCase() + key.slice(1)}
+                    {placeFields[key]}
                     {key === "country" || key === "state" || key === "city" || level === "district"
-                      ? " · required"
-                      : " · optional"}
+                      ? " *"
+                      : " · वैकल्पिक"}
                     <Input
                       maxLength={80}
                       list={
-                        key === "state" && location.country === "India"
+                        key === "state" && placeKey(location.country) === "India"
                           ? "coverage-indian-states"
-                          : key === "city" && location.state === "Uttar Pradesh"
+                          : key==="country"?"coverage-countries":key==="district" && placeKey(location.state)==="Uttar Pradesh"?"coverage-districts":key === "city" && placeKey(location.state) === "Uttar Pradesh"
                             ? "coverage-up-cities"
                             : undefined
                       }
-                      value={location[key]}
+                      value={placeLabel(location[key])}
                       onChange={(e) =>
                         onCoverage(
                           level,
@@ -183,7 +182,7 @@ export function ArticleClassification({
                 }
                 className="sm:col-span-2"
               >
-                Remove location {index + 1}
+                स्थान {index + 1} हटाएँ
               </Button>
             </fieldset>
           ))}
@@ -194,10 +193,10 @@ export function ArticleClassification({
             disabled={locations.length >= 20}
             onClick={() => onCoverage(level, [...locations, emptyLocation()])}
           >
-            Add coverage location
+            स्थान जोड़ें
           </Button>
         )}
-        <datalist id="coverage-indian-states">
+        <datalist id="coverage-countries">{["भारत","नेपाल","भूटान","पाकिस्तान","बांग्लादेश","श्रीलंका","चीन","अमेरिका","ब्रिटेन","रूस","जापान","ऑस्ट्रेलिया"].map(s=><option key={s} value={s}/>)}</datalist><datalist id="coverage-districts">{upDistricts.map(s=><option key={s} value={s}/>)}</datalist><datalist id="coverage-indian-states">
           {indianStates.map((s) => (
             <option key={s} value={s} />
           ))}

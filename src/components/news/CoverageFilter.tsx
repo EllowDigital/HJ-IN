@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { indianStates, upCities } from "@/data/locations";
+import {indianStates,upCities,upDistricts,placeLabel,placeKey,placeFields} from "@/data/locations";
 import {
   coverageLevels,
   coverageLabels,
@@ -13,29 +13,24 @@ import {
 export function CoverageFilter({
   value,
   onChange,
-  lang = "en",
+
 }: {
   value: GeographicFilter;
   onChange: (next: GeographicFilter) => void;
-  lang?: "hi" | "en";
+
 }) {
   const [draft, setDraft] = useState(value);
   const serialized = JSON.stringify(value);
   useEffect(() => setDraft(JSON.parse(serialized)), [serialized]);
-  const hi = lang === "hi";
+
   const level = coverageLevels.includes(draft.coverage as CoverageLevel)
     ? (draft.coverage as CoverageLevel)
     : null;
   const fields = level ? coverageFields(level) : { state: true, district: true, city: true };
-  const labels = {
-    country: hi ? "देश" : "Country",
-    state: hi ? "राज्य" : "State",
-    district: hi ? "जिला" : "District",
-    city: hi ? "शहर" : "City",
-  };
+  const labels=placeFields;
   return (
     <form
-      aria-label={hi ? "समाचार क्षेत्र फ़िल्टर" : "News coverage filters"}
+      aria-label={"समाचार क्षेत्र फ़िल्टर"}
       onSubmit={(e) => {
         e.preventDefault();
         onChange(cleanGeographicFilter(draft));
@@ -43,7 +38,7 @@ export function CoverageFilter({
       className="mb-6 grid min-w-0 gap-3 border-y border-rule py-4 sm:grid-cols-2 lg:grid-cols-3"
     >
       <label className="grid gap-1 text-xs font-semibold">
-        {hi ? "समाचार क्षेत्र" : "Coverage"}
+        {"समाचार क्षेत्र"}
         <select
           className="h-10 min-w-0 w-full border border-input bg-background px-2 text-sm"
           value={draft.coverage ?? ""}
@@ -54,34 +49,34 @@ export function CoverageFilter({
               : { state: true, district: true, city: true };
             setDraft({
               ...draft,
-              coverage: next,
+              coverage: next, country: next==="none"?"":draft.country,
               state: visible.state ? (draft.state ?? "") : "",
               district: visible.district ? (draft.district ?? "") : "",
               city: visible.city ? (draft.city ?? "") : "",
             });
           }}
         >
-          <option value="">{hi ? "सभी क्षेत्र" : "All coverage levels"}</option>
+          <option value="">{"सभी क्षेत्र"}</option>
           {coverageLevels.map((level) => (
             <option key={level} value={level}>
-              {coverageLabels[level][lang]}
+              {coverageLabels[level]}
             </option>
           ))}
         </select>
       </label>
       {(["country", "state", "district", "city"] as const)
-        .filter((key) => key === "country" || fields[key])
+        .filter((key) => level!=="none" && (key === "country" || fields[key]))
         .map((key) => (
           <label key={key} className="grid min-w-0 gap-1 text-xs font-semibold">
             {labels[key]}
             <Input
               maxLength={80}
-              placeholder={hi ? "सभी" : "All"}
-              value={draft[key] ?? ""}
+              placeholder={"सभी"}
+              value={placeLabel(draft[key])}
               list={
                 key === "state"
                   ? "filter-indian-states"
-                  : key === "city" && draft.state === "Uttar Pradesh"
+                  : key==="country"?"filter-countries":key==="district" && placeKey(draft.state??"")==="Uttar Pradesh"?"filter-districts":key === "city" && placeKey(draft.state??"") === "Uttar Pradesh"
                     ? "filter-up-cities"
                     : undefined
               }
@@ -97,7 +92,7 @@ export function CoverageFilter({
           </label>
         ))}
       <div className="flex flex-wrap items-end gap-2">
-        <Button type="submit">{hi ? "फ़िल्टर लागू करें" : "Apply filters"}</Button>
+        <Button type="submit">{"फ़िल्टर लागू करें"}</Button>
         <Button
           type="button"
           variant="outline"
@@ -106,10 +101,10 @@ export function CoverageFilter({
             onChange({});
           }}
         >
-          {hi ? "फ़िल्टर हटाएँ" : "Clear coverage"}
+          {"फ़िल्टर हटाएँ"}
         </Button>
       </div>
-      <datalist id="filter-indian-states">
+      <datalist id="filter-countries">{["भारत","नेपाल","भूटान","पाकिस्तान","बांग्लादेश","श्रीलंका","चीन","अमेरिका","ब्रिटेन","रूस","जापान","ऑस्ट्रेलिया"].map(s=><option key={s} value={s}/>)}</datalist><datalist id="filter-districts">{upDistricts.map(s=><option key={s} value={s}/>)}</datalist><datalist id="filter-indian-states">
         {indianStates.map((s) => (
           <option key={s} value={s} />
         ))}
