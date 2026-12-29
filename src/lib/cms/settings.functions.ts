@@ -24,7 +24,7 @@ export const getSettings = createServerFn({ method: "GET" })
         : {
             name_hi: "हिन्दुस्तान जनमत",
 
-            tagline: "आपकी ख़बर। आपकी आवाज़। आपका राष्ट्र।",
+            tagline: "आपकी खबर। आपकी आवाज़। आपका देश।",
             contact_email: "",
             contact_phone: "",
             address: "",
@@ -41,7 +41,7 @@ export const saveSettings = createServerFn({ method: "POST" })
     await requireStaff(context.supabase, context.userId, true);
     const { logo_media_id, favicon_media_id, ...settings } = data;
     const {data:prior,error:readError}=await context.supabase.from("site_settings").select("setting_value").eq("setting_key","publication").maybeSingle();
- if(readError)throw new Error("सेटिंग्स नहीं मिलीं।");
+ if(readError)throw new Error("Settings unavailable.");
  const retained=(prior?.setting_value??{}) as Record<string,import("@/integrations/supabase/types").Json>;
  const { error } = await context.supabase
       .from("site_settings")

@@ -17,6 +17,8 @@ export const coverageLabels: Record<CoverageLevel, string> = {
   national: "राष्ट्रीय समाचार",
   international: "अंतरराष्ट्रीय समाचार",
 };
+export const editorCoverageLabels:Record<CoverageLevel,string>={none:"No specific coverage",local:"Local news",district:"District news",state:"State news",national:"National news",international:"International news"};
+export const editorPlaceFields={country:"Country",state:"State",district:"District",city:"City"};
 export const coverageLocationSchema = z.object({
   country: z.string().trim().min(1).max(80),
   state: z.string().trim().max(80),
@@ -56,18 +58,18 @@ export function validateCoverage(
   locations: CoverageLocation[],
 ): string | null {
   if (level === "none")
-    return locations.length ? "क्षेत्र नहीं चुना है तो स्थान हटाएँ।" : null;
-  if (!locations.length) return "कम से कम एक स्थान जोड़ें।";
-  if (locations.length > 20) return "अधिकतम 20 स्थान चुनें।";
+    return locations.length ? "Remove locations for no specific coverage." : null;
+  if (!locations.length) return "Add at least one coverage location.";
+  if (locations.length > 20) return "Choose at most 20 coverage locations.";
   for (const location of locations) {
     if (!coverageLocationSchema.safeParse(location).success)
-      return "देश लिखें। स्थान के नाम में 80 से अधिक अक्षर न हों।";
+      return "Enter a country and keep location names under 80 characters.";
     if (coverageFields(level).state && !location.state.trim())
-      return "हर स्थान का राज्य चुनें।";
+      return "Choose a state for each coverage location.";
     if (level === "district" && !location.district.trim())
-      return "हर स्थान का जिला लिखें।";
+      return "Enter a district for each coverage location.";
     if (level === "local" && !location.city.trim())
-      return "हर स्थान का शहर लिखें।";
+      return "Enter a city for each coverage location.";
   }
   return null;
 }

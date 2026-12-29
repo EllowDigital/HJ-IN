@@ -1,6 +1,6 @@
 export function adminHead(title: string) {
-  const name = `${title} — Hindustan Janmat Editorial`;
-  const description = `Hindustan Janmat secure editorial workspace: ${title}.`;
+  const name = `${title} — HINDUSTAN JANMAT Editorial`;
+  const description = `HINDUSTAN JANMAT secure editorial workspace: ${title}.`;
   return {
     meta: [
       { title: name },

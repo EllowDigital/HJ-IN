@@ -115,7 +115,7 @@ export function SettingsPage() {
           <fieldset disabled={mutation.isPending} className="space-y-6">
             <CMSPanel
               title="Publication identity"
-              description="प्रकाशन का नाम और पहचान।"
+              description="Publication name and branding."
             >
               <div className="grid gap-5 sm:grid-cols-2">
                 {field("name_hi")}
@@ -145,12 +145,10 @@ export function SettingsPage() {
             </CMSPanel>
             <CMSPanel
               title="Website defaults"
-              description="खोज विवरण और पृष्ठ का निचला भाग।"
+              description="Search description and footer text."
             >
               <div className="space-y-5">
-                <div>
-                  
-                </div>
+                
                 {field("seo_description")}
                 {field("footer")}
               </div>

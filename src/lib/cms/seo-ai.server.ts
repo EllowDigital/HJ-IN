@@ -40,10 +40,10 @@ export async function generateSeoSuggestions(data: {
     if (error instanceof GatewayError) {
       console.error("SEO suggestion failed", error.code, error.ids);
       if (error.code === "payment_required")
-        throw new Error("एआई क्रेडिट समाप्त हो गए हैं।");
+        throw new Error("AI credits exhausted.");
       if (error.code === "rate_limited")
-        throw new Error("एक मिनट बाद फिर कोशिश करें।");
+        throw new Error("Try again in one minute.");
     }
-    throw new Error("सुझाव नहीं मिले। दोबारा प्रयास करें।");
+    throw new Error("Could not generate suggestions. Please try again.");
   }
 }

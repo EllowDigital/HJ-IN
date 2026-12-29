@@ -42,7 +42,7 @@ export default function NewsroomDashboard() {
             [
               "/admin/articles/new",
               "Write a story",
-              "नई ख़बर का मसौदा लिखें",
+              "Create a Hindi news draft",
               PenSquare,
             ],
             [

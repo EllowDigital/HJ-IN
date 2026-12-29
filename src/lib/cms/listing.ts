@@ -2,11 +2,11 @@ import { z } from "zod";
 import { cleanGeographicFilter } from "./classification";
 
 export const articleStatusLabels: Record<string, string> = {
-  draft: "मसौदा",
-  in_review: "समीक्षाधीन",
-  scheduled: "निर्धारित",
-  published: "प्रकाशित",
-  archived: "संग्रहित",
+  draft: "Draft",
+  in_review: "In review",
+  scheduled: "Scheduled",
+  published: "Published",
+  archived: "Archived",
 };
 export const articleStatuses = [
   "draft",
@@ -69,7 +69,7 @@ export function recordLabel(row: Record<string, unknown>): string {
       row["action"] ??
       row["view_date"] ??
       row["id"] ??
-      "प्रविष्टि",
+      "Record",
   );
 }
 

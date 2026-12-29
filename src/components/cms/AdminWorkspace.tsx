@@ -74,7 +74,7 @@ export function AdminWorkspace({
         <ShieldCheck className="mx-auto mb-4 size-10 text-primary" />
         <h1 className="text-2xl">Staff access required</h1>
         <p className="my-5 text-muted-foreground">
-          Sign in with an active Hindustan Janmat staff account.
+          Sign in with an active HINDUSTAN JANMAT staff account.
         </p>
         <Button asChild>
           <Link to="/admin/login">Staff sign in</Link>
@@ -132,7 +132,7 @@ export function AdminWorkspace({
   const sidebar = (
     <div className="flex h-full min-h-0 flex-col">
       <Link to="/" className="block border-b-2 border-primary px-5 pb-4 pt-5">
-        <span className="block font-serif text-xl font-bold text-primary">हिन्दुस्तान जनमत</span>
+        <span className="block font-serif text-xl font-bold text-primary">HINDUSTAN JANMAT</span>
         <span className="mt-1 block text-[11px] font-semibold tracking-widest text-muted-foreground">
           EDITORIAL WORKSPACE
         </span>
@@ -212,7 +212,7 @@ export function AdminWorkspace({
             </Button>
             <div className="min-w-0">
               <p className="hidden text-[10px] uppercase tracking-widest text-muted-foreground sm:block">
-                Hindustan Janmat / Newsroom
+                HINDUSTAN JANMAT / Newsroom
               </p>
               <span className="block truncate text-sm font-semibold">{current}</span>
             </div>

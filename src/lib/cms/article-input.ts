@@ -17,7 +17,7 @@ export const articleInputSchema = z
     slug: z.string().trim().min(1).max(300).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
     excerpt: z.string().max(3000),
     content: z.object({
-      version: z.literal(1),
+      version: z.literal(1),summary:z.string().max(3000).optional(),
       blocks: z.array(z.record(z.string(), z.unknown())).max(2000),
     }),
     category_id: z.string().uuid(),
@@ -41,27 +41,36 @@ export const articleInputSchema = z
     media: z.array(z.string().uuid()).max(100),
   })
   .strict().superRefine((data, ctx) => {
+    for(const [key,value] of Object.entries({title:data.title,subtitle:data.subtitle,excerpt:data.excerpt,summary:data.content.summary,seo_title:data.seo_title,seo_description:data.seo_description})){
+      if(value?.trim()&&!/[ऄ-ह]/.test(value))ctx.addIssue({code:"custom",path:[key],message:"Use Hindi for this field."})
+    }
+    function read(nodes:unknown[],depth=0):string{
+      if(depth>20)return "";
+      return nodes.map(n=>{const node=n as {text?:string;content?:unknown[]};return typeof node?.text==="string"?node.text:Array.isArray(node?.content)?read(node.content,depth+1):""}).join(" ").trim()
+    }
+    const body=read(data.content.blocks);
+    if((body&&!/[ऄ-ह]/.test(body))||(!data.id&&!body&&!data.video_id&&["scheduled","published","in_review"].includes(data.status)))ctx.addIssue({code:"custom",path:["content"],message:"Write the article body in Hindi."});
     if (data.coverage_level !== undefined && data.locations !== undefined) {
       const message = validateCoverage(data.coverage_level, data.locations);
       if (message) ctx.addIssue({ code: "custom", path: ["locations"], message });
     }
   });
 
-const fieldLabels:Record<string,string>={title:"हिंदी शीर्षक",subtitle:"उपशीर्षक",slug:"लिंक का नाम",excerpt:"सारांश",locations:"कवरेज क्षेत्र",seo_title:"खोज शीर्षक",seo_description:"खोज विवरण",content:"समाचार सामग्री",secondary_categories:"अन्य श्रेणियाँ"};
+const fieldLabels:Record<string,string>={title:"Article Title",subtitle:"Subtitle",excerpt:"Short Description",summary:"Article Summary",seo_title:"SEO Title",seo_description:"SEO Description",content:"Article Body",secondary_categories:"Secondary categories"};
 export function articleValidationMessage(error:z.ZodError):string{
  return [...new Set(error.issues.map(issue=>{
  const field=String(issue.path[0]??"");
- if(field==="published_at"||field==="scheduled_at")return "प्रकाशन की सही तारीख और समय चुनें।";
- if(field==="category_id")return "मुख्य श्रेणी चुनें।";
+ if(field==="published_at"||field==="scheduled_at")return "Publication time: choose a valid date and time.";
+ if(field==="category_id")return "Select a primary category.";
  if(field==="locations"&&issue.code==="custom")return issue.message;
- if(field==="slug")return "लिंक में छोटे रोमन अक्षर, अंक और बीच में हाइफ़न रखें।";
- return (fieldLabels[field]??"समाचार")+" की जानकारी जाँचें।";
+ if(field==="slug")return "Use lowercase Roman letters, numbers and hyphens for the URL slug.";
+ return (fieldLabels[field]??"Article")+": "+(issue.code==="custom"?issue.message:"Check the value and length.");
  }))].join(" ");
 }
 /** datetime-local has no timezone: interpret it in the editor's local timezone. */
 export function scheduledPublicationTime(value: string, now = Date.now()): string {
   const date = new Date(value);
   if (!value || !Number.isFinite(date.getTime()) || date.getTime() <= now)
-    throw new Error("प्रकाशन के लिए भविष्य का समय चुनें।");
+    throw new Error("Choose a future publication time.");
   return date.toISOString();
 }

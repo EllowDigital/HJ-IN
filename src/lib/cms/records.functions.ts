@@ -66,7 +66,7 @@ export const listRecords = createServerFn({ method: "GET" })
       .range(data.page * 20, data.page * 20 + 19);
     if (data.table === "articles") {
       query=applyArticleFilters(query,data);
- if(data.author) query=query.eq("author_id",data.author);
+ if(data.author) query=query.filter("author_id","eq",data.author);
  if(data.from)query=query.gte("published_at",data.from+"T00:00:00+05:30");
  if(data.to)query=query.lt("published_at",new Date(Date.parse(data.to+"T00:00:00+05:30")+86400000).toISOString());
       if (data.category) {
@@ -91,7 +91,7 @@ export const listRecords = createServerFn({ method: "GET" })
       for (const field of ["country", "state", "district", "city"] as const)
         if (data[field]) query = query.eq(`article_locations.${field}`,placeKey(data[field]));
     }
-    if(data.table==="articles"&&isArticleNumber(data.q.trim().replace(/^#/,"")))query=query.eq("article_number",Number(data.q.trim().replace(/^#/,"")));else if (data.q) {
+    if(data.table==="articles"&&isArticleNumber(data.q.trim().replace(/^#/,"")))query=query.filter("article_number","eq",Number(data.q.trim().replace(/^#/,"")));else if (data.q) {
       const field =
         data.table === "articles"
           ? "title"
@@ -111,7 +111,7 @@ export const listRecords = createServerFn({ method: "GET" })
       if (field) query = query.ilike(field, `%${data.q.replace(/[%_]/g, "")}%`);
     }
     const { data: rows, error, count } = await query.returns<Record<string, Json>[]>();
-    if(error?.code==="PGRST103")return {rows:[],count:0}; if (error) throw new Error("प्रविष्टियाँ लोड नहीं हुईं।");
+    if(error?.code==="PGRST103")return {rows:[],count:0}; if (error) throw new Error("Records could not be loaded.");
     const safeRows = (rows ?? []).map((row) => {
       if ("search_vector" in row) {
         const { search_vector, ...dto } = row;
@@ -322,11 +322,11 @@ export const changeStories=createServerFn({method:"POST"}).middleware([requireSu
  z.object({action:z.enum(["draft","archived"]),ids:z.array(z.string().uuid()).min(1).max(20)})
 ])).handler(async({context,data})=>{
  const role=await requireStaff(context.supabase,context.userId);
- if(role==="journalist") throw new Error("संपादक की अनुमति चाहिए।");
+ if(role==="journalist") throw new Error("Editor permission required.");
  const db=context.supabase.from("articles");
  const request=data.action==="edit"?db.update({title:data.title,is_featured:data.is_featured,is_breaking:data.is_breaking,updated_by:context.userId}).eq("id",data.id).eq("updated_at",data.version):
  db.update({status:data.action,scheduled_at:null,updated_by:context.userId}).in("id",[...new Set(data.ids)]);
  const {data:changed,error}=await request.eq("language","hi").select("id");
- if(error||!changed?.length)throw new Error("ख़बर बदल नहीं सकी। पेज फिर खोलें।");
+ if(error||!changed?.length)throw new Error("Could not update this article. Reload the page.");
  return {count:changed.length}
 });

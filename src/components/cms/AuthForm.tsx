@@ -184,14 +184,14 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
     <div className="min-h-screen bg-secondary flex flex-col">
       <header className="border-b border-border bg-background px-6 py-5">
         <Link to="/" className="font-serif text-xl font-bold text-primary">
-          हिन्दुस्तान जनमत <span className="font-sans text-xs text-muted-foreground">EDITORIAL</span>
+          HINDUSTAN JANMAT <span className="font-sans text-xs text-muted-foreground">EDITORIAL</span>
         </Link>
       </header>
       <main className="flex flex-1 items-start justify-center px-5 pt-16 md:pt-24">
         <section className="w-full max-w-md border-t-4 border-primary bg-background p-7">
           <LockKeyhole className="mb-5 size-7 text-primary" />
           <h1 className="text-2xl">{title}</h1>
-          <p className="mb-7 mt-2 text-sm text-muted-foreground">Hindustan Janmat staff access</p>
+          <p className="mb-7 mt-2 text-sm text-muted-foreground">HINDUSTAN JANMAT staff access</p>
           {checking && (
             <p role="status" className="mb-5 flex items-center gap-2 text-sm">
               <LoaderCircle className="size-4 animate-spin" />
