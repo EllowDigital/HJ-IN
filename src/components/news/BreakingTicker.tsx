@@ -1,8 +1,6 @@
 import { usePublication } from "@/data/publication";
-import { useLang } from "@/lib/use-lang";
 
 export function BreakingTicker() {
-  const { t, lang } = useLang();
   const { breaking: items } = usePublication();
   if (!items.length) return null;
   const loop = [...items, ...items];
@@ -11,9 +9,9 @@ export function BreakingTicker() {
       <div className="container-news flex items-stretch">
         <div className="flex shrink-0 items-center gap-2 bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">
           <span className="h-2 w-2 animate-pulse rounded-full bg-primary-foreground" aria-hidden />
-          {t("breaking")}
+          {"ब्रेकिंग"}
         </div>
-        <div className="relative flex-1 overflow-hidden" aria-label={t("breaking")}>
+        <div className="relative flex-1 overflow-hidden" aria-label={"ब्रेकिंग"}>
           <ul className="ticker-track py-2">
             {loop.map((a, i) => (
               <li
@@ -31,7 +29,7 @@ export function BreakingTicker() {
                   className="hover:text-primary"
                   tabIndex={i >= items.length ? -1 : 0}
                 >
-                  {lang === "en" ? a.text_en || a.text_hi : a.text_hi}
+                  {a.text_hi}
                 </a>
               </li>
             ))}

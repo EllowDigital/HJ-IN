@@ -1,4 +1,3 @@
-import { useLang } from "@/lib/use-lang";
 import type { GeographicFilter } from "@/lib/cms/classification";
 import { CoverageFilter } from "./CoverageFilter";
 export function LocationFilter({
@@ -16,10 +15,9 @@ export function LocationFilter({
   coverage?: string;
   onChange: (next: GeographicFilter) => void;
 }) {
-  const { lang } = useLang();
   return (
     <CoverageFilter
-      lang={lang}
+      
       value={{
         state,
         city,

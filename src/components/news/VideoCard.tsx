@@ -1,19 +1,17 @@
+import {canonicalSlug} from "@/lib/share";
 import { Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
-import { getContent, type Article } from "@/data/news";
-import { useLang } from "@/lib/use-lang";
+import { type Article } from "@/data/news";
 import { articleSharePath } from "@/lib/share";
 import { ShareButton } from "./ShareButton";
 
 export function VideoCard({ article }: { article: Article }) {
-  const { lang } = useLang();
-  const c = getContent(article, lang);
+  const c = article;
   return (
     <article className="group">
       <Link
-        to="/article/$slug"
-        params={{ slug: article.slug }}
-        search={{ lang: article.lang }}
+        to="/news/$slug"
+        params={{ slug: canonicalSlug(article) }}
         className="img-zoom relative block aspect-video bg-navy"
       >
         <img
@@ -33,18 +31,17 @@ export function VideoCard({ article }: { article: Article }) {
           {article.videoDuration}
         </span>
       </Link>
-      <h3 lang={c.lang} className="mt-3 text-base font-semibold leading-snug text-navy-foreground">
+      <h3 className="mt-3 text-base font-semibold leading-snug text-navy-foreground">
         <Link
-          to="/article/$slug"
-          params={{ slug: article.slug }}
-          search={{ lang: article.lang }}
+          to="/news/$slug"
+          params={{ slug: canonicalSlug(article) }}
           className="headline-link"
         >
           {c.title}
         </Link>
       </h3>
       <ShareButton
-        path={articleSharePath(article.id)}
+        path={articleSharePath(article.articleNumber)}
         title={c.title}
         className="mt-2 text-navy-foreground hover:bg-primary hover:text-primary-foreground"
       />

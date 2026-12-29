@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { useLang } from "@/lib/use-lang";
 import { usePublication } from "@/data/publication";
 import { cn } from "@/lib/utils";
 
@@ -12,9 +11,8 @@ export function CategoryLabel({
   variant?: "text" | "solid";
   className?: string;
 }) {
-  const { lang } = useLang();
   const category = usePublication().categories.find((c) => c.slug === slug);
-  const label = category ? (lang === "hi" ? category.name_hi : category.name_en) : slug;
+  const label = category ? (category.name_hi) : slug;
   return (
     <Link
       to="/category/$slug"

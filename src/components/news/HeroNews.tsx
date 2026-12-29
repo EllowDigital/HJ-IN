@@ -1,6 +1,6 @@
+import {canonicalSlug} from "@/lib/share";
 import { Link } from "@tanstack/react-router";
-import { formatDate, getContent, type Article } from "@/data/news";
-import { useLang } from "@/lib/use-lang";
+import { formatDate, type Article } from "@/data/news";
 import { articleSharePath } from "@/lib/share";
 import { cn } from "@/lib/utils";
 import { CategoryLabel } from "./CategoryLabel";
@@ -16,12 +16,10 @@ export function HeroNews({
   wide?: boolean;
   className?: string;
 }) {
-  const { lang, t } = useLang();
-  const c = getContent(lead, lang);
+  const c = lead;
   const link = {
-    to: "/article/$slug" as const,
-    params: { slug: lead.slug },
-    search: { lang: lead.lang },
+    to: "/news/$slug" as const,
+    params: { slug: canonicalSlug(lead) },
   };
   const split = wide && Boolean(lead.image);
   return (
@@ -41,7 +39,6 @@ export function HeroNews({
       <div className={cn(lead.image && !split && "mt-4")}>
         <CategoryLabel slug={lead.category} variant="solid" />
         <h1
-          lang={c.lang}
           className={cn(
             "mt-3 font-display font-bold leading-tight",
             lead.image ? "text-2xl sm:text-3xl lg:text-4xl" : "text-3xl sm:text-4xl lg:text-5xl",
@@ -52,7 +49,7 @@ export function HeroNews({
           </Link>
         </h1>
         {c.excerpt && (
-          <p lang={c.lang} className="mt-3 line-clamp-3 text-base text-muted-foreground sm:text-lg">
+          <p className="mt-3 line-clamp-3 text-base text-muted-foreground sm:text-lg">
             {c.excerpt}
           </p>
         )}
@@ -63,10 +60,10 @@ export function HeroNews({
                 <span className="font-semibold text-foreground">{part}</span> ·{" "}
               </span>
             ))}
-            <time dateTime={lead.publishedAt}>{formatDate(lead.publishedAt, lang)}</time> ·{" "}
-            {lead.readMins} {t("minRead")}
+            <time dateTime={lead.publishedAt}>{formatDate(lead.publishedAt)}</time> ·{" "}
+            {lead.readMins} {"मिनट पढ़ें"}
           </p>
-          <ShareButton path={articleSharePath(lead.id)} title={c.title} />
+          <ShareButton path={articleSharePath(lead.articleNumber)} title={c.title} />
         </div>
       </div>
     </article>
