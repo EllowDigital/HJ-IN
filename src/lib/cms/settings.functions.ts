@@ -50,17 +50,15 @@ export const saveSettings = createServerFn({ method: "POST" })
       string,
       import("@/integrations/supabase/types").Json
     >;
-    const { error } = await context.supabase
-      .from("site_settings")
-      .upsert(
-        {
-          setting_key: "publication",
-          setting_value: { ...retained, ...settings },
-          logo_media_id,
-          favicon_media_id,
-        },
-        { onConflict: "setting_key" },
-      );
+    const { error } = await context.supabase.from("site_settings").upsert(
+      {
+        setting_key: "publication",
+        setting_value: { ...retained, ...settings },
+        logo_media_id,
+        favicon_media_id,
+      },
+      { onConflict: "setting_key" },
+    );
     if (error) throw new Error("Settings could not be saved.");
     return { ok: true };
   });
