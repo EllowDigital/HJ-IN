@@ -7,7 +7,11 @@ declare global {
 let lastTrackedHref: string | null = null;
 
 export function trackPageView(href: string): void {
-  if (typeof window === "undefined" || !Array.isArray(window.dataLayer) || lastTrackedHref === href) {
+  if (
+    typeof window === "undefined" ||
+    !Array.isArray(window.dataLayer) ||
+    lastTrackedHref === href
+  ) {
     return;
   }
 
