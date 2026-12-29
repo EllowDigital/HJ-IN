@@ -1,3 +1,4 @@
+import { coverageSummary, coverageLabels, type CoverageLevel } from "@/lib/cms/classification";
 import { FormSkeleton } from "@/components/loading/Loaders";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -23,6 +24,10 @@ export function ArticlePreview({ id }: { id: string }) {
       </Link>
       <p className="my-5 text-muted-foreground">
         Private preview · {a.status.replace("_", " ")} · {a.language.toUpperCase()}
+      </p>
+      <p className="my-3 text-sm text-muted-foreground">
+        {coverageLabels[(a.coverage_level ?? "none") as CoverageLevel].en} ·{" "}
+        {coverageSummary(query.data.locations)}
       </p>
       <h1 className="text-2xl leading-tight sm:text-4xl">{a.title}</h1>
       <p className="my-5 text-xl text-muted-foreground">{a.excerpt}</p>

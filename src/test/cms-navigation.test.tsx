@@ -11,6 +11,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/lib/cms/records.functions", () => ({
   listRecords: calls.list,
+  listCategoryOptions: vi.fn().mockResolvedValue([]),
   saveRecord: vi.fn(),
   deleteRecord: calls.remove,
   updateContact: calls.update,

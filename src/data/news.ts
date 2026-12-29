@@ -74,7 +74,11 @@ export const getTrending = (limit = 6, source?: Article[]) =>
     .sort((x, y) => y.views - x.views)
     .slice(0, limit);
 export const getByCategory = (slug: string, limit?: number, source?: Article[]) => {
-  const list = sorted(source).filter((x) => !x.isVideo && (x.category === slug || x.categories?.includes(slug) || x.categoryAncestors?.includes(slug)));
+  const list = sorted(source).filter(
+    (x) =>
+      !x.isVideo &&
+      (x.category === slug || x.categories?.includes(slug) || x.categoryAncestors?.includes(slug)),
+  );
   return limit ? list.slice(0, limit) : list;
 };
 export const getBySlug = (slug: string, source?: Article[], language?: Lang) =>

@@ -150,8 +150,10 @@ function ArticlePage() {
     <div className="container-news py-8">
       <div className="grid gap-10 lg:grid-cols-12">
         <article className="lg:col-span-8">
-          <div className="flex items-center gap-3">
-            <CategoryLabel slug={a.category} variant="solid" />
+          <div className="flex flex-wrap items-center gap-3">
+            {(a.categories ?? [a.category]).map((slug) => (
+              <CategoryLabel key={slug} slug={slug} variant="solid" />
+            ))}
           </div>
           <h1
             lang={c.lang}

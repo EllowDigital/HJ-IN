@@ -10,7 +10,7 @@ import { recordSearch } from "@/lib/public-submissions.functions";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useLang } from "@/lib/use-lang";
 import { storedLang } from "@/lib/i18n-storage";
-import { publicationOptions, usePublishedList } from "@/data/publication";
+import { publicationOptions, usePublishedList, usePublication } from "@/data/publication";
 import { LocationFilter } from "@/components/news/LocationFilter";
 import { Button } from "@/components/ui/button";
 import { absoluteSiteUrl } from "@/lib/site-url";
@@ -18,9 +18,20 @@ import { absoluteSiteUrl } from "@/lib/site-url";
 export const Route = createFileRoute("/search")({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { q?: string; page?: number; country?:string | undefined; district?:string | undefined; coverage?:string | undefined; category?:string | undefined; state?: string | undefined; city?: string | undefined } => ({
+  ): {
+    q?: string;
+    page?: number;
+    country?: string | undefined;
+    district?: string | undefined;
+    coverage?: string | undefined;
+    category?: string | undefined;
+    state?: string | undefined;
+    city?: string | undefined;
+  } => ({
     ...cleanGeographicFilter(s),
-    ...(typeof s["category"] === "string" && s["category"] ? {category:s["category"].slice(0,100)} : {}),
+    ...(typeof s["category"] === "string" && s["category"]
+      ? { category: s["category"].slice(0, 100) }
+      : {}),
     ...(typeof s["state"] === "string" && s["state"] ? { state: s["state"].slice(0, 80) } : {}),
     ...(typeof s["city"] === "string" && s["city"] ? { city: s["city"].slice(0, 80) } : {}),
     q: typeof s["q"] === "string" ? s["q"] : "",
@@ -29,7 +40,10 @@ export const Route = createFileRoute("/search")({
   loaderDeps: ({ search }) => ({
     q: search.q ?? "",
     page: search.page ?? 1,
-    country: search.country, district:search.district, coverage:search.coverage, category:search.category,
+    country: search.country,
+    district: search.district,
+    coverage: search.coverage,
+    category: search.category,
     state: search.state,
     city: search.city,
   }),
@@ -41,7 +55,7 @@ export const Route = createFileRoute("/search")({
         page: Math.max(1, Math.floor(deps.page)),
         lang: storedLang(),
         ...cleanGeographicFilter(deps),
-        ...(deps.category?{category:deps.category}:{}),
+        ...(deps.category ? { category: deps.category } : {}),
       },
     });
   },
@@ -61,14 +75,24 @@ export const Route = createFileRoute("/search")({
 });
 
 function SearchPage() {
-  const { q = "", page = 1, state = "", city = "", country="", district="", coverage="", category="" } = Route.useSearch();
+  const {
+    q = "",
+    page = 1,
+    state = "",
+    city = "",
+    country = "",
+    district = "",
+    coverage = "",
+    category = "",
+  } = Route.useSearch();
   const { t, lang } = useLang();
+  const { categories } = usePublication();
   const result = usePublishedList(
     {
       q: q.slice(0, 120),
       page: Math.max(1, Math.floor(page)),
-      ...cleanGeographicFilter({state,city,country,district,coverage}),
-      ...(category?{category}:{}),
+      ...cleanGeographicFilter({ state, city, country, district, coverage }),
+      ...(category ? { category } : {}),
     },
     Route.useLoaderData(),
   );
@@ -87,7 +111,10 @@ function SearchPage() {
       search: {
         q: value.trim().slice(0, 120),
         page: 1,
-        country: country || undefined,district:district || undefined,coverage:coverage || undefined,category:category || undefined,
+        country: country || undefined,
+        district: district || undefined,
+        coverage: coverage || undefined,
+        category: category || undefined,
         state: state || undefined,
         city: city || undefined,
       },
@@ -109,20 +136,56 @@ function SearchPage() {
           {t("search")}
         </Button>
       </form>
+      <label className="mb-4 grid max-w-xl gap-2 text-sm font-semibold">
+        {lang === "hi" ? "श्रेणी" : "Category"}
+        <select
+          className="min-w-0 border border-input bg-background p-2"
+          value={category}
+          onChange={(e) =>
+            navigate({
+              to: "/search",
+              search: {
+                q,
+                page: 1,
+                ...cleanGeographicFilter({ state, city, country, district, coverage }),
+                category: e.target.value || undefined,
+              },
+            })
+          }
+        >
+          <option value="">{lang === "hi" ? "सभी श्रेणियाँ" : "All categories"}</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.slug}>
+              {lang === "hi" ? c.name_hi : c.name_en}
+            </option>
+          ))}
+        </select>
+      </label>
       <LocationFilter
         state={state}
-        city={city} country={country} district={district} coverage={coverage}
+        city={city}
+        country={country}
+        district={district}
+        coverage={coverage}
         onChange={(next) =>
           navigate({
             to: "/search",
-            search: {q,page:1,category:category||undefined,state:next.state||undefined,city:next.city||undefined,country:next.country||undefined,district:next.district||undefined,coverage:next.coverage||undefined},
+            search: {
+              q,
+              page: 1,
+              category: category || undefined,
+              state: next.state || undefined,
+              city: next.city || undefined,
+              country: next.country || undefined,
+              district: next.district || undefined,
+              coverage: next.coverage || undefined,
+            },
           })
         }
       />
-      {(q || state) && results.length === 0 && (
-        <p className="text-muted-foreground">{t("noResults")}</p>
-      )}
-      {(q || state) && (
+      {(q || state || city || district || country || coverage || category) &&
+        results.length === 0 && <p className="text-muted-foreground">{t("noResults")}</p>}
+      {(q || state || city || district || country || coverage || category) && (
         <p className="mb-5 text-sm text-muted-foreground">
           {result.total} {t("stories")}
         </p>
@@ -144,8 +207,11 @@ function SearchPage() {
               to: "/search",
               search: {
                 q,
-                country: country || undefined,district:district || undefined,coverage:coverage || undefined,category:category || undefined,
-        state: state || undefined,
+                country: country || undefined,
+                district: district || undefined,
+                coverage: coverage || undefined,
+                category: category || undefined,
+                state: state || undefined,
                 city: city || undefined,
                 page: Math.max(1, Math.floor(page)) - 1,
               },
@@ -166,8 +232,11 @@ function SearchPage() {
               to: "/search",
               search: {
                 q,
-                country: country || undefined,district:district || undefined,coverage:coverage || undefined,category:category || undefined,
-        state: state || undefined,
+                country: country || undefined,
+                district: district || undefined,
+                coverage: coverage || undefined,
+                category: category || undefined,
+                state: state || undefined,
                 city: city || undefined,
                 page: Math.max(1, Math.floor(page)) + 1,
               },

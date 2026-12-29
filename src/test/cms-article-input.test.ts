@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { describe, expect, it } from "vitest";
 import {
   articleInputSchema,
@@ -44,8 +45,8 @@ describe("Publication date compatibility", () => {
     );
   });
   it("reports invalid publication dates without exposing the schema JSON", () => {
-    const result = articleInputSchema
-      .pick({ published_at: true })
+    const result = z
+      .object({ published_at: articleInputSchema.shape.published_at })
       .safeParse({ published_at: "bad" });
     expect(result.success).toBe(false);
     if (!result.success)

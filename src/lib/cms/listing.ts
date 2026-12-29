@@ -31,8 +31,14 @@ export const articleListSearchSchema = z.object({
 export type ArticleListFilters = z.infer<typeof articleListSearchSchema>;
 export function normalizeArticleFilters(filters: ArticleListFilters): ArticleListFilters {
   return {
-    ...cleanGeographicFilter({coverage:filters.coverage,country:filters.country,state:filters.state,district:filters.district,city:filters.city}),
-    ...(filters.category ? {category: filters.category} : {}),
+    ...cleanGeographicFilter({
+      coverage: filters.coverage,
+      country: filters.country,
+      state: filters.state,
+      district: filters.district,
+      city: filters.city,
+    }),
+    ...(filters.category ? { category: filters.category } : {}),
     q: filters.q.slice(0, 120),
     status: articleStatuses.some((s) => s === filters.status) ? filters.status : "",
     language: filters.language === "hi" || filters.language === "en" ? filters.language : "",

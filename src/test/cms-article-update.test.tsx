@@ -38,6 +38,7 @@ const article = {
   slug: "existing-headline",
   category_id: "22222222-2222-4222-8222-222222222222",
   location_scope: "none",
+  coverage_level: "none",
   status: "published",
   is_featured: false,
   is_breaking: false,
@@ -51,7 +52,13 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(window, "confirm").mockReturnValue(true);
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  calls.get.mockResolvedValue({ article, tags: [], translations: [] });
+  calls.get.mockResolvedValue({
+    article,
+    tags: [],
+    translations: [],
+    secondaryCategories: [],
+    locations: [],
+  });
   calls.options.mockResolvedValue({
     categories: [{ id: article.category_id, name_hi: "समाचार", name_en: "News" }],
     authors: [],

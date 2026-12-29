@@ -23,7 +23,12 @@ import { suggestSeo } from "@/lib/cms/seo-ai.functions";
 import { Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ArticleClassification } from "./ArticleClassification";
-import { normalizeLocations, emptyLocation, type CoverageLevel, type CoverageLocation } from "@/lib/cms/classification";
+import {
+  normalizeLocations,
+  emptyLocation,
+  type CoverageLevel,
+  type CoverageLocation,
+} from "@/lib/cms/classification";
 
 import {
   articleInputSchema,
@@ -108,8 +113,21 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     setExcerpt(a.excerpt ?? "");
     setCategory(a.category_id);
     setSecondary(loaded.data.secondaryCategories ?? []);
-    setCoverage((a.coverage_level !== "none" ? a.coverage_level : a.location_scope === "city" ? "local" : a.location_scope === "state" ? "state" : "none") as CoverageLevel);
-    setLocations(loaded.data.locations ?? (a.location_state ? [{...emptyLocation(),state:a.location_state,city:a.location_city??""}] : []));
+    setCoverage(
+      (a.coverage_level !== "none"
+        ? a.coverage_level
+        : a.location_scope === "city"
+          ? "local"
+          : a.location_scope === "state"
+            ? "state"
+            : "none") as CoverageLevel,
+    );
+    setLocations(
+      loaded.data.locations ??
+        (a.location_state
+          ? [{ ...emptyLocation(), state: a.location_state, city: a.location_city ?? "" }]
+          : []),
+    );
     setAuthor(a.author_id ?? "");
     setSeoTitle(a.seo_title ?? "");
     setSeoDescription(a.seo_description ?? "");
@@ -168,7 +186,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     setPending(true);
     setMessage("");
     try {
-      const normalizedLocations = normalizeLocations(coverage,locations);
+      const normalizedLocations = normalizeLocations(coverage, locations);
       const firstLocation = normalizedLocations[0];
       const parsed = articleInputSchema.safeParse({
         id,
@@ -184,7 +202,12 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         secondary_categories: secondary,
         coverage_level: coverage,
         locations: normalizedLocations,
-        location_scope: coverage === "local" ? "city" : ["state","district"].includes(coverage)?"state":"none",
+        location_scope:
+          coverage === "local"
+            ? "city"
+            : ["state", "district"].includes(coverage)
+              ? "state"
+              : "none",
         location_state: firstLocation?.state || null,
         location_city: coverage === "local" ? firstLocation?.city || null : null,
         author_id: author || null,
@@ -333,7 +356,24 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
             className="mt-2"
           />
         </div>
-        <ArticleClassification categories={options.data?.categories ?? []} lang={language} primary={category} secondary={secondary} level={coverage} locations={locations} onCategories={(primary,selected)=>{setCategory(primary);setSecondary(selected);setDirty(true);}} onCoverage={(level,selected)=>{setCoverage(level);setLocations(selected);setDirty(true);}} />
+        <ArticleClassification
+          categories={options.data?.categories ?? []}
+          lang={language}
+          primary={category}
+          secondary={secondary}
+          level={coverage}
+          locations={locations}
+          onCategories={(primary, selected) => {
+            setCategory(primary);
+            setSecondary(selected);
+            setDirty(true);
+          }}
+          onCoverage={(level, selected) => {
+            setCoverage(level);
+            setLocations(selected);
+            setDirty(true);
+          }}
+        />
         <div className="grid gap-4 md:grid-cols-2">
           <Label>
             Author

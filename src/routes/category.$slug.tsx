@@ -17,9 +17,19 @@ import { absoluteSiteUrl } from "@/lib/site-url";
 export const Route = createFileRoute("/category/$slug")({
   validateSearch: (
     s: Record<string, unknown>,
-  ): { page?: number; country?:string | undefined; district?:string | undefined; coverage?:string | undefined; category?:string | undefined; state?: string | undefined; city?: string | undefined } => ({
+  ): {
+    page?: number;
+    country?: string | undefined;
+    district?: string | undefined;
+    coverage?: string | undefined;
+    category?: string | undefined;
+    state?: string | undefined;
+    city?: string | undefined;
+  } => ({
     ...cleanGeographicFilter(s),
-    ...(typeof s["category"] === "string" && s["category"] ? {category:s["category"].slice(0,100)} : {}),
+    ...(typeof s["category"] === "string" && s["category"]
+      ? { category: s["category"].slice(0, 100) }
+      : {}),
     ...(typeof s["state"] === "string" && s["state"] ? { state: s["state"].slice(0, 80) } : {}),
     ...(typeof s["city"] === "string" && s["city"] ? { city: s["city"].slice(0, 80) } : {}),
     page: Number(s["page"]) || 1,
@@ -69,7 +79,14 @@ export const Route = createFileRoute("/category/$slug")({
 
 function CategoryPage() {
   const { slug, category, ...initial } = Route.useLoaderData();
-  const { page = 1, state = "", city = "", country="", district="", coverage="" } = Route.useSearch();
+  const {
+    page = 1,
+    state = "",
+    city = "",
+    country = "",
+    district = "",
+    coverage = "",
+  } = Route.useSearch();
   const {
     articles: list,
     total,
@@ -78,7 +95,7 @@ function CategoryPage() {
     {
       category: slug,
       page: Math.max(1, Math.floor(page)),
-      ...cleanGeographicFilter({state,city,country,district,coverage}),
+      ...cleanGeographicFilter({ state, city, country, district, coverage }),
     },
     initial,
   );
@@ -104,7 +121,10 @@ function CategoryPage() {
       </p>
       <LocationFilter
         state={state}
-        city={city} country={country} district={district} coverage={coverage}
+        city={city}
+        country={country}
+        district={district}
+        coverage={coverage}
         onChange={(next) =>
           navigate({
             to: "/category/$slug",
@@ -142,8 +162,10 @@ function CategoryPage() {
               to: "/category/$slug",
               params: { slug },
               search: {
-                country: country || undefined,district:district || undefined,coverage:coverage || undefined,
-        state: state || undefined,
+                country: country || undefined,
+                district: district || undefined,
+                coverage: coverage || undefined,
+                state: state || undefined,
                 city: city || undefined,
                 page: Math.max(1, Math.floor(page)) - 1,
               },
@@ -164,8 +186,10 @@ function CategoryPage() {
               to: "/category/$slug",
               params: { slug },
               search: {
-                country: country || undefined,district:district || undefined,coverage:coverage || undefined,
-        state: state || undefined,
+                country: country || undefined,
+                district: district || undefined,
+                coverage: coverage || undefined,
+                state: state || undefined,
                 city: city || undefined,
                 page: Math.max(1, Math.floor(page)) + 1,
               },

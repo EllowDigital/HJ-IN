@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDebouncedValue } from "./useDebouncedValue";
 import {
   listRecords,
+  listCategoryOptions,
   saveRecord,
   deleteRecord,
   updateContact,
@@ -43,6 +44,8 @@ import {
   FileText,
 } from "lucide-react";
 import { toast } from "sonner";
+import { CoverageFilter } from "@/components/news/CoverageFilter";
+import { categoryDescendants, categoryPath, cleanGeographicFilter } from "@/lib/cms/classification";
 import { ArticleStatusBadge, CMSEmptyState, CMSPageHeader } from "./WorkspaceUI";
 
 type Editable = "categories" | "tags" | "authors" | "breaking_news";
@@ -89,6 +92,7 @@ export function RecordsPage({
   articleFilters?: ArticleListFilters;
   onArticleFiltersChange?: (next: Partial<ArticleListFilters>) => void;
 }) {
+  const categoryFn = useServerFn(listCategoryOptions);
   const list = useServerFn(listRecords),
     save = useServerFn(saveRecord),
     remove = useServerFn(deleteRecord),
@@ -105,11 +109,33 @@ export function RecordsPage({
   const [record, setRecord] = useState<Record<string, unknown> | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null);
   const [error, setError] = useState("");
+  const categoryOptions = useQuery({
+    queryKey: ["cms-category-options"],
+    queryFn: () => categoryFn(),
+    enabled:
+      (table === "articles" && Boolean(articleFilters)) ||
+      (table === "categories" && Boolean(record)),
+    retry: false,
+  });
+  const categoryFilter = articleFilters?.category ?? "";
+  const geography = cleanGeographicFilter(articleFilters ?? {});
   const rows = useQuery({
-    queryKey: ["cms-records", table, page, search, status, language],
+    queryKey: ["cms-records", table, page, search, status, language, categoryFilter, geography],
     queryFn: () =>
       list({
-        data: { table, page, q: search, ...(table === "articles" ? { status, language } : {}) },
+        data: {
+          table,
+          page,
+          q: search,
+          ...(table === "articles"
+            ? {
+                status,
+                language,
+                ...(categoryFilter ? { category: categoryFilter } : {}),
+                ...geography,
+              }
+            : {}),
+        },
       }),
     placeholderData: (previous, query) => (query?.queryKey[1] === table ? previous : undefined),
     retry: false,
@@ -119,6 +145,7 @@ export function RecordsPage({
       client.invalidateQueries({ queryKey: ["cms-records", table] }),
       client.invalidateQueries({ queryKey: ["cms-dashboard"] }),
       client.invalidateQueries({ queryKey: ["article-options"] }),
+      client.invalidateQueries({ queryKey: ["cms-category-options"] }),
       client.invalidateQueries({ queryKey: ["published-news"] }),
       client.invalidateQueries({ queryKey: ["published-list"] }),
     ]);
@@ -198,7 +225,9 @@ export function RecordsPage({
       setPage(0);
     }
   }
-  const filtered = Boolean(q || status || language);
+  const filtered = Boolean(
+    q || status || language || categoryFilter || Object.keys(geography).length,
+  );
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl md:py-2">
       <CMSPageHeader
@@ -245,6 +274,19 @@ export function RecordsPage({
             {articleFilters && onArticleFiltersChange && (
               <>
                 <select
+                  aria-label="Article category"
+                  className="min-w-0 flex-1 rounded-sm border border-input bg-background px-3 py-2 text-sm"
+                  value={categoryFilter}
+                  onChange={(e) => onArticleFiltersChange({ category: e.target.value, page: 1 })}
+                >
+                  <option value="">All categories</option>
+                  {categoryOptions.data?.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {categoryPath(categoryOptions.data ?? [], c.id, "en")}
+                    </option>
+                  ))}
+                </select>
+                <select
                   aria-label="Article status"
                   className="min-w-0 flex-1 rounded-sm border border-input bg-background px-3 py-2 text-sm sm:flex-none"
                   value={status}
@@ -285,6 +327,24 @@ export function RecordsPage({
             </Button>
           </div>
         </div>
+        {articleFilters && onArticleFiltersChange && (
+          <div className="px-4">
+            <CoverageFilter
+              value={geography}
+              onChange={(next) =>
+                onArticleFiltersChange({
+                  country: "",
+                  state: "",
+                  district: "",
+                  city: "",
+                  coverage: "",
+                  ...next,
+                  page: 1,
+                })
+              }
+            />
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground">
           <span role="status">
             {rows.isPending
@@ -299,7 +359,18 @@ export function RecordsPage({
               size="sm"
               onClick={() => {
                 changeSearch("");
-                onArticleFiltersChange?.({ q: "", status: "", language: "", page: 1 });
+                onArticleFiltersChange?.({
+                  q: "",
+                  status: "",
+                  language: "",
+                  category: "",
+                  coverage: "",
+                  country: "",
+                  state: "",
+                  district: "",
+                  city: "",
+                  page: 1,
+                });
               }}
             >
               Clear filters
@@ -357,6 +428,9 @@ export function RecordsPage({
                           </Link>
                         ) : (
                           <p className="font-semibold">{label}</p>
+                        )}
+                        {table === "categories" && Boolean(row["parent_id"]) && (
+                          <p className="mt-1 text-xs text-muted-foreground">Subcategory</p>
                         )}
                         {table === "articles" && (
                           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -586,6 +660,31 @@ export function RecordsPage({
                     )}
                   </div>
                 ))}
+              {editable === "categories" && (
+                <Label className="grid gap-2">
+                  Parent category · optional
+                  <select
+                    className="w-full min-w-0 border border-input bg-background p-2"
+                    value={String(record?.["parent_id"] ?? "")}
+                    onChange={(e) => setRecord({ ...record, parent_id: e.target.value || null })}
+                  >
+                    <option value="">Top-level category</option>
+                    {categoryOptions.data
+                      ?.filter(
+                        (c) =>
+                          !categoryDescendants(
+                            categoryOptions.data ?? [],
+                            String(record?.["id"] ?? ""),
+                          ).includes(c.id),
+                      )
+                      .map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {categoryPath(categoryOptions.data ?? [], c.id, "en")}
+                        </option>
+                      ))}
+                  </select>
+                </Label>
+              )}
               {editable !== "tags" && (
                 <Label className="flex items-center gap-3">
                   <input

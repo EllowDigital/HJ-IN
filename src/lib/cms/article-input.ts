@@ -7,41 +7,46 @@ export const publicationTimestamp = z
   .datetime({ offset: true })
   .transform((value) => new Date(value).toISOString());
 
-export const articleInputSchema = z.object({
-  id: z.string().uuid().nullable(),
-  expected_updated_at: z.string().nullable(),
-  translation_group_id: z.string().uuid().nullable(),
-  language: z.enum(["hi", "en"]),
-  title: z.string().trim().min(1).max(500),
-  subtitle: z.string().max(500),
-  slug: z.string().trim().min(1).max(300),
-  excerpt: z.string().max(3000),
-  content: z.object({
-    version: z.literal(1),
-    blocks: z.array(z.record(z.string(), z.unknown())).max(2000),
-  }),
-  category_id: z.string().uuid(),
-  secondary_categories: z.array(z.string().uuid()).max(20).optional(),
-  coverage_level: z.enum(coverageLevels).optional(),
-  locations: z.array(coverageLocationSchema).max(20).optional(),
-  location_scope: z.enum(["none", "state", "city"]),
-  location_state: z.string().trim().min(1).max(80).nullable(),
-  location_city: z.string().trim().min(1).max(80).nullable(),
-  author_id: z.string().uuid().nullable(),
-  featured_media_id: z.string().uuid().nullable(),
-  social_media_id: z.string().uuid().nullable(),
-  status: z.enum(["draft", "in_review", "scheduled", "published", "archived"]),
-  is_featured: z.boolean(),
-  is_breaking: z.boolean(),
-  seo_title: z.string().max(200),
-  seo_description: z.string().max(500),
-  scheduled_at: publicationTimestamp.nullable(),
-  published_at: publicationTimestamp.nullable(),
-  tags: z.array(z.string().uuid()).max(50),
-  media: z.array(z.string().uuid()).max(100),
-}).superRefine((data,ctx)=>{
-  if(data.coverage_level !== undefined && data.locations !== undefined){ const message=validateCoverage(data.coverage_level,data.locations);if(message)ctx.addIssue({code:"custom",path:["locations"],message});}
-});
+export const articleInputSchema = z
+  .object({
+    id: z.string().uuid().nullable(),
+    expected_updated_at: z.string().nullable(),
+    translation_group_id: z.string().uuid().nullable(),
+    language: z.enum(["hi", "en"]),
+    title: z.string().trim().min(1).max(500),
+    subtitle: z.string().max(500),
+    slug: z.string().trim().min(1).max(300),
+    excerpt: z.string().max(3000),
+    content: z.object({
+      version: z.literal(1),
+      blocks: z.array(z.record(z.string(), z.unknown())).max(2000),
+    }),
+    category_id: z.string().uuid(),
+    secondary_categories: z.array(z.string().uuid()).max(20).optional(),
+    coverage_level: z.enum(coverageLevels).optional(),
+    locations: z.array(coverageLocationSchema).max(20).optional(),
+    location_scope: z.enum(["none", "state", "city"]),
+    location_state: z.string().trim().min(1).max(80).nullable(),
+    location_city: z.string().trim().min(1).max(80).nullable(),
+    author_id: z.string().uuid().nullable(),
+    featured_media_id: z.string().uuid().nullable(),
+    social_media_id: z.string().uuid().nullable(),
+    status: z.enum(["draft", "in_review", "scheduled", "published", "archived"]),
+    is_featured: z.boolean(),
+    is_breaking: z.boolean(),
+    seo_title: z.string().max(200),
+    seo_description: z.string().max(500),
+    scheduled_at: publicationTimestamp.nullable(),
+    published_at: publicationTimestamp.nullable(),
+    tags: z.array(z.string().uuid()).max(50),
+    media: z.array(z.string().uuid()).max(100),
+  })
+  .superRefine((data, ctx) => {
+    if (data.coverage_level !== undefined && data.locations !== undefined) {
+      const message = validateCoverage(data.coverage_level, data.locations);
+      if (message) ctx.addIssue({ code: "custom", path: ["locations"], message });
+    }
+  });
 
 const fieldLabels: Record<string, string> = {
   title: "Headline",
