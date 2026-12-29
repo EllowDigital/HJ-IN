@@ -10,21 +10,25 @@ import { getPublishedArticle } from "@/data/publication.functions";
 import { ArticleBody } from "@/components/news/ArticleBody";
 import { useEffect } from "react";
 import { ShareButton } from "@/components/news/ShareButton";
-import { articleSharePath,canonicalSlug,parseNewsSlug } from "@/lib/share";
+import { articleSharePath, canonicalSlug, parseNewsSlug } from "@/lib/share";
 import { useServerFn } from "@tanstack/react-start";
 import { recordArticleView } from "@/lib/public-submissions.functions";
 import { absoluteSiteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/news/$slug")({
- loader:async({params,context})=>{
- const number=parseNewsSlug(params.slug);
- if(!number)throw notFound();
- const [article]=await Promise.all([getPublishedArticle({data:{number}}),context.queryClient.ensureQueryData(publicationOptions())]);
- if(!article)throw notFound();
- const slug=canonicalSlug(article);
- if(slug!==params.slug)throw redirect({to:"/news/$slug",params:{slug},statusCode:301});
- return {article};
- },
+  loader: async ({ params, context }) => {
+    const number = parseNewsSlug(params.slug);
+    if (!number) throw notFound();
+    const [article] = await Promise.all([
+      getPublishedArticle({ data: { number } }),
+      context.queryClient.ensureQueryData(publicationOptions()),
+    ]);
+    if (!article) throw notFound();
+    const slug = canonicalSlug(article);
+    if (slug !== params.slug)
+      throw redirect({ to: "/news/$slug", params: { slug }, statusCode: 301 });
+    return { article };
+  },
   head: ({ loaderData }) => {
     const a = loaderData?.article;
     const title = a ? a.seoTitle || a.title : "ख़बर उपलब्ध नहीं है";
@@ -44,7 +48,7 @@ export const Route = createFileRoute("/news/$slug")({
             ]
           : []),
         { name: "twitter:card", content: "summary_large_image" },
-        ...(a && (a.socialImage||a.image).startsWith("https://")
+        ...(a && (a.socialImage || a.image).startsWith("https://")
           ? [
               { property: "og:image", content: a.socialImage || a.image },
               { name: "twitter:image", content: a.socialImage || a.image },
@@ -57,7 +61,10 @@ export const Route = createFileRoute("/news/$slug")({
       ...(a
         ? {
             links: [
-              { rel: "canonical", href: absoluteSiteUrl(`/news/${encodeURIComponent(canonicalSlug(a))}`) },
+              {
+                rel: "canonical",
+                href: absoluteSiteUrl(`/news/${encodeURIComponent(canonicalSlug(a))}`),
+              },
             ],
           }
         : {}),
@@ -72,7 +79,9 @@ export const Route = createFileRoute("/news/$slug")({
                   headline: a.title,
                   description: a.excerpt,
                   inLanguage: "hi-IN",
- mainEntityOfPage:absoluteSiteUrl(`/news/${encodeURIComponent(canonicalSlug(a))}`),
+                  mainEntityOfPage: absoluteSiteUrl(
+                    `/news/${encodeURIComponent(canonicalSlug(a))}`,
+                  ),
                   datePublished: a.publishedAt,
                   ...(a.image.startsWith("https://") ? { image: [a.image] } : {}),
                   ...(a.author ? { author: [{ "@type": "Person", name: a.author }] } : {}),
@@ -105,7 +114,9 @@ function ArticlePage() {
       /* Storage may be disabled; do not count repeatedly. */
     }
   }, [a.id, record]);
-const related=getByCategory(a.category,8,articles).filter(x=>x.id!==a.id).slice(0,3);
+  const related = getByCategory(a.category, 8, articles)
+    .filter((x) => x.id !== a.id)
+    .slice(0, 3);
   return (
     <div className="container-news py-8">
       <div className="grid gap-10 lg:grid-cols-12">
@@ -115,14 +126,10 @@ const related=getByCategory(a.category,8,articles).filter(x=>x.id!==a.id).slice(
               <CategoryLabel key={slug} slug={slug} variant="solid" />
             ))}
           </div>
-          <h1
-            className="mt-4 font-display text-3xl font-bold leading-tight md:text-5xl md:leading-[1.15]"
-          >
+          <h1 className="mt-4 font-display text-3xl font-bold leading-tight md:text-5xl md:leading-[1.15]">
             {a.title}
           </h1>
-          <p className="mt-4 font-serif text-xl text-muted-foreground">
-            {a.excerpt}
-          </p>
+          <p className="mt-4 font-serif text-xl text-muted-foreground">{a.excerpt}</p>
           <p className="mt-4 border-y border-border py-3 text-sm text-muted-foreground">
             {[a.author, a.location].filter(Boolean).map((part) => (
               <span key={part}>
@@ -137,22 +144,33 @@ const related=getByCategory(a.category,8,articles).filter(x=>x.id!==a.id).slice(
             title={a.title}
             className="mt-4"
           />
-          {a.videoUrl ? <video controls preload="metadata" poster={a.image||undefined} src={a.videoUrl} className="mt-6 w-full bg-black" aria-label={a.title}/> : a.image && (
-            <figure className="mt-6">
-              <div className="relative">
-                <img
-                  src={a.image}
-                  alt={a.imageAlt}
-                  width={1200}
-                  height={800}
-                  className="aspect-[16/9] w-full object-cover"
-                />
-              </div>
-              <figcaption className="mt-2 text-xs text-muted-foreground">
-                {a.imageCaption || a.imageAlt}
-                {a.imageCredit ? ` · ${a.imageCredit}` : ""}
-              </figcaption>
-            </figure>
+          {a.videoUrl ? (
+            <video
+              controls
+              preload="metadata"
+              poster={a.image || undefined}
+              src={a.videoUrl}
+              className="mt-6 w-full bg-black"
+              aria-label={a.title}
+            />
+          ) : (
+            a.image && (
+              <figure className="mt-6">
+                <div className="relative">
+                  <img
+                    src={a.image}
+                    alt={a.imageAlt}
+                    width={1200}
+                    height={800}
+                    className="aspect-[16/9] w-full object-cover"
+                  />
+                </div>
+                <figcaption className="mt-2 text-xs text-muted-foreground">
+                  {a.imageCaption || a.imageAlt}
+                  {a.imageCredit ? ` · ${a.imageCredit}` : ""}
+                </figcaption>
+              </figure>
+            )
           )}
           <div className="mt-6 space-y-5 font-serif text-lg leading-relaxed">
             {a.structuredBody ? (

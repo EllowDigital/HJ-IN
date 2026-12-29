@@ -27,7 +27,7 @@ export async function generateSeoSuggestions(data: {
           type: "json_schema",
           name: "seo_suggestions",
           strict: true,
-          schema:pair,
+          schema: pair,
         },
       },
     });
@@ -39,10 +39,8 @@ export async function generateSeoSuggestions(data: {
   } catch (error) {
     if (error instanceof GatewayError) {
       console.error("SEO suggestion failed", error.code, error.ids);
-      if (error.code === "payment_required")
-        throw new Error("AI credits exhausted.");
-      if (error.code === "rate_limited")
-        throw new Error("Try again in one minute.");
+      if (error.code === "payment_required") throw new Error("AI credits exhausted.");
+      if (error.code === "rate_limited") throw new Error("Try again in one minute.");
     }
     throw new Error("Could not generate suggestions. Please try again.");
   }

@@ -1,4 +1,4 @@
-import {canonicalSlug} from "@/lib/share";
+import { canonicalSlug } from "@/lib/share";
 import { Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
 import { formatDate, type Article } from "@/data/news";
@@ -77,9 +77,7 @@ export function NewsCard({
           <span className="pointer-events-auto">
             <CategoryLabel slug={article.category} variant="solid" />
           </span>
-          <h3
-            className="mt-2 text-lg font-semibold leading-snug text-navy-foreground"
-          >
+          <h3 className="mt-2 text-lg font-semibold leading-snug text-navy-foreground">
             <Link {...link} className="headline-link pointer-events-auto">
               {c.title}
             </Link>
@@ -124,16 +122,18 @@ export function NewsCard({
           </Link>
         </h3>
         {(showExcerpt || !article.image) && c.excerpt && (
-          <p className="line-clamp-2 text-sm text-muted-foreground">
-            {c.excerpt}
-          </p>
+          <p className="line-clamp-2 text-sm text-muted-foreground">{c.excerpt}</p>
         )}
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <p className="min-w-0 text-xs text-muted-foreground">
             {article.location && <>{article.location} · </>}
             <time dateTime={article.publishedAt}>{formatDate(article.publishedAt)}</time>
           </p>
-          <ShareButton path={articleSharePath(article.articleNumber)} title={c.title} className="-my-1.5" />
+          <ShareButton
+            path={articleSharePath(article.articleNumber)}
+            title={c.title}
+            className="-my-1.5"
+          />
         </div>
       </div>
     </article>

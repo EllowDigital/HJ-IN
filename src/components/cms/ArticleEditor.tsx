@@ -1,11 +1,11 @@
-import {storySlug} from "@/lib/cms/slug";
-import {articleStatusLabels} from "@/lib/cms/listing";
+import { storySlug } from "@/lib/cms/slug";
+import { articleStatusLabels } from "@/lib/cms/listing";
 
-import {ArticleBody} from "@/components/news/ArticleBody";
-import {ShareStory} from "./ShareStory";
+import { ArticleBody } from "@/components/news/ArticleBody";
+import { ShareStory } from "./ShareStory";
 
-import {Dialog, DialogContent, DialogTitle} from "@/components/ui/dialog";
-import {toast} from "sonner";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { toast } from "sonner";
 import { useEffect, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/react";
 import { useServerFn } from "@tanstack/react-start";
@@ -46,10 +46,9 @@ import {
 
 type Status = "draft" | "in_review" | "scheduled" | "published" | "archived";
 export function ArticleEditor({ articleId }: { articleId?: string }) {
-
   const client = useQueryClient();
   const generateSeo = useServerFn(suggestSeo);
-  const [summary,setSummary]=useState("");
+  const [summary, setSummary] = useState("");
   const [seoPending, setSeoPending] = useState(false),
     [seoError, setSeoError] = useState(""),
     [suggestions, setSuggestions] = useState<Awaited<ReturnType<typeof suggestSeo>> | null>(null);
@@ -95,31 +94,44 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     [pending, setPending] = useState(false),
     [id, setId] = useState<string | null>(articleId ?? null),
     [version, setVersion] = useState<string | null>(null),
-    [number,setNumber]=useState<number>(),[video,setVideo]=useState<string|null>(null),[videoUrl,setVideoUrl]=useState(""),[manual,setManual]=useState(false),[preview,setPreview]=useState(false),
+    [number, setNumber] = useState<number>(),
+    [video, setVideo] = useState<string | null>(null),
+    [videoUrl, setVideoUrl] = useState(""),
+    [manual, setManual] = useState(false),
+    [preview, setPreview] = useState(false),
     [publishedAt, setPublishedAt] = useState<string | null>(null),
     [status, setStatus] = useState<Status>("draft");
   const [featuredMedia, setFeaturedMedia] = useState<string | null>(null),
     [socialMedia, setSocialMedia] = useState<string | null>(null),
     [featuredUrl, setFeaturedUrl] = useState(""),
     [dirty, setDirty] = useState(false);
-  const initialized=useRef(false),editCount=useRef(0);
-  const [change,setChange]=useState(0);
-  function changed(){editCount.current++;setChange(editCount.current);setDirty(true);setMessage("")}
+  const initialized = useRef(false),
+    editCount = useRef(0);
+  const [change, setChange] = useState(0);
+  function changed() {
+    editCount.current++;
+    setChange(editCount.current);
+    setDirty(true);
+    setMessage("");
+  }
   useBlocker({
-    shouldBlockFn: () =>
-      dirty && !window.confirm("Discard unsaved changes?"),
+    shouldBlockFn: () => dirty && !window.confirm("Discard unsaved changes?"),
     enableBeforeUnload: dirty,
   });
   useEffect(() => {
-    if (!loaded.data || initialized.current) return; initialized.current=true;
+    if (!loaded.data || initialized.current) return;
+    initialized.current = true;
     const a = loaded.data.article;
     setId(a.id);
     setVersion(a.updated_at);
-    setNumber(a.article_number); setVideo(loaded.data.videoId??null); setManual(true);
+    setNumber(a.article_number);
+    setVideo(loaded.data.videoId ?? null);
+    setManual(true);
     setTitle(a.title);
     setSubtitle(a.subtitle ?? "");
     setSlug(a.slug);
-    setExcerpt(a.excerpt ?? "");setSummary((a.content as {summary?:string}).summary??"");
+    setExcerpt(a.excerpt ?? "");
+    setSummary((a.content as { summary?: string }).summary ?? "");
     setCategory(a.category_id);
     setSecondary(loaded.data.secondaryCategories ?? []);
     setCoverage(
@@ -159,12 +171,13 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     }
     const mediaIds = validateImageIds(body.blocks ?? []);
     if (a.featured_media_id) mediaIds.push(a.featured_media_id);
-    const movie=loaded.data.videoId; if(movie)mediaIds.push(movie);
+    const movie = loaded.data.videoId;
+    if (movie) mediaIds.push(movie);
     if (mediaIds.length)
       void mediaFn({ data: { ids: [...new Set(mediaIds)] } })
         .then((assets) => {
-          if(editCount.current)return;
-setVideoUrl(assets.find(x=>x.id===movie)?.url??"");
+          if (editCount.current) return;
+          setVideoUrl(assets.find((x) => x.id === movie)?.url ?? "");
           setFeaturedUrl(assets.find((x) => x.id === a.featured_media_id)?.url ?? "");
           const replace = (node: JSONContent): JSONContent => ({
             ...node,
@@ -186,14 +199,12 @@ setVideoUrl(assets.find(x=>x.id===movie)?.url??"");
   }, [loaded.data, mediaFn]);
 
   const saving = useRef(false);
-  async function save(next: Status,automatic=false) {
+  async function save(next: Status, automatic = false) {
     if (saving.current) return;
-    const at=editCount.current;
+    const at = editCount.current;
     if (
       (next === "published" || next === "archived") &&
-      !window.confirm(
-        next === "published" ? "Publish these changes now?" : "Archive this article?",
-      )
+      !window.confirm(next === "published" ? "Publish these changes now?" : "Archive this article?")
     )
       return;
     saving.current = true;
@@ -205,12 +216,16 @@ setVideoUrl(assets.find(x=>x.id===movie)?.url??"");
       const parsed = articleInputSchema.safeParse({
         id,
         expected_updated_at: version,
-        video_id:video,
+        video_id: video,
         title,
         subtitle,
         slug,
         excerpt,
-        content: { version: 1,summary, blocks: (content.content ?? []) as Record<string, unknown>[] },
+        content: {
+          version: 1,
+          summary,
+          blocks: (content.content ?? []) as Record<string, unknown>[],
+        },
         category_id: category,
         secondary_categories: secondary,
         coverage_level: coverage,
@@ -229,10 +244,11 @@ setVideoUrl(assets.find(x=>x.id===movie)?.url??"");
         status: next,
         is_featured: featured,
         is_breaking: breaking,
-        seo_title: seoTitle || title.slice(0,70),
-        seo_description: seoDescription || excerpt.slice(0,170),
+        seo_title: seoTitle || title.slice(0, 70),
+        seo_description: seoDescription || excerpt.slice(0, 170),
         scheduled_at: next === "scheduled" ? scheduledPublicationTime(schedule) : null,
-        published_at: next === "published" ? (publishedAt ?? new Date().toISOString()) : publishedAt,
+        published_at:
+          next === "published" ? (publishedAt ?? new Date().toISOString()) : publishedAt,
         tags,
         media: [],
       });
@@ -244,147 +260,539 @@ setVideoUrl(assets.find(x=>x.id===movie)?.url??"");
 
       setId(result.id);
       setNumber(result.article_number);
-      if(access.data?.profile?.id){
-       try{const key="hj-draft-"+access.data.profile.id;
-        if(next==="draft")sessionStorage.setItem(key,result.id);
-        else if(sessionStorage.getItem(key)===result.id)sessionStorage.removeItem(key);
-       }catch{/* Draft is already saved in the CMS. */}
+      if (access.data?.profile?.id) {
+        try {
+          const key = "hj-draft-" + access.data.profile.id;
+          if (next === "draft") sessionStorage.setItem(key, result.id);
+          else if (sessionStorage.getItem(key) === result.id) sessionStorage.removeItem(key);
+        } catch {
+          /* Draft is already saved in the CMS. */
+        }
       }
       setVersion(result.updated_at);
       setPublishedAt(result.published_at);
       setStatus(next);
-      if(at===editCount.current){
+      if (at === editCount.current) {
         setDirty(false);
-        setMessage(automatic?"Draft saved automatically.":"Article saved.");
+        setMessage(automatic ? "Draft saved automatically." : "Article saved.");
       }
-      client.removeQueries({queryKey:["editorial-article",result.id],type:"inactive"});
-      void Promise.all(["cms-records","cms-dashboard","cms-analytics","published-news","cms-media","article-history","search-suggestions","editorial-article"].map(key=>client.invalidateQueries({queryKey:[key]})));
-    }catch(e){setMessage(e instanceof Error && !/[ऀ-ॿ]/.test(e.message)?e.message:"Could not save. Check your connection and permissions.");}
-    finally{saving.current=false;setPending(false)}
+      client.removeQueries({ queryKey: ["editorial-article", result.id], type: "inactive" });
+      void Promise.all(
+        [
+          "cms-records",
+          "cms-dashboard",
+          "cms-analytics",
+          "published-news",
+          "cms-media",
+          "article-history",
+          "search-suggestions",
+          "editorial-article",
+        ].map((key) => client.invalidateQueries({ queryKey: [key] })),
+      );
+    } catch (e) {
+      setMessage(
+        e instanceof Error && !/[ऀ-ॿ]/.test(e.message)
+          ? e.message
+          : "Could not save. Check your connection and permissions.",
+      );
+    } finally {
+      saving.current = false;
+      setPending(false);
+    }
   }
-  const saveCurrent=useRef(save);
-  useEffect(()=>{saveCurrent.current=save});
-  useEffect(()=>{
-    if(!dirty||status!=="draft"||pending||message||!category||!title||!slug)return;
-    const timer=setTimeout(()=>void saveCurrent.current("draft",true),2500);
-    return ()=>clearTimeout(timer);
-  },[change,dirty,status,pending,message,category,title,slug]);
-  const [recover,setRecover]=useState("");
-  useEffect(()=>{if(!articleId&&access.data?.profile?.id)try{setRecover(sessionStorage.getItem("hj-draft-"+access.data.profile.id)??"")}catch{/* optional */}},[articleId,access.data]);
-  const mayPublish=access.data && access.data.role!=="journalist";
-  if(options.isPending||access.isPending||(articleId&&loaded.isPending))return <FormSkeleton fields={7}/>;
-  if(options.error||access.error||loaded.error||!options.data)return <p role="alert">Article unavailable. Check your permissions.</p>;
-  const data=options.data;
-  const context={title,number};
-  const plain=bodyText(content.content??[]);
-  const box="grid min-w-0 gap-4 border border-border p-4 sm:p-5";
-  const suggestedTitle=title.slice(0,60);
-  const suggestedDescription=(excerpt||summary||plain).trim().slice(0,155);
-  function field(label:string,value:string,set:(v:string)=>void,max:number,long=false,required=false){
-   const placeholders:Record<string,string>={"Article Title":"समाचार का शीर्षक लिखें",Subtitle:"समाचार का उपशीर्षक लिखें","Short Description":"खबर का संक्षिप्त विवरण लिखें","Article Summary":"समाचार का सारांश लिखें","SEO Title":"समाचार का SEO शीर्षक लिखें","SEO Description":"समाचार का SEO विवरण लिखें"};
-  const props={value,lang:label==="URL Slug"?"en":"hi",placeholder:placeholders[label]??"lucknow-samachar",maxLength:max,"aria-label":label,required,onChange:(e:React.ChangeEvent<HTMLInputElement|HTMLTextAreaElement>)=>{set(e.target.value);changed()}};
-   return <label className="grid min-w-0 gap-2 text-sm font-medium"><span>{label}{required?" *":" · optional"} <small className="float-right tabular-nums">{value.length}/{max}</small></span>{long?<Textarea {...props}/>:<Input {...props}/>}</label>
+  const saveCurrent = useRef(save);
+  useEffect(() => {
+    saveCurrent.current = save;
+  });
+  useEffect(() => {
+    if (!dirty || status !== "draft" || pending || message || !category || !title || !slug) return;
+    const timer = setTimeout(() => void saveCurrent.current("draft", true), 2500);
+    return () => clearTimeout(timer);
+  }, [change, dirty, status, pending, message, category, title, slug]);
+  const [recover, setRecover] = useState("");
+  useEffect(() => {
+    if (!articleId && access.data?.profile?.id)
+      try {
+        setRecover(sessionStorage.getItem("hj-draft-" + access.data.profile.id) ?? "");
+      } catch {
+        /* optional */
+      }
+  }, [articleId, access.data]);
+  const mayPublish = access.data && access.data.role !== "journalist";
+  if (options.isPending || access.isPending || (articleId && loaded.isPending))
+    return <FormSkeleton fields={7} />;
+  if (options.error || access.error || loaded.error || !options.data)
+    return <p role="alert">Article unavailable. Check your permissions.</p>;
+  const data = options.data;
+  const context = { title, number };
+  const plain = bodyText(content.content ?? []);
+  const box = "grid min-w-0 gap-4 border border-border p-4 sm:p-5";
+  const suggestedTitle = title.slice(0, 60);
+  const suggestedDescription = (excerpt || summary || plain).trim().slice(0, 155);
+  function field(
+    label: string,
+    value: string,
+    set: (v: string) => void,
+    max: number,
+    long = false,
+    required = false,
+  ) {
+    const placeholders: Record<string, string> = {
+      "Article Title": "समाचार का शीर्षक लिखें",
+      Subtitle: "समाचार का उपशीर्षक लिखें",
+      "Short Description": "खबर का संक्षिप्त विवरण लिखें",
+      "Article Summary": "समाचार का सारांश लिखें",
+      "SEO Title": "समाचार का SEO शीर्षक लिखें",
+      "SEO Description": "समाचार का SEO विवरण लिखें",
+    };
+    const props = {
+      value,
+      lang: label === "URL Slug" ? "en" : "hi",
+      placeholder: placeholders[label] ?? "lucknow-samachar",
+      maxLength: max,
+      "aria-label": label,
+      required,
+      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        set(e.target.value);
+        changed();
+      },
+    };
+    return (
+      <label className="grid min-w-0 gap-2 text-sm font-medium">
+        <span>
+          {label}
+          {required ? " *" : " · optional"}{" "}
+          <small className="float-right tabular-nums">
+            {value.length}/{max}
+          </small>
+        </span>
+        {long ? <Textarea {...props} /> : <Input {...props} />}
+      </label>
+    );
   }
-  return <div className="mx-auto max-w-5xl space-y-5">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-     <div><Link to="/admin/articles" className="text-sm text-primary">← All Articles</Link>
-     <h1 className="mt-2 text-3xl">{id?"Edit Article":"Add New Article"}</h1></div>
-     <Badge>{articleStatusLabels[status]}</Badge>
-     {number&&<Button variant="outline" onClick={()=>navigator.clipboard.writeText(String(number)).then(()=>toast.success("Article ID copied.")).catch(()=>toast.error("Unable to copy the article ID."))}>#{number} · Copy ID</Button>}
-     {status==="published"&&number&&<ShareStory title={title} number={number}/>}
-    </div>
-    {!id&&recover&&<Link className="block text-primary underline" to="/admin/articles/$id/edit" params={{id:recover}}>Reopen the last saved draft</Link>}
-    <p className="text-sm text-muted-foreground">* Required fields. Drafts save automatically once a Hindi title and primary category are set.</p>
-    <section className={box}>
-      <h2 className="text-xl">1. Title and basic information</h2>
-      {field("Article Title",title,v=>{setTitle(v);if(!manual)setSlug(storySlug(v))},500,false,true)}
-      {field("Subtitle",subtitle,setSubtitle,500)}
-      <Label className="grid gap-2">Author · optional<select className="min-h-11 w-full border bg-background p-2" value={author} onChange={e=>{setAuthor(e.target.value);changed()}}><option value="">Select author</option>{data.authors.map(a=><option key={a.id} value={a.id}>{a.name_hi}</option>)}</select></Label>
-      <details><summary>Edit URL slug</summary>{field("URL Slug",slug,v=>{setManual(true);setSlug(v)},300,false,true)}
-      <Button variant="outline" onClick={()=>{setSlug(storySlug(title));setManual(false);changed()}}>Generate from title</Button></details>
-      <small className="break-all text-muted-foreground" dir="ltr">/news/{slug||"…"}-{number??"…"}</small>
-    </section>
-    <section className={box}>
-     <h2 className="text-xl">2. Article content</h2>
-     {field("Short Description",excerpt,setExcerpt,3000,true)}
-     {field("Article Summary",summary,setSummary,3000,true)}
-     <Label>Article Body *</Label>
-     <RichEditor uploadContext={{...context,kind:"body"}} value={content} onChange={value=>{setContent(value);changed()}}/>
-     <small>{plain.length} characters · {plain.split(/\s+/).filter(Boolean).length} words</small>
-     {data.tags.length>0&&<details><summary>Tags · optional ({tags.length})</summary><div className="flex flex-wrap gap-4">{data.tags.map(t=><label className="flex min-h-11 items-center gap-2" key={t.id}><input type="checkbox" checked={tags.includes(t.id)} onChange={e=>{setTags(e.target.checked?[...tags,t.id]:tags.filter(x=>x!==t.id));changed()}}/>{t.name_hi}</label>)}</div></details>}
-    </section>
-    <ArticleClassification categories={data.categories} primary={category} secondary={secondary} level={coverage} locations={locations} onCategories={(primary,others)=>{setCategory(primary);setSecondary(others);changed()}} onCoverage={(level,places)=>{setCoverage(level);setLocations(places);changed()}}/>
-    <section className={box}>
-     <h2 className="text-xl">4. Featured image and media</h2>
-     <MediaPicker label="Featured image · optional" uploadContext={{...context,kind:"cover"}} value={featuredMedia} onChange={asset=>{setFeaturedMedia(asset?.id??null);setFeaturedUrl(asset?.url??"");changed()}}/>
-     {featuredUrl&&<img src={featuredUrl} alt={title} className="max-h-72 w-full object-contain"/>}
-     <MediaPicker label="Video · optional" video uploadContext={{...context,kind:"video"}} value={video} onChange={asset=>{setVideo(asset?.id??null);setVideoUrl(asset?.url??"");changed()}}/>
-     {videoUrl&&<video src={videoUrl} controls preload="metadata" className="w-full max-h-72"/>}
-    </section>
-    <details className={box}>
-     <summary className="cursor-pointer text-xl font-bold">5. SEO and social sharing</summary>
-     <div className="mt-4 grid gap-4">
-      {field("SEO Title",seoTitle,setSeoTitle,200)}
-      {field("SEO Description",seoDescription,setSeoDescription,500,true)}
-      <p className="break-words text-sm">Suggested preview · {suggestedTitle} — {suggestedDescription}</p>
-      <div className="flex flex-wrap gap-2">
-       <Button variant="outline" disabled={!suggestedTitle} onClick={()=>{setSeoTitle(suggestedTitle);setSeoDescription(suggestedDescription);changed()}}>Apply suggestions</Button>
-       {mayPublish&&<Button variant="outline" disabled={seoPending||!title} onClick={async()=>{
-        setSeoPending(true);setSeoError("");setSuggestions(null);
-        try{setSuggestions(await generateSeo({data:{title,excerpt,body:plain.slice(0,12000)}}))}
-        catch{setSeoError("No suggestions available. Please try again later.")}
-        finally{setSeoPending(false)}
-       }}><Sparkles/>{seoPending?"Generating…":"Get AI suggestions"}</Button>}
+  return (
+    <div className="mx-auto max-w-5xl space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <Link to="/admin/articles" className="text-sm text-primary">
+            ← All Articles
+          </Link>
+          <h1 className="mt-2 text-3xl">{id ? "Edit Article" : "Add New Article"}</h1>
+        </div>
+        <Badge>{articleStatusLabels[status]}</Badge>
+        {number && (
+          <Button
+            variant="outline"
+            onClick={() =>
+              navigator.clipboard
+                .writeText(String(number))
+                .then(() => toast.success("Article ID copied."))
+                .catch(() => toast.error("Unable to copy the article ID."))
+            }
+          >
+            #{number} · Copy ID
+          </Button>
+        )}
+        {status === "published" && number && <ShareStory title={title} number={number} />}
       </div>
-      {seoError&&<p role="alert">{seoError}</p>}
-      {suggestions&&<div className="space-y-2"><h3>{suggestions.title}</h3><p>{suggestions.description}</p><Button onClick={()=>{setSeoTitle(suggestions.title);setSeoDescription(suggestions.description);changed()}}>Apply AI suggestions</Button></div>}
-      <MediaPicker label="Social sharing image · optional" uploadContext={{...context,kind:"social"}} value={socialMedia} onChange={asset=>{setSocialMedia(asset?.id??null);changed()}}/>
-     </div>
+      {!id && recover && (
+        <Link
+          className="block text-primary underline"
+          to="/admin/articles/$id/edit"
+          params={{ id: recover }}
+        >
+          Reopen the last saved draft
+        </Link>
+      )}
+      <p className="text-sm text-muted-foreground">
+        * Required fields. Drafts save automatically once a Hindi title and primary category are
+        set.
+      </p>
+      <section className={box}>
+        <h2 className="text-xl">1. Title and basic information</h2>
+        {field(
+          "Article Title",
+          title,
+          (v) => {
+            setTitle(v);
+            if (!manual) setSlug(storySlug(v));
+          },
+          500,
+          false,
+          true,
+        )}
+        {field("Subtitle", subtitle, setSubtitle, 500)}
+        <Label className="grid gap-2">
+          Author · optional
+          <select
+            className="min-h-11 w-full border bg-background p-2"
+            value={author}
+            onChange={(e) => {
+              setAuthor(e.target.value);
+              changed();
+            }}
+          >
+            <option value="">Select author</option>
+            {data.authors.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name_hi}
+              </option>
+            ))}
+          </select>
+        </Label>
+        <details>
+          <summary>Edit URL slug</summary>
+          {field(
+            "URL Slug",
+            slug,
+            (v) => {
+              setManual(true);
+              setSlug(v);
+            },
+            300,
+            false,
+            true,
+          )}
+          <Button
+            variant="outline"
+            onClick={() => {
+              setSlug(storySlug(title));
+              setManual(false);
+              changed();
+            }}
+          >
+            Generate from title
+          </Button>
+        </details>
+        <small className="break-all text-muted-foreground" dir="ltr">
+          /news/{slug || "…"}-{number ?? "…"}
+        </small>
+      </section>
+      <section className={box}>
+        <h2 className="text-xl">2. Article content</h2>
+        {field("Short Description", excerpt, setExcerpt, 3000, true)}
+        {field("Article Summary", summary, setSummary, 3000, true)}
+        <Label>Article Body *</Label>
+        <RichEditor
+          uploadContext={{ ...context, kind: "body" }}
+          value={content}
+          onChange={(value) => {
+            setContent(value);
+            changed();
+          }}
+        />
+        <small>
+          {plain.length} characters · {plain.split(/\s+/).filter(Boolean).length} words
+        </small>
+        {data.tags.length > 0 && (
+          <details>
+            <summary>Tags · optional ({tags.length})</summary>
+            <div className="flex flex-wrap gap-4">
+              {data.tags.map((t) => (
+                <label className="flex min-h-11 items-center gap-2" key={t.id}>
+                  <input
+                    type="checkbox"
+                    checked={tags.includes(t.id)}
+                    onChange={(e) => {
+                      setTags(e.target.checked ? [...tags, t.id] : tags.filter((x) => x !== t.id));
+                      changed();
+                    }}
+                  />
+                  {t.name_hi}
+                </label>
+              ))}
+            </div>
+          </details>
+        )}
+      </section>
+      <ArticleClassification
+        categories={data.categories}
+        primary={category}
+        secondary={secondary}
+        level={coverage}
+        locations={locations}
+        onCategories={(primary, others) => {
+          setCategory(primary);
+          setSecondary(others);
+          changed();
+        }}
+        onCoverage={(level, places) => {
+          setCoverage(level);
+          setLocations(places);
+          changed();
+        }}
+      />
+      <section className={box}>
+        <h2 className="text-xl">4. Featured image and media</h2>
+        <MediaPicker
+          label="Featured image · optional"
+          uploadContext={{ ...context, kind: "cover" }}
+          value={featuredMedia}
+          onChange={(asset) => {
+            setFeaturedMedia(asset?.id ?? null);
+            setFeaturedUrl(asset?.url ?? "");
+            changed();
+          }}
+        />
+        {featuredUrl && (
+          <img src={featuredUrl} alt={title} className="max-h-72 w-full object-contain" />
+        )}
+        <MediaPicker
+          label="Video · optional"
+          video
+          uploadContext={{ ...context, kind: "video" }}
+          value={video}
+          onChange={(asset) => {
+            setVideo(asset?.id ?? null);
+            setVideoUrl(asset?.url ?? "");
+            changed();
+          }}
+        />
+        {videoUrl && (
+          <video src={videoUrl} controls preload="metadata" className="w-full max-h-72" />
+        )}
+      </section>
+      <details className={box}>
+        <summary className="cursor-pointer text-xl font-bold">5. SEO and social sharing</summary>
+        <div className="mt-4 grid gap-4">
+          {field("SEO Title", seoTitle, setSeoTitle, 200)}
+          {field("SEO Description", seoDescription, setSeoDescription, 500, true)}
+          <p className="break-words text-sm">
+            Suggested preview · {suggestedTitle} — {suggestedDescription}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              disabled={!suggestedTitle}
+              onClick={() => {
+                setSeoTitle(suggestedTitle);
+                setSeoDescription(suggestedDescription);
+                changed();
+              }}
+            >
+              Apply suggestions
+            </Button>
+            {mayPublish && (
+              <Button
+                variant="outline"
+                disabled={seoPending || !title}
+                onClick={async () => {
+                  setSeoPending(true);
+                  setSeoError("");
+                  setSuggestions(null);
+                  try {
+                    setSuggestions(
+                      await generateSeo({ data: { title, excerpt, body: plain.slice(0, 12000) } }),
+                    );
+                  } catch {
+                    setSeoError("No suggestions available. Please try again later.");
+                  } finally {
+                    setSeoPending(false);
+                  }
+                }}
+              >
+                <Sparkles />
+                {seoPending ? "Generating…" : "Get AI suggestions"}
+              </Button>
+            )}
+          </div>
+          {seoError && <p role="alert">{seoError}</p>}
+          {suggestions && (
+            <div className="space-y-2">
+              <h3>{suggestions.title}</h3>
+              <p>{suggestions.description}</p>
+              <Button
+                onClick={() => {
+                  setSeoTitle(suggestions.title);
+                  setSeoDescription(suggestions.description);
+                  changed();
+                }}
+              >
+                Apply AI suggestions
+              </Button>
+            </div>
+          )}
+          <MediaPicker
+            label="Social sharing image · optional"
+            uploadContext={{ ...context, kind: "social" }}
+            value={socialMedia}
+            onChange={(asset) => {
+              setSocialMedia(asset?.id ?? null);
+              changed();
+            }}
+          />
+        </div>
+      </details>
+      <section className={box}>
+        <h2 className="text-xl">6. Preview and publication</h2>
+        {mayPublish && (
+          <>
+            <div className="flex flex-wrap gap-4">
+              <label>
+                <input
+                  type="checkbox"
+                  checked={featured}
+                  onChange={(e) => {
+                    setFeatured(e.target.checked);
+                    changed();
+                  }}
+                />{" "}
+                Featured
+              </label>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={breaking}
+                  onChange={(e) => {
+                    setBreaking(e.target.checked);
+                    changed();
+                  }}
+                />{" "}
+                Breaking news
+              </label>
+            </div>
+            <label className="grid min-w-0 gap-2">
+              Publication time (local)
+              <Input
+                type="datetime-local"
+                value={schedule}
+                onChange={(e) => {
+                  setSchedule(e.target.value);
+                  if (status !== "draft") changed();
+                }}
+              />
+            </label>
+            <p className="text-sm text-muted-foreground">
+              Scheduled articles publish on the first hourly run after the selected time.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                disabled={pending || !schedule}
+                onClick={() => save("scheduled")}
+              >
+                Schedule
+              </Button>
+              {id && status !== "archived" && (
+                <Button variant="outline" disabled={pending} onClick={() => save("archived")}>
+                  Archive
+                </Button>
+              )}
+            </div>
+          </>
+        )}
+        {id && <HistoryPanel id={id} />}
+      </section>
+      <div className="sticky bottom-0 z-20 space-y-2 border-t-2 border-primary bg-background p-3 shadow-lg">
+        {message ? (
+          <p
+            role={
+              message.endsWith("saved.") || message === "Draft saved automatically."
+                ? "status"
+                : "alert"
+            }
+            className="text-sm"
+          >
+            {message}
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground" role="status">
+            {pending
+              ? "Saving…"
+              : dirty
+                ? "Unsaved changes"
+                : number
+                  ? "Article ID " + number
+                  : "New draft"}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            disabled={pending}
+            onClick={() => {
+              if (status === "draft" || window.confirm("Move this article back to drafts?"))
+                void save("draft");
+            }}
+          >
+            {status === "published" ? "Unpublish" : "Save Draft"}
+          </Button>
+          <Button variant="outline" onClick={() => setPreview(true)}>
+            Preview
+          </Button>
+          {status === "draft" && (
+            <Button variant="outline" disabled={pending} onClick={() => save("in_review")}>
+              Submit for review
+            </Button>
+          )}
+          {mayPublish && (
+            <Button disabled={pending} onClick={() => save("published")}>
+              {status === "published" ? "Update" : "Publish"}
+            </Button>
+          )}
+        </div>
+      </div>
+      <Dialog open={preview} onOpenChange={setPreview}>
+        <DialogContent
+          aria-describedby={undefined}
+          className="max-h-[90dvh] max-w-3xl overflow-y-auto"
+        >
+          <DialogTitle className="pr-8 text-3xl">{title || "Preview"}</DialogTitle>
+          <p lang="hi">{subtitle}</p>
+          <p lang="hi">{excerpt}</p>
+          <p lang="hi">{summary}</p>
+          {featuredUrl && <img src={featuredUrl} alt={title} />}
+          {videoUrl && <video controls src={videoUrl} className="w-full" />}
+          <ArticleBody
+            blocks={(content.content ?? []) as import("@/lib/cms/content").ArticleNode[]}
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+function HistoryPanel({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>Revision history</summary>
+      {open && <History id={id} />}
     </details>
-    <section className={box}>
-     <h2 className="text-xl">6. Preview and publication</h2>
-     {mayPublish&&<>
-      <div className="flex flex-wrap gap-4"><label><input type="checkbox" checked={featured} onChange={e=>{setFeatured(e.target.checked);changed()}}/> Featured</label>
-      <label><input type="checkbox" checked={breaking} onChange={e=>{setBreaking(e.target.checked);changed()}}/> Breaking news</label></div>
-      <label className="grid min-w-0 gap-2">Publication time (local)<Input type="datetime-local" value={schedule} onChange={e=>{setSchedule(e.target.value);if(status!=="draft")changed()}}/></label>
-      <p className="text-sm text-muted-foreground">Scheduled articles publish on the first hourly run after the selected time.</p>
-      <div className="flex flex-wrap gap-2">
-      <Button variant="outline" disabled={pending||!schedule} onClick={()=>save("scheduled")}>Schedule</Button>
-      {id&&status!=="archived"&&<Button variant="outline" disabled={pending} onClick={()=>save("archived")}>Archive</Button>}
-      </div>
-     </>}
-     {id&&<HistoryPanel id={id}/>}
-    </section>
-    <div className="sticky bottom-0 z-20 space-y-2 border-t-2 border-primary bg-background p-3 shadow-lg">
-     {message?<p role={message.endsWith("saved.")||message==="Draft saved automatically."?"status":"alert"} className="text-sm">{message}</p>:<p className="text-sm text-muted-foreground" role="status">{pending?"Saving…":dirty?"Unsaved changes":number?"Article ID "+number:"New draft"}</p>}
-     <div className="flex flex-wrap gap-2">
-      <Button variant="outline" disabled={pending} onClick={()=>{if(status==="draft"||window.confirm("Move this article back to drafts?"))void save("draft")}}>{status==="published"?"Unpublish":"Save Draft"}</Button>
-      <Button variant="outline" onClick={()=>setPreview(true)}>Preview</Button>
-      {status==="draft"&&<Button variant="outline" disabled={pending} onClick={()=>save("in_review")}>Submit for review</Button>}
-      {mayPublish&&<Button disabled={pending} onClick={()=>save("published")}>{status==="published"?"Update":"Publish"}</Button>}
-     </div>
+  );
+}
+function History({ id }: { id: string }) {
+  const [page, setPage] = useState(0);
+  const history = useServerFn(articleHistory);
+  const query = useQuery({
+    queryKey: ["article-history", id, page],
+    queryFn: () => history({ data: { id, page } }),
+    retry: false,
+  });
+  if (query.error) return <p>Revision history unavailable.</p>;
+  if (!query.data) return <p>Loading revisions…</p>;
+  return (
+    <div className="space-y-2 py-3">
+      {!query.data.rows.length && <p>No previous versions yet.</p>}
+      {query.data.rows.map((row) => (
+        <details key={row.revision}>
+          <summary>
+            {new Date(row.date).toLocaleString("en-IN")} · {row.title}
+          </summary>
+          <p>{row.excerpt}</p>
+          <p className="whitespace-pre-wrap">{row.body}</p>
+        </details>
+      ))}
+      {page > 0 && <Button onClick={() => setPage(page - 1)}>Newer versions</Button>}
+      {query.data.more && <Button onClick={() => setPage(page + 1)}>Older versions</Button>}
     </div>
-    <Dialog open={preview} onOpenChange={setPreview}><DialogContent aria-describedby={undefined} className="max-h-[90dvh] max-w-3xl overflow-y-auto">
-      <DialogTitle className="pr-8 text-3xl">{title||"Preview"}</DialogTitle>
-      <p lang="hi">{subtitle}</p><p lang="hi">{excerpt}</p><p lang="hi">{summary}</p>
-      {featuredUrl&&<img src={featuredUrl} alt={title}/>}
-      {videoUrl&&<video controls src={videoUrl} className="w-full"/>}
-      <ArticleBody blocks={(content.content??[]) as import("@/lib/cms/content").ArticleNode[]}/>
-    </DialogContent></Dialog>
-  </div>
+  );
 }
-function HistoryPanel({id}:{id:string}){const [open,setOpen]=useState(false);return <details onToggle={e=>setOpen(e.currentTarget.open)}><summary>Revision history</summary>{open&&<History id={id}/>}</details>}
-function History({id}:{id:string}){
- const [page,setPage]=useState(0);
- const history=useServerFn(articleHistory);
- const query=useQuery({queryKey:["article-history",id,page],queryFn:()=>history({data:{id,page}}),retry:false});
- if(query.error)return <p>Revision history unavailable.</p>;
- if(!query.data)return <p>Loading revisions…</p>;
- return <div className="space-y-2 py-3">{!query.data.rows.length&&<p>No previous versions yet.</p>}
- {query.data.rows.map(row=><details key={row.revision}><summary>{new Date(row.date).toLocaleString("en-IN")} · {row.title}</summary><p>{row.excerpt}</p><p className="whitespace-pre-wrap">{row.body}</p></details>)}
- {page>0&&<Button onClick={()=>setPage(page-1)}>Newer versions</Button>}{query.data.more&&<Button onClick={()=>setPage(page+1)}>Older versions</Button>}</div>
+function bodyText(nodes: JSONContent[]): string {
+  return nodes
+    .map((n) => n.text ?? bodyText(n.content ?? []))
+    .join(" ")
+    .trim();
 }
-function bodyText(nodes:JSONContent[]):string{return nodes.map(n=>n.text??bodyText(n.content??[])).join(" ").trim()}
 function validateImageIds(nodes: JSONContent[]): string[] {
   return nodes.flatMap((node) => [
     ...(node.type === "image" && typeof node.attrs?.["mediaId"] === "string"

@@ -17,7 +17,6 @@ export function LocationFilter({
 }) {
   return (
     <CoverageFilter
-      
       value={{
         state,
         city,

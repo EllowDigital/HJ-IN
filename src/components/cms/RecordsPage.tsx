@@ -1,8 +1,8 @@
-import {changeStories} from "@/lib/cms/records.functions";
-import {articleOptions} from "@/lib/cms/articles.functions";
-import {getStaffAccess} from "@/lib/cms/access.functions";
-import {ShareStory} from "./ShareStory";
-import {Eye} from "lucide-react";
+import { changeStories } from "@/lib/cms/records.functions";
+import { articleOptions } from "@/lib/cms/articles.functions";
+import { getStaffAccess } from "@/lib/cms/access.functions";
+import { ShareStory } from "./ShareStory";
+import { Eye } from "lucide-react";
 import { TableSkeleton } from "@/components/loading/Loaders";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -74,8 +74,7 @@ const fieldLabels: Record<string, string> = {
   expires_at: "Expires at · local time (optional)",
 };
 const descriptions: Partial<Record<RecordTable, string>> = {
-  articles:
-    "Find stories by title or article ID and review their status.",
+  articles: "Find stories by title or article ID and review their status.",
   categories: "Organize your real publication sections and control their display order.",
   tags: "Keep related stories discoverable with consistent topic labels.",
   authors: "Manage the people and bylines behind your reporting.",
@@ -103,16 +102,45 @@ export function RecordsPage({
   const q = articleFilters?.q ?? localQ;
   const page = articleFilters ? articleFilters.page - 1 : localPage;
   const status = articleStatuses.find((s) => s === articleFilters?.status) ?? "";
-  const extra={...(articleFilters?.author?{author:articleFilters.author}:{}),...(articleFilters?.from?{from:articleFilters.from}:{}),...(articleFilters?.to?{to:articleFilters.to}:{}),...(articleFilters?.sort?{sort:articleFilters.sort}:{})};
-  const options=useServerFn(articleOptions), staff=useServerFn(getStaffAccess), modify=useServerFn(changeStories);
-  const {data:choices}=useQuery({queryKey:["article-options"],queryFn:()=>options(),enabled:table==="articles"});
-  const {data:access}=useQuery({queryKey:["staff-access"],queryFn:()=>staff(),enabled:table==="articles"});
-  const canEdit=Boolean(access&&access.role!=="journalist");
-  const [selected,setSelected]=useState<string[]>([]);
-  const [quick,setQuick]=useState<{id:string;version:string;title:string;is_featured:boolean;is_breaking:boolean}|null>(null);
-  const mutation=useMutation({mutationFn:(input:Parameters<typeof modify>[0]["data"])=>modify({data:input}),
-  onSuccess:async(result)=>{setQuick(null);setSelected([]);toast.success(result.count+" articles updated.");await refresh();await client.invalidateQueries({queryKey:["editorial-article"]});},
-  onError:()=>toast.error("Cannot save changes. Reload the page and check your permissions.")});
+  const extra = {
+    ...(articleFilters?.author ? { author: articleFilters.author } : {}),
+    ...(articleFilters?.from ? { from: articleFilters.from } : {}),
+    ...(articleFilters?.to ? { to: articleFilters.to } : {}),
+    ...(articleFilters?.sort ? { sort: articleFilters.sort } : {}),
+  };
+  const options = useServerFn(articleOptions),
+    staff = useServerFn(getStaffAccess),
+    modify = useServerFn(changeStories);
+  const { data: choices } = useQuery({
+    queryKey: ["article-options"],
+    queryFn: () => options(),
+    enabled: table === "articles",
+  });
+  const { data: access } = useQuery({
+    queryKey: ["staff-access"],
+    queryFn: () => staff(),
+    enabled: table === "articles",
+  });
+  const canEdit = Boolean(access && access.role !== "journalist");
+  const [selected, setSelected] = useState<string[]>([]);
+  const [quick, setQuick] = useState<{
+    id: string;
+    version: string;
+    title: string;
+    is_featured: boolean;
+    is_breaking: boolean;
+  } | null>(null);
+  const mutation = useMutation({
+    mutationFn: (input: Parameters<typeof modify>[0]["data"]) => modify({ data: input }),
+    onSuccess: async (result) => {
+      setQuick(null);
+      setSelected([]);
+      toast.success(result.count + " articles updated.");
+      await refresh();
+      await client.invalidateQueries({ queryKey: ["editorial-article"] });
+    },
+    onError: () => toast.error("Cannot save changes. Reload the page and check your permissions."),
+  });
   const search = useDebouncedValue(q);
   const client = useQueryClient();
   const [record, setRecord] = useState<Record<string, unknown> | null>(null);
@@ -189,13 +217,9 @@ export function RecordsPage({
     table === "categories" || table === "tags" || table === "authors" || table === "breaking_news"
       ? table
       : null;
-  const canDelete = [
-    "categories",
-    "tags",
-    "authors",
-    "breaking_news",
-    "contact_messages",
-  ].includes(table);
+  const canDelete = ["categories", "tags", "authors", "breaking_news", "contact_messages"].includes(
+    table,
+  );
   function openRecord(value: Record<string, unknown>) {
     setError("");
     saveMutation.reset();
@@ -206,8 +230,15 @@ export function RecordsPage({
     setError("");
     try {
       const payload = { ...record };
- if(!/[ऄ-ह]/.test(String(payload[editable==="breaking_news"?"text_hi":"name_hi"]??"")))throw new Error("Enter the public name or headline in Hindi.");
- if(editable!=="breaking_news"&&!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(payload["slug"]??""))) throw new Error("Use a lowercase, hyphenated URL slug.");
+      if (
+        !/[ऄ-ह]/.test(String(payload[editable === "breaking_news" ? "text_hi" : "name_hi"] ?? ""))
+      )
+        throw new Error("Enter the public name or headline in Hindi.");
+      if (
+        editable !== "breaking_news" &&
+        !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(String(payload["slug"] ?? ""))
+      )
+        throw new Error("Use a lowercase, hyphenated URL slug.");
       if (editable === "categories" || editable === "breaking_news")
         payload["display_order"] = Number(payload["display_order"] ?? 0);
       if (editable === "breaking_news") {
@@ -235,9 +266,12 @@ export function RecordsPage({
       setPage(0);
     }
   }
-  const scope=JSON.stringify([page,q,status,extra,categoryFilter,geography]);
-  const [lastScope,setLastScope]=useState(scope);
-  if(scope!==lastScope){setLastScope(scope);setSelected([])}
+  const scope = JSON.stringify([page, q, status, extra, categoryFilter, geography]);
+  const [lastScope, setLastScope] = useState(scope);
+  if (scope !== lastScope) {
+    setLastScope(scope);
+    setSelected([]);
+  }
   const filtered = Boolean(
     q || status || Object.keys(extra).length || categoryFilter || Object.keys(geography).length,
   );
@@ -312,11 +346,35 @@ export function RecordsPage({
                     </option>
                   ))}
                 </select>
-<select aria-label="Author" className="min-h-11 min-w-0 flex-1 border bg-background px-2" value={extra.author??""} onChange={e=>onArticleFiltersChange({author:e.target.value,page:1})}>
- <option value="">All authors</option>{choices?.authors.map(a=><option key={a.id} value={a.id}>{a.name_hi}</option>)}</select>
- <select aria-label="Sort by" className="min-h-11 min-w-0 flex-1 border bg-background px-2" value={extra.sort??"updated"} onChange={e=>onArticleFiltersChange({sort:e.target.value as ArticleListFilters["sort"],page:1})}>
- <option value="updated">Recently updated</option><option value="published">Newest publication</option><option value="oldest">Oldest publication</option><option value="number">Article ID</option></select>
-
+                <select
+                  aria-label="Author"
+                  className="min-h-11 min-w-0 flex-1 border bg-background px-2"
+                  value={extra.author ?? ""}
+                  onChange={(e) => onArticleFiltersChange({ author: e.target.value, page: 1 })}
+                >
+                  <option value="">All authors</option>
+                  {choices?.authors.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name_hi}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Sort by"
+                  className="min-h-11 min-w-0 flex-1 border bg-background px-2"
+                  value={extra.sort ?? "updated"}
+                  onChange={(e) =>
+                    onArticleFiltersChange({
+                      sort: e.target.value as ArticleListFilters["sort"],
+                      page: 1,
+                    })
+                  }
+                >
+                  <option value="updated">Recently updated</option>
+                  <option value="published">Newest publication</option>
+                  <option value="oldest">Oldest publication</option>
+                  <option value="number">Article ID</option>
+                </select>
               </>
             )}
             <Button
@@ -337,8 +395,20 @@ export function RecordsPage({
         </div>
         {articleFilters && onArticleFiltersChange && (
           <div className="px-4">
-<div className="mb-4 grid gap-3 sm:grid-cols-2">{(["from","to"] as const).map(key=><label className="grid min-w-0 gap-1 text-sm" key={key}>{key==="from"?"Published from":"Published through"}<Input type="date" value={extra[key]??""} onChange={e=>onArticleFiltersChange({[key]:e.target.value,page:1})}/></label>)}</div>
-            <CoverageFilter staff
+            <div className="mb-4 grid gap-3 sm:grid-cols-2">
+              {(["from", "to"] as const).map((key) => (
+                <label className="grid min-w-0 gap-1 text-sm" key={key}>
+                  {key === "from" ? "Published from" : "Published through"}
+                  <Input
+                    type="date"
+                    value={extra[key] ?? ""}
+                    onChange={(e) => onArticleFiltersChange({ [key]: e.target.value, page: 1 })}
+                  />
+                </label>
+              ))}
+            </div>
+            <CoverageFilter
+              staff
               value={geography}
               onChange={(next) =>
                 onArticleFiltersChange({
@@ -371,7 +441,10 @@ export function RecordsPage({
                 onArticleFiltersChange?.({
                   q: "",
                   status: "",
-                  author:"",from:"",to:"",sort:undefined,
+                  author: "",
+                  from: "",
+                  to: "",
+                  sort: undefined,
                   category: "",
                   coverage: "",
                   country: "",
@@ -391,15 +464,96 @@ export function RecordsPage({
             {error}
           </p>
         )}
-{canEdit&&table==="articles"&&<div className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
-<label><input type="checkbox" disabled={!rows.data?.rows.length||rows.isFetching} checked={Boolean(rows.data?.rows.length&&rows.data.rows.every(row=>selected.includes(String(row["id"]))))} onChange={e=>setSelected(e.target.checked?rows.data?.rows.map(row=>String(row["id"]))??[]:[])}/> Select all on this page</label>
-{selected.length>0&&<><span>{selected.length} selected</span>{(["archived","draft"] as const).map(action=><Button key={action} variant="outline" disabled={mutation.isPending||rows.isFetching} onClick={()=>{if(window.confirm("Remove selected articles from public pages and move to "+articleStatusLabels[action]+"?"))mutation.mutate({action,ids:selected})}}>Move to {articleStatusLabels[action]}</Button>)}</>}
-</div>}
-<Dialog open={Boolean(quick)} onOpenChange={o=>{if(!o)setQuick(null)}}><DialogContent aria-describedby={undefined}><DialogTitle>Quick edit</DialogTitle>{quick&&<>
-<Label>Article Title<Input lang="hi" placeholder="समाचार का शीर्षक लिखें" value={quick.title} maxLength={500} onChange={e=>setQuick({...quick,title:e.target.value})}/></Label>
-<label><input type="checkbox" checked={quick.is_featured} onChange={e=>setQuick({...quick,is_featured:e.target.checked})}/> Featured</label>
-<label><input type="checkbox" checked={quick.is_breaking} onChange={e=>setQuick({...quick,is_breaking:e.target.checked})}/> Breaking news</label>
-<Button disabled={mutation.isPending||!/[ऀ-ॿ]/.test(quick.title)} onClick={()=>mutation.mutate({action:"edit",...quick})}>Save changes</Button></>}</DialogContent></Dialog>
+        {canEdit && table === "articles" && (
+          <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
+            <label>
+              <input
+                type="checkbox"
+                disabled={!rows.data?.rows.length || rows.isFetching}
+                checked={Boolean(
+                  rows.data?.rows.length &&
+                  rows.data.rows.every((row) => selected.includes(String(row["id"]))),
+                )}
+                onChange={(e) =>
+                  setSelected(
+                    e.target.checked ? (rows.data?.rows.map((row) => String(row["id"])) ?? []) : [],
+                  )
+                }
+              />{" "}
+              Select all on this page
+            </label>
+            {selected.length > 0 && (
+              <>
+                <span>{selected.length} selected</span>
+                {(["archived", "draft"] as const).map((action) => (
+                  <Button
+                    key={action}
+                    variant="outline"
+                    disabled={mutation.isPending || rows.isFetching}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "Remove selected articles from public pages and move to " +
+                            articleStatusLabels[action] +
+                            "?",
+                        )
+                      )
+                        mutation.mutate({ action, ids: selected });
+                    }}
+                  >
+                    Move to {articleStatusLabels[action]}
+                  </Button>
+                ))}
+              </>
+            )}
+          </div>
+        )}
+        <Dialog
+          open={Boolean(quick)}
+          onOpenChange={(o) => {
+            if (!o) setQuick(null);
+          }}
+        >
+          <DialogContent aria-describedby={undefined}>
+            <DialogTitle>Quick edit</DialogTitle>
+            {quick && (
+              <>
+                <Label>
+                  Article Title
+                  <Input
+                    lang="hi"
+                    placeholder="समाचार का शीर्षक लिखें"
+                    value={quick.title}
+                    maxLength={500}
+                    onChange={(e) => setQuick({ ...quick, title: e.target.value })}
+                  />
+                </Label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={quick.is_featured}
+                    onChange={(e) => setQuick({ ...quick, is_featured: e.target.checked })}
+                  />{" "}
+                  Featured
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={quick.is_breaking}
+                    onChange={(e) => setQuick({ ...quick, is_breaking: e.target.checked })}
+                  />{" "}
+                  Breaking news
+                </label>
+                <Button
+                  disabled={mutation.isPending || !/[ऀ-ॿ]/.test(quick.title)}
+                  onClick={() => mutation.mutate({ action: "edit", ...quick })}
+                >
+                  Save changes
+                </Button>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
         {rows.error && (
           <div role="alert" className="border-b border-destructive/20 p-4 text-sm text-destructive">
             Records could not be refreshed.{" "}
@@ -452,11 +606,62 @@ export function RecordsPage({
                         )}
                         {table === "articles" && (
                           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                            {canEdit&&<input type="checkbox" aria-label={label+" Select"} checked={selected.includes(id)} disabled={rows.isFetching} onChange={e=>setSelected(e.target.checked?[...selected,id]:selected.filter(k=>k!==id))}/>}
- <button className="min-h-10 px-1 font-semibold text-primary" title="Copy article ID" onClick={()=>navigator.clipboard.writeText(String(row["article_number"])).then(()=>toast.success("Article ID copied.")).catch(()=>toast.error("Unable to copy."))}>#{String(row["article_number"])}</button>
- {canEdit&&<Button variant="link" className="px-1" onClick={()=>setQuick({id,title:label,version:String(row["updated_at"]),is_featured:Boolean(row["is_featured"]),is_breaking:Boolean(row["is_breaking"])})}>Quick edit</Button>}
- <Button variant="ghost" size="icon" asChild><Link to="/admin/articles/$id/preview" params={{id}} aria-label="Preview"><Eye/></Link></Button>
- {row["status"]==="published"&&<ShareStory number={Number(row["article_number"])} title={label}/>}
+                            {canEdit && (
+                              <input
+                                type="checkbox"
+                                aria-label={label + " Select"}
+                                checked={selected.includes(id)}
+                                disabled={rows.isFetching}
+                                onChange={(e) =>
+                                  setSelected(
+                                    e.target.checked
+                                      ? [...selected, id]
+                                      : selected.filter((k) => k !== id),
+                                  )
+                                }
+                              />
+                            )}
+                            <button
+                              className="min-h-10 px-1 font-semibold text-primary"
+                              title="Copy article ID"
+                              onClick={() =>
+                                navigator.clipboard
+                                  .writeText(String(row["article_number"]))
+                                  .then(() => toast.success("Article ID copied."))
+                                  .catch(() => toast.error("Unable to copy."))
+                              }
+                            >
+                              #{String(row["article_number"])}
+                            </button>
+                            {canEdit && (
+                              <Button
+                                variant="link"
+                                className="px-1"
+                                onClick={() =>
+                                  setQuick({
+                                    id,
+                                    title: label,
+                                    version: String(row["updated_at"]),
+                                    is_featured: Boolean(row["is_featured"]),
+                                    is_breaking: Boolean(row["is_breaking"]),
+                                  })
+                                }
+                              >
+                                Quick edit
+                              </Button>
+                            )}
+                            <Button variant="ghost" size="icon" asChild>
+                              <Link
+                                to="/admin/articles/$id/preview"
+                                params={{ id }}
+                                aria-label="Preview"
+                              >
+                                <Eye />
+                              </Link>
+                            </Button>
+                            {row["status"] === "published" && (
+                              <ShareStory number={Number(row["article_number"])} title={label} />
+                            )}
                             {Boolean(row["updated_at"]) && (
                               <span>
                                 Updated{" "}
@@ -494,7 +699,14 @@ export function RecordsPage({
                         ) : (
                           <Badge variant="outline" className="text-xs capitalize">
                             {String(
-                              ({read:"Read",new:"New",resolved:"Resolved",spam:"Spam"} as Record<string,string>)[String(row["status"])] ??
+                              (
+                                {
+                                  read: "Read",
+                                  new: "New",
+                                  resolved: "Resolved",
+                                  spam: "Spam",
+                                } as Record<string, string>
+                              )[String(row["status"])] ??
                                 (row["is_active"] === false
                                   ? "Inactive"
                                   : (row["view_count"] ?? row["resource_type"] ?? "Active")),
@@ -629,7 +841,8 @@ export function RecordsPage({
               {record?.["id"] ? "Edit" : "Add"} {title.toLowerCase()}
             </DialogTitle>
             <DialogDescription>
-              Write public names and descriptions in Hindi. Use lowercase Roman letters and hyphens for slugs.
+              Write public names and descriptions in Hindi. Use lowercase Roman letters and hyphens
+              for slugs.
             </DialogDescription>
           </DialogHeader>
           <form
@@ -661,7 +874,17 @@ export function RecordsPage({
                               ? "datetime-local"
                               : "text"
                         }
-                        placeholder={field==="name_hi"?editable==="categories"?"श्रेणी का नाम लिखें":editable==="tags"?"टैग लिखें":"लेखक का नाम लिखें":field==="text_hi"?"ताज़ा खबर लिखें":undefined}
+                        placeholder={
+                          field === "name_hi"
+                            ? editable === "categories"
+                              ? "श्रेणी का नाम लिखें"
+                              : editable === "tags"
+                                ? "टैग लिखें"
+                                : "लेखक का नाम लिखें"
+                            : field === "text_hi"
+                              ? "ताज़ा खबर लिखें"
+                              : undefined
+                        }
                         required={["name_hi", "slug", "starts_at"].includes(field)}
                         value={
                           field.endsWith("_at")

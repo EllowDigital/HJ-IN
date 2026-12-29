@@ -1,4 +1,4 @@
-import {canonicalSlug} from "@/lib/share";
+import { canonicalSlug } from "@/lib/share";
 import { Link } from "@tanstack/react-router";
 import { formatDate, type Article } from "@/data/news";
 import { articleSharePath } from "@/lib/share";

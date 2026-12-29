@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import {placeLabel,placeKey} from "./locations";
-import {isArticleNumber} from "@/lib/share";
+import { placeLabel, placeKey } from "./locations";
+import { isArticleNumber } from "@/lib/share";
 import type { Article } from "./news";
 import { publicationSchema } from "@/lib/publication-settings";
 import { mediaDeliveryUrl } from "@/lib/cms/cloudinary.server";
@@ -31,25 +31,37 @@ function publicDb() {
   });
 }
 /** Resolves a permanent story id to its current public address, or null when it is not published. */
-export async function resolvePublishedId(id:string,legacy=false){
- const db=publicDb();
- async function by(field:"id"|"article_number",value:string){
- const {data,error}=await db.from("articles").select("slug,article_number").eq("language","hi").eq("status","published").lte("published_at",new Date().toISOString()).eq(field,value).maybeSingle();
- if(error) throw new Error("ख़बर का पता नहीं मिला।");
- return data ? {slug:data.slug,articleNumber:data.article_number} : null;
- }
- if(!legacy){
-  if(isArticleNumber(id))return by("article_number",id);
-  const direct=await by("id",id);
-  if(direct)return direct;
- }
- const {data,error}=await db.from("article_aliases").select("article_id").eq("kind",legacy?"slug":"uuid").eq("alias",legacy?id:id.toLowerCase()).maybeSingle();
- if(error)throw new Error("ख़बर का पता नहीं मिला।");
- return data?by("id",data.article_id):null;
+export async function resolvePublishedId(id: string, legacy = false) {
+  const db = publicDb();
+  async function by(field: "id" | "article_number", value: string) {
+    const { data, error } = await db
+      .from("articles")
+      .select("slug,article_number")
+      .eq("language", "hi")
+      .eq("status", "published")
+      .lte("published_at", new Date().toISOString())
+      .eq(field, value)
+      .maybeSingle();
+    if (error) throw new Error("ख़बर का पता नहीं मिला।");
+    return data ? { slug: data.slug, articleNumber: data.article_number } : null;
+  }
+  if (!legacy) {
+    if (isArticleNumber(id)) return by("article_number", id);
+    const direct = await by("id", id);
+    if (direct) return direct;
+  }
+  const { data, error } = await db
+    .from("article_aliases")
+    .select("article_id")
+    .eq("kind", legacy ? "slug" : "uuid")
+    .eq("alias", legacy ? id : id.toLowerCase())
+    .maybeSingle();
+  if (error) throw new Error("ख़बर का पता नहीं मिला।");
+  return data ? by("id", data.article_id) : null;
 }
 export async function readPublication(
   filter: {
-    number?:number;
+    number?: number;
     state?: string;
     city?: string;
     country?: string;
@@ -87,11 +99,11 @@ export async function readPublication(
   const geo = Boolean(filter.country || filter.state || filter.district || filter.city);
   const columns =
     "id,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,social_media_id,location_scope,location_state,location_city,coverage_level,published_at,is_featured,is_breaking,seo_title,seo_description,article_popularity(views),article_categories(category_id),article_locations(country,state,district,city)" +
- (filter.number?",content":"")+
+    (filter.number ? ",content" : "") +
     (category ? ",matches_categories:article_categories!inner(category_id)" : "") +
     (geo ? ",matches_locations:article_locations!inner(country,state,district,city)" : "");
   type PublicationRow = Database["public"]["Tables"]["articles"]["Row"] & {
-    article_popularity?:{views:number}|null;
+    article_popularity?: { views: number } | null;
     article_categories?: { category_id: string }[];
     article_locations?: {
       country: string;
@@ -108,10 +120,11 @@ export async function readPublication(
     .order("published_at", { ascending: false })
     .order("id", { ascending: false })
     .range(from, from + pageSize - 1);
-  articleQuery=articleQuery.eq("language","hi");
- if(filter.number)articleQuery=articleQuery.eq("article_number",filter.number);
+  articleQuery = articleQuery.eq("language", "hi");
+  if (filter.number) articleQuery = articleQuery.eq("article_number", filter.number);
   for (const field of ["country", "state", "district", "city"] as const)
-    if (filter[field]) articleQuery = articleQuery.eq(`matches_locations.${field}`, placeKey(filter[field]));
+    if (filter[field])
+      articleQuery = articleQuery.eq(`matches_locations.${field}`, placeKey(filter[field]));
   if (filter.coverage === "local" || filter.coverage === "state")
     articleQuery = articleQuery.or(
       `coverage_level.eq.${filter.coverage},and(coverage_level.eq.none,location_scope.eq.${filter.coverage === "local" ? "city" : "state"})`,
@@ -125,8 +138,9 @@ export async function readPublication(
       "matches_categories.category_id",
       categoryDescendants(categories.data, category.id),
     );
-  if (filter.q && isArticleNumber(filter.q.trim()))articleQuery=articleQuery.eq("article_number",Number(filter.q.trim()));
- else if (filter.q?.trim())
+  if (filter.q && isArticleNumber(filter.q.trim()))
+    articleQuery = articleQuery.eq("article_number", Number(filter.q.trim()));
+  else if (filter.q?.trim())
     articleQuery = articleQuery.textSearch("search_vector", filter.q.trim(), {
       config: "simple",
       type: "plain",
@@ -160,7 +174,8 @@ export async function readPublication(
     ? await db
         .from("article_media")
         .select("article_id,media_asset_id,purpose")
-        .in("article_id", articleIds).in("purpose",filter.number?["video","body"]:["video"])
+        .in("article_id", articleIds)
+        .in("purpose", filter.number ? ["video", "body"] : ["video"])
         .limit(1000)
     : { data: [], error: null };
   if (references.error) throw new Error("मीडिया उपलब्ध नहीं है।");
@@ -175,7 +190,9 @@ export async function readPublication(
   const ids = [
     ...new Set([
       ...articles.data.flatMap((a) =>
-        [a.featured_media_id, filter.number?a.social_media_id:null].filter((id): id is string => Boolean(id)),
+        [a.featured_media_id, filter.number ? a.social_media_id : null].filter((id): id is string =>
+          Boolean(id),
+        ),
       ),
       ...(references.data ?? []).map((a) => a.media_asset_id),
       ...[branding?.logo_media_id, branding?.favicon_media_id].filter((id): id is string =>
@@ -186,16 +203,16 @@ export async function readPublication(
   const media = ids.length
     ? await db
         .from("media_assets")
-        .select(
-          "id,secure_url,alt_text_hi,caption_hi,credit,resource_type,duration",
-        )
+        .select("id,secure_url,alt_text_hi,caption_hi,credit,resource_type,duration")
         .in("id", ids)
         .limit(1000)
     : { data: [], error: null };
   if (media.error) throw new Error("Publication media unavailable.");
   const delivery = new Map(
     await Promise.all(
-      (media.data ?? []).map(async (a) => [a.id, await mediaDeliveryUrl(a,filter.number?1200:780)] as const),
+      (media.data ?? []).map(
+        async (a) => [a.id, await mediaDeliveryUrl(a, filter.number ? 1200 : 780)] as const,
+      ),
     ),
   );
   function normalized(node: unknown): ArticleNode {
@@ -239,15 +256,23 @@ export async function readPublication(
     const author = authors.data.find((x) => x.id === a.author_id);
     const image = media.data?.find((x) => x.id === a.featured_media_id);
     const content = a.content as { blocks?: unknown[] };
-    const videoRef=references.data?.find(m=>m.article_id===a.id && m.purpose==="video");
- const video=media.data?.find(m=>m.id===videoRef?.media_asset_id && m.resource_type==="video");
- const body = (content?.blocks ?? []).map(text).filter(Boolean);
+    const videoRef = references.data?.find((m) => m.article_id === a.id && m.purpose === "video");
+    const video = media.data?.find(
+      (m) => m.id === videoRef?.media_asset_id && m.resource_type === "video",
+    );
+    const body = (content?.blocks ?? []).map(text).filter(Boolean);
     const row: Article = {
       id: a.id,
       slug: a.slug,
-      articleNumber:a.article_number,
- socialImage:delivery.get(a.social_media_id??"")??"",
- ...(video?{isVideo:true,videoUrl:delivery.get(video.id)??"",videoDuration:`${Math.floor((video.duration??0)/60)}:${String(Math.floor((video.duration??0)%60)).padStart(2,"0")}`}:{}),
+      articleNumber: a.article_number,
+      socialImage: delivery.get(a.social_media_id ?? "") ?? "",
+      ...(video
+        ? {
+            isVideo: true,
+            videoUrl: delivery.get(video.id) ?? "",
+            videoDuration: `${Math.floor((video.duration ?? 0) / 60)}:${String(Math.floor((video.duration ?? 0) % 60)).padStart(2, "0")}`,
+          }
+        : {}),
       title: a.title,
       excerpt: a.excerpt ?? "",
       body,
@@ -294,7 +319,7 @@ export async function readPublication(
       readMins: Math.max(1, Math.ceil(body.join(" ").length / 1000)),
       isFeatured: a.is_featured,
       isBreaking: a.is_breaking,
-      views:a.article_popularity?.views??0,
+      views: a.article_popularity?.views ?? 0,
 
       seoTitle: a.seo_title || a.title,
       seoDescription: a.seo_description || a.excerpt || a.title,

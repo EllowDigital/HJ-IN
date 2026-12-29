@@ -1,5 +1,5 @@
-import {mediaStem} from "./slug";
-import {placeKey} from "@/data/locations";
+import { mediaStem } from "./slug";
+import { placeKey } from "@/data/locations";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -21,9 +21,16 @@ export const authorizeUpload = createServerFn({ method: "POST" })
   .validator(
     z.object({
       type: z.enum(["image", "video"]),
- original:z.string().trim().min(1).max(255).refine(n=>!n.includes("/")&&!n.includes("\\")),
- hash:z.string().regex(/^[a-f0-9]{64}$/),title:z.string().max(500),
- number:z.number().int().positive().optional(),kind:z.enum(["body","cover","social","media","video"]),
+      original: z
+        .string()
+        .trim()
+        .min(1)
+        .max(255)
+        .refine((n) => !n.includes("/") && !n.includes("\\")),
+      hash: z.string().regex(/^[a-f0-9]{64}$/),
+      title: z.string().max(500),
+      number: z.number().int().positive().optional(),
+      kind: z.enum(["body", "cover", "social", "media", "video"]),
       bytes: z.number().int().positive(),
       purpose: z.enum([
         "articles/images",
@@ -48,15 +55,23 @@ export const authorizeUpload = createServerFn({ method: "POST" })
     const id = crypto.randomUUID();
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const {data:existing,error:checkError}=await context.supabase.from("media_catalog").select("media_id,filename,media_assets!inner(status)").eq("content_hash",data.hash).eq("media_assets.status","ready").limit(1).maybeSingle();
-    if(checkError)throw new Error("Unable to check the file.");
-    if(existing)throw new Error("File already uploaded. Look for "+existing.filename);
-    const {data:serial,error:serialError}=await supabaseAdmin.rpc("next_upload_serial");
-    if(serialError||!serial)throw new Error("Could not assign a filename.");
-    const publicId=folder+"/"+mediaStem(data.title,data.number,data.kind,serial);
+    const { data: existing, error: checkError } = await context.supabase
+      .from("media_catalog")
+      .select("media_id,filename,media_assets!inner(status)")
+      .eq("content_hash", data.hash)
+      .eq("media_assets.status", "ready")
+      .limit(1)
+      .maybeSingle();
+    if (checkError) throw new Error("Unable to check the file.");
+    if (existing) throw new Error("File already uploaded. Look for " + existing.filename);
+    const { data: serial, error: serialError } = await supabaseAdmin.rpc("next_upload_serial");
+    if (serialError || !serial) throw new Error("Could not assign a filename.");
+    const publicId = folder + "/" + mediaStem(data.title, data.number, data.kind, serial);
     const { error } = await supabaseAdmin.from("media_upload_requests").insert({
       id,
-      requested_by: context.userId,original_name:data.original,content_hash:data.hash,
+      requested_by: context.userId,
+      original_name: data.original,
+      content_hash: data.hash,
       expected_public_id: publicId,
       resource_type: data.type,
       folder,
@@ -123,43 +138,130 @@ export const mediaPreview = createServerFn({ method: "GET" })
     return { url: await mediaDeliveryUrl(asset) };
   });
 
-
-const assetSchema=z.object({
- id:z.string().uuid(),secure_url:z.string(),resource_type:z.enum(["image","video"]),bytes:z.number(),width:z.number().nullable(),height:z.number().nullable(),format:z.string(),created_at:z.string(),uploaded_by:z.string().nullable(),
- alt_text_hi:z.string().nullable(),caption_hi:z.string().nullable(),credit:z.string().nullable(),title:z.string(),filename:z.string(),original_name:z.string().nullable(),stories:z.array(z.object({number:z.number(),title:z.string()})),inUse:z.boolean()
+const assetSchema = z.object({
+  id: z.string().uuid(),
+  secure_url: z.string(),
+  resource_type: z.enum(["image", "video"]),
+  bytes: z.number(),
+  width: z.number().nullable(),
+  height: z.number().nullable(),
+  format: z.string(),
+  created_at: z.string(),
+  uploaded_by: z.string().nullable(),
+  alt_text_hi: z.string().nullable(),
+  caption_hi: z.string().nullable(),
+  credit: z.string().nullable(),
+  title: z.string(),
+  filename: z.string(),
+  original_name: z.string().nullable(),
+  stories: z.array(z.object({ number: z.number(), title: z.string() })),
+  inUse: z.boolean(),
 });
-export const listMedia=createServerFn({method:"GET"}).middleware([requireSupabaseAuth])
-.validator(z.object({
- page:z.number().int().min(0).max(10000),q:z.string().max(120),type:z.enum(["all","image","video"]),
- article:z.string().max(15).regex(/^\d*$/).optional(),category:z.union([z.literal(""),z.string().uuid()]).optional(),location:z.string().max(80).optional(),
- uploader:z.union([z.literal(""),z.string().uuid()]).optional(),date:z.union([z.literal(""),z.string().date()]).optional(),
- min:z.number().nonnegative().int().optional(),max:z.number().nonnegative().int().optional(),used:z.enum(["","true","false"]).optional()
-})).handler(async({data,context})=>{
- const role=await requireStaff(context.supabase,context.userId);
- setResponseHeader("Cache-Control","no-store");
- const {data:result,error}=await context.supabase.rpc("search_hindi_media",{_filters:{...data,location:placeKey(data.location??""),q:data.q.trim().replace(/^#(?=\d)/,"")}});
- if(error)throw new Error("Could not load media.");
- const {rows,count}=z.object({count:z.number(),rows:z.array(assetSchema)}).parse(result);
- return {count,canDelete:role!=="journalist",rows:await Promise.all(rows.map(async({secure_url,...asset})=>({...asset,editable:role!=="journalist"||asset.uploaded_by===context.userId,url:await mediaDeliveryUrl({secure_url,resource_type:asset.resource_type},480)})))};
-});
-export const mediaFilters=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).handler(async({context})=>{
- const role=await requireStaff(context.supabase,context.userId);
- const cats=await context.supabase.from("categories").select("id,name_hi").order("display_order").limit(1000);
- const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
- const {data:roles,error:roleError}=await supabaseAdmin.from("user_roles").select("user_id").limit(500);
- if(roleError)throw new Error("Team unavailable.");
- const staff=await supabaseAdmin.from("profiles").select("id,full_name").in("id",roles.map(r=>r.user_id)).eq("is_active",true).limit(500);
- if(cats.error||staff.error)throw new Error("Filters unavailable.");
- return {categories:cats.data,uploaders:staff.data.map(u=>({id:u.id,name:u.id===context.userId?"My files":u.full_name||"User "+u.id.slice(0,6)})),role};
-});
-export const updateMediaMetadata=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
-.validator(z.object({id:z.string().uuid(),title:z.string().trim().max(300),filename:z.string().max(255).regex(/^[a-z0-9][a-z0-9-]*[.][a-z0-9]+$/),alt_text_hi:z.string().max(500),caption_hi:z.string().max(2000),credit:z.string().max(500)}))
-.handler(async({data,context})=>{
- await requireStaff(context.supabase,context.userId);
- const {error}=await context.supabase.rpc("edit_media_details",{_id:data.id,_filename:data.filename,_title:data.title,_alt:data.alt_text_hi,_caption:data.caption_hi,_credit:data.credit});
- if(error)throw new Error("Check the filename, file type and editing permissions.");
- return {ok:true};
-});
+export const listMedia = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      page: z.number().int().min(0).max(10000),
+      q: z.string().max(120),
+      type: z.enum(["all", "image", "video"]),
+      article: z.string().max(15).regex(/^\d*$/).optional(),
+      category: z.union([z.literal(""), z.string().uuid()]).optional(),
+      location: z.string().max(80).optional(),
+      uploader: z.union([z.literal(""), z.string().uuid()]).optional(),
+      date: z.union([z.literal(""), z.string().date()]).optional(),
+      min: z.number().nonnegative().int().optional(),
+      max: z.number().nonnegative().int().optional(),
+      used: z.enum(["", "true", "false"]).optional(),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const role = await requireStaff(context.supabase, context.userId);
+    setResponseHeader("Cache-Control", "no-store");
+    const { data: result, error } = await context.supabase.rpc("search_hindi_media", {
+      _filters: {
+        ...data,
+        location: placeKey(data.location ?? ""),
+        q: data.q.trim().replace(/^#(?=\d)/, ""),
+      },
+    });
+    if (error) throw new Error("Could not load media.");
+    const { rows, count } = z
+      .object({ count: z.number(), rows: z.array(assetSchema) })
+      .parse(result);
+    return {
+      count,
+      canDelete: role !== "journalist",
+      rows: await Promise.all(
+        rows.map(async ({ secure_url, ...asset }) => ({
+          ...asset,
+          editable: role !== "journalist" || asset.uploaded_by === context.userId,
+          url: await mediaDeliveryUrl({ secure_url, resource_type: asset.resource_type }, 480),
+        })),
+      ),
+    };
+  });
+export const mediaFilters = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await requireStaff(context.supabase, context.userId);
+    const cats = await context.supabase
+      .from("categories")
+      .select("id,name_hi")
+      .order("display_order")
+      .limit(1000);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: roles, error: roleError } = await supabaseAdmin
+      .from("user_roles")
+      .select("user_id")
+      .limit(500);
+    if (roleError) throw new Error("Team unavailable.");
+    const staff = await supabaseAdmin
+      .from("profiles")
+      .select("id,full_name")
+      .in(
+        "id",
+        roles.map((r) => r.user_id),
+      )
+      .eq("is_active", true)
+      .limit(500);
+    if (cats.error || staff.error) throw new Error("Filters unavailable.");
+    return {
+      categories: cats.data,
+      uploaders: staff.data.map((u) => ({
+        id: u.id,
+        name: u.id === context.userId ? "My files" : u.full_name || "User " + u.id.slice(0, 6),
+      })),
+      role,
+    };
+  });
+export const updateMediaMetadata = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      id: z.string().uuid(),
+      title: z.string().trim().max(300),
+      filename: z
+        .string()
+        .max(255)
+        .regex(/^[a-z0-9][a-z0-9-]*[.][a-z0-9]+$/),
+      alt_text_hi: z.string().max(500),
+      caption_hi: z.string().max(2000),
+      credit: z.string().max(500),
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    await requireStaff(context.supabase, context.userId);
+    const { error } = await context.supabase.rpc("edit_media_details", {
+      _id: data.id,
+      _filename: data.filename,
+      _title: data.title,
+      _alt: data.alt_text_hi,
+      _caption: data.caption_hi,
+      _credit: data.credit,
+    });
+    if (error) throw new Error("Check the filename, file type and editing permissions.");
+    return { ok: true };
+  });
 
 export const deleteMedia = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

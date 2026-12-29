@@ -1,12 +1,144 @@
 // Legacy database keys stay stable. District names follow https://uttarpradesh.s3waas.gov.in/
-const states:Record<string,string>={"Andhra Pradesh":"आंध्र प्रदेश","Arunachal Pradesh":"अरुणाचल प्रदेश","Assam":"असम","Bihar":"बिहार","Chhattisgarh":"छत्तीसगढ़","Goa":"गोवा","Gujarat":"गुजरात","Haryana":"हरियाणा","Himachal Pradesh":"हिमाचल प्रदेश","Jharkhand":"झारखंड","Karnataka":"कर्नाटक","Kerala":"केरल","Madhya Pradesh":"मध्य प्रदेश","Maharashtra":"महाराष्ट्र","Manipur":"मणिपुर","Meghalaya":"मेघालय","Mizoram":"मिजोरम","Nagaland":"नागालैंड","Odisha":"ओडिशा","Punjab":"पंजाब","Rajasthan":"राजस्थान","Sikkim":"सिक्किम","Tamil Nadu":"तमिलनाडु","Telangana":"तेलंगाना","Tripura":"त्रिपुरा","Uttar Pradesh":"उत्तर प्रदेश","Uttarakhand":"उत्तराखंड","West Bengal":"पश्चिम बंगाल","Andaman and Nicobar Islands":"अंडमान और निकोबार द्वीपसमूह","Chandigarh":"चंडीगढ़","Dadra and Nagar Haveli and Daman and Diu":"दादरा और नगर हवेली और दमन और दीव","Delhi":"दिल्ली","Jammu and Kashmir":"जम्मू और कश्मीर","Ladakh":"लद्दाख","Lakshadweep":"लक्षद्वीप","Puducherry":"पुदुचेरी"};
-const districts:Record<string,string>={"Agra":"आगरा","Aligarh":"अलीगढ़","Ambedkar Nagar":"अम्बेडकरनगर","Amethi":"अमेठी","Amroha":"अमरोहा","Auraiya":"औरैया","Ayodhya":"अयोध्या","Azamgarh":"आजमगढ़","Bagpat":"बागपत","Bahraich":"बहराइच","Ballia":"बलिया","Balrampur":"बलरामपुर","Banda":"बाँदा","Barabanki":"बाराबंकी","Bareilly":"बरेली","Basti":"बस्ती","Bhadohi":"भदोही","Bijnor":"बिजनौर","Budaun":"बदायूँ","Bulandshahr":"बुलन्दशहर","Chandauli":"चन्दौली","Chitrakoot":"चित्रकूट","Deoria":"देवरिया","Etah":"एटा","Etawah":"इटावा","Farrukhabad":"फर्रुखाबाद","Fatehpur":"फतेहपुर","Firozabad":"फिरोजाबाद","Gautam Buddha Nagar":"गौतमबुद्ध नगर","Ghaziabad":"गाजियाबाद","Ghazipur":"गाजीपुर","Gonda":"गोण्डा","Gorakhpur":"गोरखपुर","Hamirpur":"हमीरपुर","Hapur":"हापुड़","Hardoi":"हरदोई","Hathras":"हाथरस","Jalaun":"जालौन","Jaunpur":"जौनपुर","Jhansi":"झाँसी","Kannauj":"कन्नौज","Kanpur Dehat":"कानपुर देहात","Kanpur Nagar":"कानपुर नगर","Kasganj":"कासगंज","Kaushambi":"कौशाम्बी","Kushinagar":"कुशीनगर","Lakhimpur Kheri":"लखीमपुर खीरी","Lalitpur":"ललितपुर","Lucknow":"लखनऊ","Maharajganj":"महराजगंज","Mahoba":"महोबा","Mainpuri":"मैनपुरी","Mathura":"मथुरा","Mau":"मऊ","Meerut":"मेरठ","Mirzapur":"मीरजापुर","Moradabad":"मुरादाबाद","Muzaffarnagar":"मुजफ्फरनगर","Pilibhit":"पीलीभीत","Pratapgarh":"प्रतापगढ़","Prayagraj":"प्रयागराज","Rae Bareli":"रायबरेली","Rampur":"रामपुर","Saharanpur":"सहारनपुर","Sambhal":"सम्भल","Sant Kabir Nagar":"संत कबीर नगर","Sitapur":"सीतापुर","Shahjahanpur":"शाहजहांपुर","Shamli":"शामली","Shravasti":"श्रावस्ती","Siddharthnagar":"सिद्धार्थनगर","Sonbhadra":"सोनभद्र","Sultanpur":"सुलतानपुर","Unnao":"उन्नाव","Varanasi":"वाराणसी"};
-const cities:Record<string,string>={Kanpur:"कानपुर",Noida:"नोएडा","Greater Noida":"ग्रेटर नोएडा",Vrindavan:"वृंदावन",Loni:"लोनी",Sahibabad:"साहिबाबाद"};
-const places:Record<string,string>={India:"भारत",...states,...districts,...cities};
-const keys=new Map(Object.entries(places).flatMap(([k,v])=>[[v.normalize("NFC"),k],[k.toLowerCase(),k]]));
-export const placeKey=(input:string)=>keys.get(input.trim().normalize("NFC").toLowerCase())??input.trim();
-export const placeLabel=(value?:string|null)=>value?places[placeKey(value)]??value:"";
-export const indianStates=Object.values(states);
-export const upDistricts=Object.values(districts);
-export const upCities=[...Object.values(cities),...upDistricts];
-export const placeFields={country:"देश",state:"राज्य या केंद्रशासित प्रदेश",district:"जिला",city:"शहर"};
+const states: Record<string, string> = {
+  "Andhra Pradesh": "आंध्र प्रदेश",
+  "Arunachal Pradesh": "अरुणाचल प्रदेश",
+  Assam: "असम",
+  Bihar: "बिहार",
+  Chhattisgarh: "छत्तीसगढ़",
+  Goa: "गोवा",
+  Gujarat: "गुजरात",
+  Haryana: "हरियाणा",
+  "Himachal Pradesh": "हिमाचल प्रदेश",
+  Jharkhand: "झारखंड",
+  Karnataka: "कर्नाटक",
+  Kerala: "केरल",
+  "Madhya Pradesh": "मध्य प्रदेश",
+  Maharashtra: "महाराष्ट्र",
+  Manipur: "मणिपुर",
+  Meghalaya: "मेघालय",
+  Mizoram: "मिजोरम",
+  Nagaland: "नागालैंड",
+  Odisha: "ओडिशा",
+  Punjab: "पंजाब",
+  Rajasthan: "राजस्थान",
+  Sikkim: "सिक्किम",
+  "Tamil Nadu": "तमिलनाडु",
+  Telangana: "तेलंगाना",
+  Tripura: "त्रिपुरा",
+  "Uttar Pradesh": "उत्तर प्रदेश",
+  Uttarakhand: "उत्तराखंड",
+  "West Bengal": "पश्चिम बंगाल",
+  "Andaman and Nicobar Islands": "अंडमान और निकोबार द्वीपसमूह",
+  Chandigarh: "चंडीगढ़",
+  "Dadra and Nagar Haveli and Daman and Diu": "दादरा और नगर हवेली और दमन और दीव",
+  Delhi: "दिल्ली",
+  "Jammu and Kashmir": "जम्मू और कश्मीर",
+  Ladakh: "लद्दाख",
+  Lakshadweep: "लक्षद्वीप",
+  Puducherry: "पुदुचेरी",
+};
+const districts: Record<string, string> = {
+  Agra: "आगरा",
+  Aligarh: "अलीगढ़",
+  "Ambedkar Nagar": "अम्बेडकरनगर",
+  Amethi: "अमेठी",
+  Amroha: "अमरोहा",
+  Auraiya: "औरैया",
+  Ayodhya: "अयोध्या",
+  Azamgarh: "आजमगढ़",
+  Bagpat: "बागपत",
+  Bahraich: "बहराइच",
+  Ballia: "बलिया",
+  Balrampur: "बलरामपुर",
+  Banda: "बाँदा",
+  Barabanki: "बाराबंकी",
+  Bareilly: "बरेली",
+  Basti: "बस्ती",
+  Bhadohi: "भदोही",
+  Bijnor: "बिजनौर",
+  Budaun: "बदायूँ",
+  Bulandshahr: "बुलन्दशहर",
+  Chandauli: "चन्दौली",
+  Chitrakoot: "चित्रकूट",
+  Deoria: "देवरिया",
+  Etah: "एटा",
+  Etawah: "इटावा",
+  Farrukhabad: "फर्रुखाबाद",
+  Fatehpur: "फतेहपुर",
+  Firozabad: "फिरोजाबाद",
+  "Gautam Buddha Nagar": "गौतमबुद्ध नगर",
+  Ghaziabad: "गाजियाबाद",
+  Ghazipur: "गाजीपुर",
+  Gonda: "गोण्डा",
+  Gorakhpur: "गोरखपुर",
+  Hamirpur: "हमीरपुर",
+  Hapur: "हापुड़",
+  Hardoi: "हरदोई",
+  Hathras: "हाथरस",
+  Jalaun: "जालौन",
+  Jaunpur: "जौनपुर",
+  Jhansi: "झाँसी",
+  Kannauj: "कन्नौज",
+  "Kanpur Dehat": "कानपुर देहात",
+  "Kanpur Nagar": "कानपुर नगर",
+  Kasganj: "कासगंज",
+  Kaushambi: "कौशाम्बी",
+  Kushinagar: "कुशीनगर",
+  "Lakhimpur Kheri": "लखीमपुर खीरी",
+  Lalitpur: "ललितपुर",
+  Lucknow: "लखनऊ",
+  Maharajganj: "महराजगंज",
+  Mahoba: "महोबा",
+  Mainpuri: "मैनपुरी",
+  Mathura: "मथुरा",
+  Mau: "मऊ",
+  Meerut: "मेरठ",
+  Mirzapur: "मीरजापुर",
+  Moradabad: "मुरादाबाद",
+  Muzaffarnagar: "मुजफ्फरनगर",
+  Pilibhit: "पीलीभीत",
+  Pratapgarh: "प्रतापगढ़",
+  Prayagraj: "प्रयागराज",
+  "Rae Bareli": "रायबरेली",
+  Rampur: "रामपुर",
+  Saharanpur: "सहारनपुर",
+  Sambhal: "सम्भल",
+  "Sant Kabir Nagar": "संत कबीर नगर",
+  Sitapur: "सीतापुर",
+  Shahjahanpur: "शाहजहांपुर",
+  Shamli: "शामली",
+  Shravasti: "श्रावस्ती",
+  Siddharthnagar: "सिद्धार्थनगर",
+  Sonbhadra: "सोनभद्र",
+  Sultanpur: "सुलतानपुर",
+  Unnao: "उन्नाव",
+  Varanasi: "वाराणसी",
+};
+const cities: Record<string, string> = {
+  Kanpur: "कानपुर",
+  Noida: "नोएडा",
+  "Greater Noida": "ग्रेटर नोएडा",
+  Vrindavan: "वृंदावन",
+  Loni: "लोनी",
+  Sahibabad: "साहिबाबाद",
+};
+const places: Record<string, string> = { India: "भारत", ...states, ...districts, ...cities };
+const keys = new Map(
+  Object.entries(places).flatMap(([k, v]) => [
+    [v.normalize("NFC"), k],
+    [k.toLowerCase(), k],
+  ]),
+);
+export const placeKey = (input: string) =>
+  keys.get(input.trim().normalize("NFC").toLowerCase()) ?? input.trim();
+export const placeLabel = (value?: string | null) =>
+  value ? (places[placeKey(value)] ?? value) : "";
+export const indianStates = Object.values(states);
+export const upDistricts = Object.values(districts);
+export const upCities = [...Object.values(cities), ...upDistricts];
+export const placeFields = {
+  country: "देश",
+  state: "राज्य या केंद्रशासित प्रदेश",
+  district: "जिला",
+  city: "शहर",
+};

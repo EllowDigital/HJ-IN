@@ -14,10 +14,13 @@ export function Footer() {
           <Link to="/" className="font-display text-3xl font-bold">
             {settings?.name_hi ?? "हिन्दुस्तान जनमत"}
           </Link>
-          
-          <p className="mt-4 font-serif italic">{settings?.tagline ?? "आपकी ख़बर। आपकी आवाज़। आपका राष्ट्र।"}</p>
+
+          <p className="mt-4 font-serif italic">
+            {settings?.tagline ?? "आपकी ख़बर। आपकी आवाज़। आपका राष्ट्र।"}
+          </p>
           <p className="mt-3 max-w-md text-sm text-navy-foreground/70">
-            {settings?.footer || "हिन्दुस्तान जनमत एक स्वतंत्र हिंदी समाचार मंच है। यहाँ पढ़ें देश, प्रदेश और अपने शहर की ख़बरें।"}
+            {settings?.footer ||
+              "हिन्दुस्तान जनमत एक स्वतंत्र हिंदी समाचार मंच है। यहाँ पढ़ें देश, प्रदेश और अपने शहर की ख़बरें।"}
           </p>
           {settings?.contact_email && (
             <a className="mt-3 block break-all text-sm" href={`mailto:${settings.contact_email}`}>
@@ -29,7 +32,20 @@ export function Footer() {
           <div className="mt-4 flex flex-wrap gap-4">
             {Object.entries(settings?.social_links ?? {}).map(([name, url]) => (
               <a
-                key={({facebook:"फ़ेसबुक",instagram:"इंस्टाग्राम",youtube:"यूट्यूब",whatsapp:"व्हाट्सऐप",telegram:"टेलीग्राम",x:"एक्स",twitter:"एक्स",linkedin:"लिंक्डइन"} as Record<string,string>)[name.toLowerCase()] ?? "सोशल मीडिया"}
+                key={
+                  (
+                    {
+                      facebook: "फ़ेसबुक",
+                      instagram: "इंस्टाग्राम",
+                      youtube: "यूट्यूब",
+                      whatsapp: "व्हाट्सऐप",
+                      telegram: "टेलीग्राम",
+                      x: "एक्स",
+                      twitter: "एक्स",
+                      linkedin: "लिंक्डइन",
+                    } as Record<string, string>
+                  )[name.toLowerCase()] ?? "सोशल मीडिया"
+                }
                 href={url}
                 rel="noopener noreferrer"
                 target="_blank"

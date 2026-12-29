@@ -34,7 +34,6 @@ function NotFoundComponent() {
         </h1>
         <p className="mt-2 text-muted-foreground">
           <span lang="hi">यह पता बदल गया है या अब उपलब्ध नहीं है।</span>{" "}
-          
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
@@ -73,7 +72,6 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         </h1>
         <p className="mt-2 text-muted-foreground">
           <span lang="hi">कृपया दोबारा कोशिश करें या होम पर लौटें।</span>{" "}
-          
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button
@@ -108,7 +106,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "author", content: "हिन्दुस्तान जनमत" },
       { name: "theme-color", content: "#af1e25" },
       { property: "og:site_name", content: "हिन्दुस्तान जनमत" },
-      { property: "og:locale", content:"hi_IN" },
+      { property: "og:locale", content: "hi_IN" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -171,22 +169,21 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      
-        <SplashScreen />
-        <RouteProgress />
-        {!isAdmin && <Header />}
-        <main>
-          {isAdmin ? (
-            <ClientOnly fallback={<WorkspaceSkeleton />}>
-              <Outlet />
-            </ClientOnly>
-          ) : (
+
+      <SplashScreen />
+      <RouteProgress />
+      {!isAdmin && <Header />}
+      <main>
+        {isAdmin ? (
+          <ClientOnly fallback={<WorkspaceSkeleton />}>
             <Outlet />
-          )}
-        </main>
-        {!isAdmin && <Footer />}
-        <Toaster />
-      
+          </ClientOnly>
+        ) : (
+          <Outlet />
+        )}
+      </main>
+      {!isAdmin && <Footer />}
+      <Toaster />
     </QueryClientProvider>
   );
 }

@@ -52,7 +52,6 @@ export function SettingsPage() {
   function field(
     key:
       | "name_hi"
-
       | "tagline"
       | "contact_email"
       | "contact_phone"
@@ -113,10 +112,7 @@ export function SettingsPage() {
           }}
         >
           <fieldset disabled={mutation.isPending} className="space-y-6">
-            <CMSPanel
-              title="Publication identity"
-              description="Publication name and branding."
-            >
+            <CMSPanel title="Publication identity" description="Publication name and branding.">
               <div className="grid gap-5 sm:grid-cols-2">
                 {field("name_hi")}
 
@@ -143,12 +139,8 @@ export function SettingsPage() {
                 <div className="sm:col-span-2">{field("address")}</div>
               </div>
             </CMSPanel>
-            <CMSPanel
-              title="Website defaults"
-              description="Search description and footer text."
-            >
+            <CMSPanel title="Website defaults" description="Search description and footer text.">
               <div className="space-y-5">
-                
                 {field("seo_description")}
                 {field("footer")}
               </div>

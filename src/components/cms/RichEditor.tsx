@@ -23,11 +23,13 @@ import {
 export function RichEditor({
   value,
   onChange,
-  readOnly = false,uploadContext,
+  readOnly = false,
+  uploadContext,
 }: {
   value: JSONContent;
   onChange: (value: JSONContent) => void;
-  readOnly?: boolean;uploadContext?:import("@/lib/cms/media").UploadContext;
+  readOnly?: boolean;
+  uploadContext?: import("@/lib/cms/media").UploadContext;
 }) {
   const [mediaOpen, setMediaOpen] = useState(false);
   const editor = useEditor({
@@ -52,7 +54,9 @@ export function RichEditor({
     editorProps: {
       attributes: {
         class: "cms-prose min-h-80 p-4 sm:p-6 outline-none",
-        role: "textbox", lang:"hi", "data-placeholder":"यहां पूरी खबर लिखें",
+        role: "textbox",
+        lang: "hi",
+        "data-placeholder": "यहां पूरी खबर लिखें",
         "aria-label": "Article Body",
         "aria-multiline": "true",
       },
@@ -164,14 +168,25 @@ export function RichEditor({
           </Button>
         </div>
       )}
-      <div className="relative"><EditorContent editor={editor}/>{!readOnly&&editor.isEmpty&&<span className="pointer-events-none absolute left-4 top-4 text-muted-foreground sm:left-6 sm:top-6" lang="hi">यहां पूरी खबर लिखें</span>}</div>
+      <div className="relative">
+        <EditorContent editor={editor} />
+        {!readOnly && editor.isEmpty && (
+          <span
+            className="pointer-events-none absolute left-4 top-4 text-muted-foreground sm:left-6 sm:top-6"
+            lang="hi"
+          >
+            यहां पूरी खबर लिखें
+          </span>
+        )}
+      </div>
       <Dialog open={mediaOpen} onOpenChange={setMediaOpen}>
         <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Article body image</DialogTitle>
           </DialogHeader>
           <MediaLibrary
-            imagesOnly uploadContext={uploadContext}
+            imagesOnly
+            uploadContext={uploadContext}
             onSelect={(asset) => {
               editor
                 .chain()

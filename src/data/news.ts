@@ -13,9 +13,9 @@ export type Article = ArticleContent & {
   seoTitle?: string;
   seoDescription?: string;
   id: string;
-  articleNumber:number;
-  videoUrl?:string;
-  socialImage?:string;
+  articleNumber: number;
+  videoUrl?: string;
+  socialImage?: string;
   slug: string;
   category: string;
   categories?: string[];

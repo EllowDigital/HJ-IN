@@ -39,12 +39,7 @@ export default function NewsroomDashboard() {
       <div className="grid gap-3 sm:grid-cols-3">
         {(
           [
-            [
-              "/admin/articles/new",
-              "Write a story",
-              "Create a Hindi news draft",
-              PenSquare,
-            ],
+            ["/admin/articles/new", "Write a story", "Create a Hindi news draft", PenSquare],
             [
               "/admin/articles",
               "Manage articles",

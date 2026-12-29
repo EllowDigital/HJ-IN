@@ -5,11 +5,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { MediaLibrary } from "./MediaLibrary";
 import type { MediaChoice } from "@/lib/cms/media";
 export function MediaPicker({
-  label,video=false,uploadContext,
+  label,
+  video = false,
+  uploadContext,
   value,
   onChange,
 }: {
-  label:string;video?:boolean;uploadContext?:import("@/lib/cms/media").UploadContext;
+  label: string;
+  video?: boolean;
+  uploadContext?: import("@/lib/cms/media").UploadContext;
   value: string | null;
   onChange: (asset: MediaChoice | null) => void;
 }) {
@@ -41,7 +45,9 @@ export function MediaPicker({
             <DialogTitle>{label}</DialogTitle>
           </DialogHeader>
           <MediaLibrary
-            imagesOnly={!video} videosOnly={video} uploadContext={uploadContext}
+            imagesOnly={!video}
+            videosOnly={video}
+            uploadContext={uploadContext}
             onSelect={(asset) => {
               onChange(asset);
               setOpen(false);

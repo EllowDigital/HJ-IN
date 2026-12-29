@@ -1,4 +1,4 @@
-import {placeKey} from "@/data/locations";
+import { placeKey } from "@/data/locations";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -19,11 +19,7 @@ export const articleOptions = createServerFn({ method: "GET" })
         .select("id,name_hi,parent_id")
         .eq("is_active", true)
         .limit(1000),
-      context.supabase
-        .from("authors")
-        .select("id,name_hi")
-        .eq("is_active", true)
-        .limit(1000),
+      context.supabase.from("authors").select("id,name_hi").eq("is_active", true).limit(1000),
       context.supabase.from("tags").select("id,name_hi").eq("is_active", true).limit(1000),
     ]);
     if (categories.error || authors.error || tags.error)
@@ -41,27 +37,36 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
     await requireStaff(context.supabase, context.userId);
     const { data: article, error } = await context.supabase
       .from("articles")
-      .select("id,article_number,title,subtitle,slug,excerpt,content,category_id,coverage_level,location_scope,location_state,location_city,author_id,seo_title,seo_description,status,published_at,scheduled_at,updated_at,is_featured,is_breaking,featured_media_id,social_media_id").eq("language","hi")
+      .select(
+        "id,article_number,title,subtitle,slug,excerpt,content,category_id,coverage_level,location_scope,location_state,location_city,author_id,seo_title,seo_description,status,published_at,scheduled_at,updated_at,is_featured,is_breaking,featured_media_id,social_media_id",
+      )
+      .eq("language", "hi")
       .eq("id", data.id)
       .maybeSingle();
     if (error || !article) throw new Error("Article unavailable.");
-    const { data: tags,error:tagsError } = await context.supabase
+    const { data: tags, error: tagsError } = await context.supabase
       .from("article_tags")
       .select("tag_id")
       .eq("article_id", data.id);
-    const [assigned,locations,videos] = await Promise.all([
-
+    const [assigned, locations, videos] = await Promise.all([
       context.supabase.from("article_categories").select("category_id").eq("article_id", data.id),
       context.supabase
         .from("article_locations")
         .select("country,state,district,city")
         .eq("article_id", data.id),
-      context.supabase.from("article_media").select("media_asset_id").eq("article_id",data.id).eq("purpose","video").limit(1)
- ]);
- if(tagsError||videos.error||assigned.error||locations.error) throw new Error("Could not load categories and locations.");
+      context.supabase
+        .from("article_media")
+        .select("media_asset_id")
+        .eq("article_id", data.id)
+        .eq("purpose", "video")
+        .limit(1),
+    ]);
+    if (tagsError || videos.error || assigned.error || locations.error)
+      throw new Error("Could not load categories and locations.");
 
     return {
-      article,videoId:videos.data?.[0]?.media_asset_id??null,
+      article,
+      videoId: videos.data?.[0]?.media_asset_id ?? null,
       secondaryCategories: (assigned.data ?? [])
         .map((c) => c.category_id)
         .filter((id) => id !== article.category_id),
@@ -72,7 +77,6 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
         city: l.city ?? "",
       })),
       tags: tags?.map((t) => t.tag_id) ?? [],
-
     };
   });
 export const saveArticle = createServerFn({ method: "POST" })
@@ -87,8 +91,7 @@ export const saveArticle = createServerFn({ method: "POST" })
       (!data.scheduled_at || new Date(data.scheduled_at).getTime() <= Date.now())
     )
       throw new Error("Choose a future publication time.");
-    if (data.location_scope !== "none" && !data.location_state)
-      throw new Error("Select a state.");
+    if (data.location_scope !== "none" && !data.location_state) throw new Error("Select a state.");
     if (data.location_scope === "city" && !data.location_city)
       throw new Error("Choose or enter a city.");
     const { tags, media: ignoredMedia, ...article } = data;
@@ -98,12 +101,19 @@ export const saveArticle = createServerFn({ method: "POST" })
         article.secondary_categories,
       );
     if (article.coverage_level && article.locations)
-      article.locations = normalizeLocations(article.coverage_level, article.locations).map(l=>({country:placeKey(l.country),state:placeKey(l.state),district:placeKey(l.district),city:placeKey(l.city)}));
-    if(article.locations){
-      const first=article.locations[0];
-      article.location_scope=first?.city?"city":first?.state?"state":"none";
-      article.location_city=first?.city||null;
-      article.location_state=first?.state||null;
+      article.locations = normalizeLocations(article.coverage_level, article.locations).map(
+        (l) => ({
+          country: placeKey(l.country),
+          state: placeKey(l.state),
+          district: placeKey(l.district),
+          city: placeKey(l.city),
+        }),
+      );
+    if (article.locations) {
+      const first = article.locations[0];
+      article.location_scope = first?.city ? "city" : first?.state ? "state" : "none";
+      article.location_city = first?.city || null;
+      article.location_state = first?.state || null;
     }
     if (article.location_scope === "none") article.location_state = null;
     if (article.location_scope !== "city") article.location_city = null;
@@ -146,20 +156,62 @@ export const saveArticle = createServerFn({ method: "POST" })
       _tags: tags,
       _media: media,
     });
-    if(error)throw new Error(error.code==="23505"?"This URL slug is already in use. Choose a different slug.":error.message.includes("changed elsewhere")?"Another editor saved changes. Keep a copy of your edits and reload.":"Could not save. Check permissions and article details.");
- return z.object({id:z.string().uuid(),article_number:z.number(),updated_at:z.string(),published_at:z.string().nullable()}).parse(saved);
-});
-export const articleHistory=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).validator(z.object({id:z.string().uuid(),page:z.number().int().min(0).max(10000)})).handler(async({context,data})=>{
- await requireStaff(context.supabase,context.userId);
- const {data:rows,error}=await context.supabase.from("article_revisions").select("revision,saved_at,snapshot").eq("article_id",data.id).order("revision",{ascending:false}).range(data.page*5,data.page*5+5);
- if(error)throw new Error("Revision history unavailable.");
- return {more:rows.length>5,rows:rows.slice(0,5).map(row=>{
- const old=z.object({title:z.string(),excerpt:z.string().nullable(),content:z.object({blocks:z.array(z.unknown())})}).parse(row.snapshot);
- return {revision:row.revision,date:row.saved_at,title:old.title,excerpt:old.excerpt,body:plainText(old.content.blocks)};
- })};
-});
-function plainText(nodes:unknown[]):string{
- return nodes.map(item=>{const node=item as {text?:string;content?:unknown[]};return node.text??(node.content?plainText(node.content):"")}).join(" ");
+    if (error)
+      throw new Error(
+        error.code === "23505"
+          ? "This URL slug is already in use. Choose a different slug."
+          : error.message.includes("changed elsewhere")
+            ? "Another editor saved changes. Keep a copy of your edits and reload."
+            : "Could not save. Check permissions and article details.",
+      );
+    return z
+      .object({
+        id: z.string().uuid(),
+        article_number: z.number(),
+        updated_at: z.string(),
+        published_at: z.string().nullable(),
+      })
+      .parse(saved);
+  });
+export const articleHistory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ id: z.string().uuid(), page: z.number().int().min(0).max(10000) }))
+  .handler(async ({ context, data }) => {
+    await requireStaff(context.supabase, context.userId);
+    const { data: rows, error } = await context.supabase
+      .from("article_revisions")
+      .select("revision,saved_at,snapshot")
+      .eq("article_id", data.id)
+      .order("revision", { ascending: false })
+      .range(data.page * 5, data.page * 5 + 5);
+    if (error) throw new Error("Revision history unavailable.");
+    return {
+      more: rows.length > 5,
+      rows: rows.slice(0, 5).map((row) => {
+        const old = z
+          .object({
+            title: z.string(),
+            excerpt: z.string().nullable(),
+            content: z.object({ blocks: z.array(z.unknown()) }),
+          })
+          .parse(row.snapshot);
+        return {
+          revision: row.revision,
+          date: row.saved_at,
+          title: old.title,
+          excerpt: old.excerpt,
+          body: plainText(old.content.blocks),
+        };
+      }),
+    };
+  });
+function plainText(nodes: unknown[]): string {
+  return nodes
+    .map((item) => {
+      const node = item as { text?: string; content?: unknown[] };
+      return node.text ?? (node.content ? plainText(node.content) : "");
+    })
+    .join(" ");
 }
 export const editorialMedia = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

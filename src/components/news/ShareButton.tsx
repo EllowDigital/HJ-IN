@@ -87,7 +87,9 @@ export function ShareButton({
       </button>
       <button type="button" className={item} onClick={() => open("x")}>
         एक्स
-      </button><button type="button" className={item} onClick={()=>open("telegram")}>टेलीग्राम
+      </button>
+      <button type="button" className={item} onClick={() => open("telegram")}>
+        टेलीग्राम
       </button>
       <button type="button" className={item} onClick={copy}>
         <Link2 className="h-4 w-4" aria-hidden /> {"लिंक कॉपी करें"}

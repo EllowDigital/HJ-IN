@@ -113,19 +113,12 @@ export function Header() {
       <div className="border-b border-border">
         <div className="container-news flex min-h-9 justify-center items-center gap-3 py-1">
           <TodayDate />
-          
         </div>
       </div>
       <div className="container-news grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 py-5 sm:gap-5 md:py-7">
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={"मेनू"}
-              className="size-11"
-            >
+            <Button type="button" variant="ghost" size="icon" aria-label={"मेनू"} className="size-11">
               <Menu className="size-5" />
             </Button>
           </SheetTrigger>
@@ -142,7 +135,6 @@ export function Header() {
               className="flex flex-col px-4 py-3"
               itemClassName="block border-b border-border px-2 py-3 font-semibold hover:text-primary data-[active=true]:text-primary"
             />
-            
           </SheetContent>
         </Sheet>
         <Link to="/" className="flex min-w-0 flex-col items-center text-center">
@@ -157,7 +149,7 @@ export function Header() {
           <span className="publication-brand max-w-full font-display text-3xl font-bold leading-tight text-primary sm:text-4xl md:text-5xl">
             {settings?.name_hi ?? "हिन्दुस्तान जनमत"}
           </span>
-          
+
           <span className="mt-2 hidden font-serif text-sm italic text-muted-foreground sm:block">
             {settings?.tagline ?? "आपकी ख़बर। आपकी आवाज़। आपका राष्ट्र।"}
           </span>
@@ -173,10 +165,7 @@ export function Header() {
           <Search className="size-5" />
         </Button>
       </div>
-      <nav
-        aria-label={"मुख्य नेविगेशन"}
-        className="border-y-2 border-rule bg-background"
-      >
+      <nav aria-label={"मुख्य नेविगेशन"} className="border-y-2 border-rule bg-background">
         <NavLinks
           className="container-news flex min-h-12 items-center gap-6 overflow-x-auto whitespace-nowrap [scrollbar-width:thin] sm:gap-8"
           itemClassName="relative block py-3 text-sm font-semibold text-foreground transition-colors hover:text-primary data-[active=true]:text-primary data-[active=true]:after:absolute data-[active=true]:after:inset-x-0 data-[active=true]:after:bottom-0 data-[active=true]:after:h-[3px] data-[active=true]:after:bg-primary"

@@ -1,4 +1,4 @@
-import {canonicalSlug} from "@/lib/share";
+import { canonicalSlug } from "@/lib/share";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
@@ -75,7 +75,9 @@ export function SearchDialog({
               </li>
             )}
             {!publication.isPending && !publication.error && results.length === 0 && (
-              <li className="p-3 text-sm text-muted-foreground">{"कोई परिणाम नहीं मिला। दूसरा शब्द आज़माएँ।"}</li>
+              <li className="p-3 text-sm text-muted-foreground">
+                {"कोई परिणाम नहीं मिला। दूसरा शब्द आज़माएँ।"}
+              </li>
             )}
             {results.map((a) => (
               <li key={a.id}>
@@ -85,10 +87,10 @@ export function SearchDialog({
                   onClick={() => go(canonicalSlug(a))}
                   className="flex h-auto w-full items-center justify-start gap-3 p-2 text-left whitespace-normal"
                 >
-                  {a.image && <img src={a.image} alt="" className="h-12 w-16 shrink-0 object-cover" />}
-                  <span className="text-sm font-semibold leading-snug">
-                    {a.title}
-                  </span>
+                  {a.image && (
+                    <img src={a.image} alt="" className="h-12 w-16 shrink-0 object-cover" />
+                  )}
+                  <span className="text-sm font-semibold leading-snug">{a.title}</span>
                 </Button>
               </li>
             ))}

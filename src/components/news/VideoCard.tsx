@@ -1,4 +1,4 @@
-import {canonicalSlug} from "@/lib/share";
+import { canonicalSlug } from "@/lib/share";
 import { Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
 import { type Article } from "@/data/news";
@@ -32,11 +32,7 @@ export function VideoCard({ article }: { article: Article }) {
         </span>
       </Link>
       <h3 className="mt-3 text-base font-semibold leading-snug text-navy-foreground">
-        <Link
-          to="/news/$slug"
-          params={{ slug: canonicalSlug(article) }}
-          className="headline-link"
-        >
+        <Link to="/news/$slug" params={{ slug: canonicalSlug(article) }} className="headline-link">
           {c.title}
         </Link>
       </h3>

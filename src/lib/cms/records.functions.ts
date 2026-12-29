@@ -1,6 +1,6 @@
-import {placeKey} from "@/data/locations";
-import {isArticleNumber} from "@/lib/share";
-import type {Database} from "@/integrations/supabase/types";
+import { placeKey } from "@/data/locations";
+import { isArticleNumber } from "@/lib/share";
+import type { Database } from "@/integrations/supabase/types";
 import type { Json } from "@/integrations/supabase/types";
 import { publicationTimestamp } from "./article-input";
 import { createServerFn } from "@tanstack/react-start";
@@ -36,7 +36,10 @@ const listSchema = z.object({
   page: z.number().int().min(0).max(10000).default(0),
   q: z.string().max(120).default(""),
   status: z.enum(["", "draft", "in_review", "scheduled", "published", "archived"]).default(""),
-  author:z.string().uuid().optional(),from:z.string().date().optional(),to:z.string().date().optional(),sort:z.enum(["updated","published","oldest","number"]).optional(),
+  author: z.string().uuid().optional(),
+  from: z.string().date().optional(),
+  to: z.string().date().optional(),
+  sort: z.enum(["updated", "published", "oldest", "number"]).optional(),
 });
 export const listRecords = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -54,21 +57,42 @@ export const listRecords = createServerFn({ method: "GET" })
     const columns =
       data.table === "articles"
         ? `id,title,slug,article_number,status,updated_at,published_at,is_breaking,is_featured,article_categories${data.category ? "!inner" : ""}(category_id),article_locations${geo ? "!inner" : ""}(country,state,district,city)`
-        : ({categories:"id,slug,name_hi,description_hi,parent_id,is_active,display_order",tags:"id,name_hi,slug,is_active",authors:"id,name_hi,bio_hi,slug,is_active,designation,profile_id,avatar_media_id",breaking_news:"id,text_hi,starts_at,expires_at,link,display_order,is_active",media_assets:"id,resource_type,status,created_at",site_settings:"id,setting_key,updated_at"} as Record<string,string>)[data.table]??"*";
+        : ((
+            {
+              categories: "id,slug,name_hi,description_hi,parent_id,is_active,display_order",
+              tags: "id,name_hi,slug,is_active",
+              authors: "id,name_hi,bio_hi,slug,is_active,designation,profile_id,avatar_media_id",
+              breaking_news: "id,text_hi,starts_at,expires_at,link,display_order,is_active",
+              media_assets: "id,resource_type,status,created_at",
+              site_settings: "id,setting_key,updated_at",
+            } as Record<string, string>
+          )[data.table] ?? "*");
     let query = context.supabase
       .from(data.table)
       .select(columns, { count: "exact" })
       .order(
-        data.table==="articles" ? data.sort==="number"?"article_number":data.sort==="published"||data.sort==="oldest"?"published_at":"updated_at" :data.table==="site_settings"?"updated_at":"created_at",
- { ascending:data.sort==="oldest",nullsFirst:false },
+        data.table === "articles"
+          ? data.sort === "number"
+            ? "article_number"
+            : data.sort === "published" || data.sort === "oldest"
+              ? "published_at"
+              : "updated_at"
+          : data.table === "site_settings"
+            ? "updated_at"
+            : "created_at",
+        { ascending: data.sort === "oldest", nullsFirst: false },
       )
       .order("id", { ascending: false })
       .range(data.page * 20, data.page * 20 + 19);
     if (data.table === "articles") {
-      query=applyArticleFilters(query,data);
- if(data.author) query=query.filter("author_id","eq",data.author);
- if(data.from)query=query.gte("published_at",data.from+"T00:00:00+05:30");
- if(data.to)query=query.lt("published_at",new Date(Date.parse(data.to+"T00:00:00+05:30")+86400000).toISOString());
+      query = applyArticleFilters(query, data);
+      if (data.author) query = query.filter("author_id", "eq", data.author);
+      if (data.from) query = query.gte("published_at", data.from + "T00:00:00+05:30");
+      if (data.to)
+        query = query.lt(
+          "published_at",
+          new Date(Date.parse(data.to + "T00:00:00+05:30") + 86400000).toISOString(),
+        );
       if (data.category) {
         const categories = await context.supabase
           .from("categories")
@@ -89,9 +113,11 @@ export const listRecords = createServerFn({ method: "GET" })
         if (data.coverage === "none") query = query.filter("location_scope", "eq", "none");
       }
       for (const field of ["country", "state", "district", "city"] as const)
-        if (data[field]) query = query.eq(`article_locations.${field}`,placeKey(data[field]));
+        if (data[field]) query = query.eq(`article_locations.${field}`, placeKey(data[field]));
     }
-    if(data.table==="articles"&&isArticleNumber(data.q.trim().replace(/^#/,"")))query=query.filter("article_number","eq",Number(data.q.trim().replace(/^#/,"")));else if (data.q) {
+    if (data.table === "articles" && isArticleNumber(data.q.trim().replace(/^#/, "")))
+      query = query.filter("article_number", "eq", Number(data.q.trim().replace(/^#/, "")));
+    else if (data.q) {
       const field =
         data.table === "articles"
           ? "title"
@@ -111,7 +137,8 @@ export const listRecords = createServerFn({ method: "GET" })
       if (field) query = query.ilike(field, `%${data.q.replace(/[%_]/g, "")}%`);
     }
     const { data: rows, error, count } = await query.returns<Record<string, Json>[]>();
-    if(error?.code==="PGRST103")return {rows:[],count:0}; if (error) throw new Error("Records could not be loaded.");
+    if (error?.code === "PGRST103") return { rows: [], count: 0 };
+    if (error) throw new Error("Records could not be loaded.");
     const safeRows = (rows ?? []).map((row) => {
       if ("search_vector" in row) {
         const { search_vector, ...dto } = row;
@@ -140,7 +167,11 @@ const common = {
     .uuid()
     .default(() => crypto.randomUUID()),
   name_hi: z.string().trim().min(1).max(200).regex(/[ऀ-ॿ]/),
-  slug:z.string().trim().max(300).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+  slug: z
+    .string()
+    .trim()
+    .max(300)
+    .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
   is_active: z.boolean().default(true),
 };
 const category = z.object({
@@ -192,15 +223,23 @@ export const saveRecord = createServerFn({ method: "POST" })
       data.table === "categories"
         ? await context.supabase
             .from("categories")
-            .upsert(category.parse(data.record) as Database["public"]["Tables"]["categories"]["Insert"])
+            .upsert(
+              category.parse(data.record) as Database["public"]["Tables"]["categories"]["Insert"],
+            )
             .select("id")
             .single()
         : data.table === "tags"
-          ? await context.supabase.from("tags").upsert(tag.parse(data.record) as Database["public"]["Tables"]["tags"]["Insert"]).select("id").single()
+          ? await context.supabase
+              .from("tags")
+              .upsert(tag.parse(data.record) as Database["public"]["Tables"]["tags"]["Insert"])
+              .select("id")
+              .single()
           : data.table === "authors"
             ? await context.supabase
                 .from("authors")
-                .upsert(author.parse(data.record) as Database["public"]["Tables"]["authors"]["Insert"])
+                .upsert(
+                  author.parse(data.record) as Database["public"]["Tables"]["authors"]["Insert"],
+                )
                 .select("id")
                 .single()
             : await context.supabase
@@ -216,22 +255,12 @@ export const deleteRecord = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(
     z.object({
-      table: z.enum([
-        "categories",
-        "tags",
-        "authors",
-        "breaking_news",
-        "contact_messages",
-      ]),
+      table: z.enum(["categories", "tags", "authors", "breaking_news", "contact_messages"]),
       id: z.string().uuid(),
     }),
   )
   .handler(async ({ data, context }) => {
-    await requireStaff(
-      context.supabase,
-      context.userId,
-      data.table==="contact_messages",
-    );
+    await requireStaff(context.supabase, context.userId, data.table === "contact_messages");
     const { error, data: deleted } = await context.supabase
       .from(data.table)
       .delete()
@@ -266,7 +295,8 @@ export const dashboardData = createServerFn({ method: "GET" })
         const { count, error } = await context.supabase
           .from("articles")
           .select("id", { count: "exact", head: true })
-          .eq("status", status).eq("language","hi");
+          .eq("status", status)
+          .eq("language", "hi");
         if (error) throw new Error("Dashboard unavailable.");
         return { status, count: count ?? 0 };
       }),
@@ -282,7 +312,8 @@ export const dashboardData = createServerFn({ method: "GET" })
     );
     const recentPromise = context.supabase
       .from("articles")
-      .select("id,title,status,article_number,updated_at").eq("language","hi")
+      .select("id,title,status,article_number,updated_at")
+      .eq("language", "hi")
       .order("updated_at", { ascending: false })
       .limit(8);
     const [counts, totals, recentResult, views, published, activity] = await Promise.all([
@@ -292,7 +323,8 @@ export const dashboardData = createServerFn({ method: "GET" })
       context.supabase.rpc("editorial_total_views"),
       context.supabase
         .from("articles")
-        .select("id,title,article_number,published_at").eq("language","hi")
+        .select("id,title,article_number,published_at")
+        .eq("language", "hi")
         .eq("status", "published")
         .order("published_at", { ascending: false })
         .limit(8),
@@ -317,16 +349,44 @@ export const dashboardData = createServerFn({ method: "GET" })
     };
   });
 
-export const changeStories=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).validator(z.discriminatedUnion("action",[
- z.object({action:z.literal("edit"),id:z.string().uuid(),version:z.string().datetime({offset:true}),title:z.string().trim().min(1).max(500).regex(/[ऀ-ॿ]/),is_featured:z.boolean(),is_breaking:z.boolean()}),
- z.object({action:z.enum(["draft","archived"]),ids:z.array(z.string().uuid()).min(1).max(20)})
-])).handler(async({context,data})=>{
- const role=await requireStaff(context.supabase,context.userId);
- if(role==="journalist") throw new Error("Editor permission required.");
- const db=context.supabase.from("articles");
- const request=data.action==="edit"?db.update({title:data.title,is_featured:data.is_featured,is_breaking:data.is_breaking,updated_by:context.userId}).eq("id",data.id).eq("updated_at",data.version):
- db.update({status:data.action,scheduled_at:null,updated_by:context.userId}).in("id",[...new Set(data.ids)]);
- const {data:changed,error}=await request.eq("language","hi").select("id");
- if(error||!changed?.length)throw new Error("Could not update this article. Reload the page.");
- return {count:changed.length}
-});
+export const changeStories = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.discriminatedUnion("action", [
+      z.object({
+        action: z.literal("edit"),
+        id: z.string().uuid(),
+        version: z.string().datetime({ offset: true }),
+        title: z.string().trim().min(1).max(500).regex(/[ऀ-ॿ]/),
+        is_featured: z.boolean(),
+        is_breaking: z.boolean(),
+      }),
+      z.object({
+        action: z.enum(["draft", "archived"]),
+        ids: z.array(z.string().uuid()).min(1).max(20),
+      }),
+    ]),
+  )
+  .handler(async ({ context, data }) => {
+    const role = await requireStaff(context.supabase, context.userId);
+    if (role === "journalist") throw new Error("Editor permission required.");
+    const db = context.supabase.from("articles");
+    const request =
+      data.action === "edit"
+        ? db
+            .update({
+              title: data.title,
+              is_featured: data.is_featured,
+              is_breaking: data.is_breaking,
+              updated_by: context.userId,
+            })
+            .eq("id", data.id)
+            .eq("updated_at", data.version)
+        : db
+            .update({ status: data.action, scheduled_at: null, updated_by: context.userId })
+            .in("id", [...new Set(data.ids)]);
+    const { data: changed, error } = await request.eq("language", "hi").select("id");
+    if (error || !changed?.length)
+      throw new Error("Could not update this article. Reload the page.");
+    return { count: changed.length };
+  });

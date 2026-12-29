@@ -1,4 +1,4 @@
-import {canonicalSlug} from "@/lib/share";
+import { canonicalSlug } from "@/lib/share";
 import { Link } from "@tanstack/react-router";
 import { Newspaper } from "lucide-react";
 import { formatDate, getByCategory, getVideos, type Article } from "@/data/news";
@@ -108,7 +108,9 @@ export function HomePage() {
               <h1 className="mt-4 font-display text-2xl font-bold sm:text-3xl">
                 {"अभी कोई ख़बर प्रकाशित नहीं हुई है।"}
               </h1>
-              <p className="mx-auto mt-2 max-w-md text-muted-foreground">{"जैसे ही न्यूज़रूम ख़बरें प्रकाशित करेगा, वे यहाँ दिखाई देंगी।"}</p>
+              <p className="mx-auto mt-2 max-w-md text-muted-foreground">
+                {"जैसे ही न्यूज़रूम ख़बरें प्रकाशित करेगा, वे यहाँ दिखाई देंगी।"}
+              </p>
             </section>
           )}
         </div>

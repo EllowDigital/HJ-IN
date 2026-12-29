@@ -33,7 +33,7 @@ export const Route = createFileRoute("/search")({
     ...(typeof s["state"] === "string" && s["state"] ? { state: s["state"].slice(0, 80) } : {}),
     ...(typeof s["city"] === "string" && s["city"] ? { city: s["city"].slice(0, 80) } : {}),
     q: typeof s["q"] === "string" ? s["q"] : "",
-    page: Math.max(1,Math.min(10001,Math.floor(Number(s["page"])||1))),
+    page: Math.max(1, Math.min(10001, Math.floor(Number(s["page"]) || 1))),
   }),
   loaderDeps: ({ search }) => ({
     q: search.q ?? "",
@@ -57,7 +57,8 @@ export const Route = createFileRoute("/search")({
     });
   },
   head: () => ({
-    meta: [{name:"robots",content:"noindex,follow"},
+    meta: [
+      { name: "robots", content: "noindex,follow" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
       { title: "खोजें — हिन्दुस्तान जनमत" },
@@ -172,7 +173,9 @@ function SearchPage() {
         }
       />
       {(q || state || city || district || country || coverage || category) &&
-        results.length === 0 && <p className="text-muted-foreground">{"कोई परिणाम नहीं मिला। दूसरा शब्द आज़माएँ।"}</p>}
+        results.length === 0 && (
+          <p className="text-muted-foreground">{"कोई परिणाम नहीं मिला। दूसरा शब्द आज़माएँ।"}</p>
+        )}
       {(q || state || city || district || country || coverage || category) && (
         <p className="mb-5 text-sm text-muted-foreground">
           {result.total} {"ख़बरें"}

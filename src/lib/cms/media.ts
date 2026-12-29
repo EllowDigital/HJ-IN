@@ -16,4 +16,8 @@ export type MediaChoice = {
   credit: string | null;
 };
 
-export type UploadContext={title:string;number?:number|undefined;kind:"cover"|"body"|"video"|"social"|"media"};
+export type UploadContext = {
+  title: string;
+  number?: number | undefined;
+  kind: "cover" | "body" | "video" | "social" | "media";
+};

@@ -1,5 +1,9 @@
 import { articleStatusLabels } from "@/lib/cms/listing";
-import { coverageSummary, editorCoverageLabels, type CoverageLevel } from "@/lib/cms/classification";
+import {
+  coverageSummary,
+  editorCoverageLabels,
+  type CoverageLevel,
+} from "@/lib/cms/classification";
 import { FormSkeleton } from "@/components/loading/Loaders";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";

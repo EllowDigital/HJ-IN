@@ -30,7 +30,7 @@ export const Route = createFileRoute("/category/$slug")({
       : {}),
     ...(typeof s["state"] === "string" && s["state"] ? { state: s["state"].slice(0, 80) } : {}),
     ...(typeof s["city"] === "string" && s["city"] ? { city: s["city"].slice(0, 80) } : {}),
-    page: Math.max(1,Math.min(10001,Math.floor(Number(s["page"])||1))),
+    page: Math.max(1, Math.min(10001, Math.floor(Number(s["page"]) || 1))),
   }),
   loaderDeps: ({ search }) => ({ page: search.page ?? 1, ...cleanGeographicFilter(search) }),
   loader: async ({ params, context, deps }) => {
@@ -84,20 +84,11 @@ function CategoryPage() {
     district = "",
     coverage = "",
   } = Route.useSearch();
-  const {
-    articles: list,
-    total,
-    pageSize,
-  } = initial;
+  const { articles: list, total, pageSize } = initial;
   const navigate = useNavigate();
   const { articles } = usePublication();
 
-  const title =
-    slug === "latest"
-      ? "ताज़ा ख़बरें"
-      : category
-        ? category.name_hi
-        : slug;
+  const title = slug === "latest" ? "ताज़ा ख़बरें" : category ? category.name_hi : slug;
   const [lead, ...rest] = list;
 
   return (

@@ -12,7 +12,7 @@ export function CategoryLabel({
   className?: string;
 }) {
   const category = usePublication().categories.find((c) => c.slug === slug);
-  const label = category ? (category.name_hi) : slug;
+  const label = category ? category.name_hi : slug;
   return (
     <Link
       to="/category/$slug"

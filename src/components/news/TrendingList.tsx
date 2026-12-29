@@ -1,4 +1,4 @@
-import {canonicalSlug} from "@/lib/share";
+import { canonicalSlug } from "@/lib/share";
 import { Link } from "@tanstack/react-router";
 import { TrendingUp } from "lucide-react";
 import { type Article } from "@/data/news";

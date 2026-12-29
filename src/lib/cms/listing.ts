@@ -25,7 +25,10 @@ export const articleListSearchSchema = z.object({
   city: z.string().optional(),
   q: z.string().default("").catch(""),
   status: z.string().default("").catch(""),
-  author:z.string().optional(),from:z.string().optional(),to:z.string().optional(),sort:z.enum(["updated","published","oldest","number"]).optional().catch(undefined),
+  author: z.string().optional(),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  sort: z.enum(["updated", "published", "oldest", "number"]).optional().catch(undefined),
   page: z.number().default(1).catch(1),
 });
 export type ArticleListFilters = z.infer<typeof articleListSearchSchema>;
@@ -41,7 +44,10 @@ export function normalizeArticleFilters(filters: ArticleListFilters): ArticleLis
     ...(filters.category ? { category: filters.category } : {}),
     q: filters.q.slice(0, 120),
     status: articleStatuses.some((s) => s === filters.status) ? filters.status : "",
-    ...(filters.author?{author:filters.author}:{}),...(filters.from?{from:filters.from}:{}),...(filters.to?{to:filters.to}:{}),...(filters.sort?{sort:filters.sort}:{}),
+    ...(filters.author ? { author: filters.author } : {}),
+    ...(filters.from ? { from: filters.from } : {}),
+    ...(filters.to ? { to: filters.to } : {}),
+    ...(filters.sort ? { sort: filters.sort } : {}),
     page: Number.isFinite(filters.page)
       ? Math.min(10001, Math.max(1, Math.floor(filters.page)))
       : 1,
@@ -53,7 +59,7 @@ export function applyArticleFilters<T extends { eq: (column: string, value: stri
   filters: { status?: string },
 ): T {
   if (filters.status) query = query.eq("status", filters.status);
-  query=query.eq("language","hi");
+  query = query.eq("language", "hi");
   return query;
 }
 

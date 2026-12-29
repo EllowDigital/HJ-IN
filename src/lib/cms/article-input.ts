@@ -11,13 +11,19 @@ export const articleInputSchema = z
   .object({
     id: z.string().uuid().nullable(),
     expected_updated_at: z.string().nullable(),
-    video_id:z.string().uuid().nullable().optional(),
+    video_id: z.string().uuid().nullable().optional(),
     title: z.string().trim().min(1).max(500).regex(/[ऀ-ॿ]/),
     subtitle: z.string().max(500),
-    slug: z.string().trim().min(1).max(300).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+    slug: z
+      .string()
+      .trim()
+      .min(1)
+      .max(300)
+      .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
     excerpt: z.string().max(3000),
     content: z.object({
-      version: z.literal(1),summary:z.string().max(3000).optional(),
+      version: z.literal(1),
+      summary: z.string().max(3000).optional(),
       blocks: z.array(z.record(z.string(), z.unknown())).max(2000),
     }),
     category_id: z.string().uuid(),
@@ -40,32 +46,81 @@ export const articleInputSchema = z
     tags: z.array(z.string().uuid()).max(50),
     media: z.array(z.string().uuid()).max(100),
   })
-  .strict().superRefine((data, ctx) => {
-    for(const [key,value] of Object.entries({title:data.title,subtitle:data.subtitle,excerpt:data.excerpt,summary:data.content.summary,seo_title:data.seo_title,seo_description:data.seo_description})){
-      if(value?.trim()&&!/[ऄ-ह]/.test(value))ctx.addIssue({code:"custom",path:[key],message:"Use Hindi for this field."})
+  .strict()
+  .superRefine((data, ctx) => {
+    for (const [key, value] of Object.entries({
+      title: data.title,
+      subtitle: data.subtitle,
+      excerpt: data.excerpt,
+      summary: data.content.summary,
+      seo_title: data.seo_title,
+      seo_description: data.seo_description,
+    })) {
+      if (value?.trim() && !/[ऄ-ह]/.test(value))
+        ctx.addIssue({ code: "custom", path: [key], message: "Use Hindi for this field." });
     }
-    function read(nodes:unknown[],depth=0):string{
-      if(depth>20)return "";
-      return nodes.map(n=>{const node=n as {text?:string;content?:unknown[]};return typeof node?.text==="string"?node.text:Array.isArray(node?.content)?read(node.content,depth+1):""}).join(" ").trim()
+    function read(nodes: unknown[], depth = 0): string {
+      if (depth > 20) return "";
+      return nodes
+        .map((n) => {
+          const node = n as { text?: string; content?: unknown[] };
+          return typeof node?.text === "string"
+            ? node.text
+            : Array.isArray(node?.content)
+              ? read(node.content, depth + 1)
+              : "";
+        })
+        .join(" ")
+        .trim();
     }
-    const body=read(data.content.blocks);
-    if((body&&!/[ऄ-ह]/.test(body))||(!data.id&&!body&&!data.video_id&&["scheduled","published","in_review"].includes(data.status)))ctx.addIssue({code:"custom",path:["content"],message:"Write the article body in Hindi."});
+    const body = read(data.content.blocks);
+    if (
+      (body && !/[ऄ-ह]/.test(body)) ||
+      (!data.id &&
+        !body &&
+        !data.video_id &&
+        ["scheduled", "published", "in_review"].includes(data.status))
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["content"],
+        message: "Write the article body in Hindi.",
+      });
     if (data.coverage_level !== undefined && data.locations !== undefined) {
       const message = validateCoverage(data.coverage_level, data.locations);
       if (message) ctx.addIssue({ code: "custom", path: ["locations"], message });
     }
   });
 
-const fieldLabels:Record<string,string>={title:"Article Title",subtitle:"Subtitle",excerpt:"Short Description",summary:"Article Summary",seo_title:"SEO Title",seo_description:"SEO Description",content:"Article Body",secondary_categories:"Secondary categories"};
-export function articleValidationMessage(error:z.ZodError):string{
- return [...new Set(error.issues.map(issue=>{
- const field=String(issue.path[0]??"");
- if(field==="published_at"||field==="scheduled_at")return "Publication time: choose a valid date and time.";
- if(field==="category_id")return "Select a primary category.";
- if(field==="locations"&&issue.code==="custom")return issue.message;
- if(field==="slug")return "Use lowercase Roman letters, numbers and hyphens for the URL slug.";
- return (fieldLabels[field]??"Article")+": "+(issue.code==="custom"?issue.message:"Check the value and length.");
- }))].join(" ");
+const fieldLabels: Record<string, string> = {
+  title: "Article Title",
+  subtitle: "Subtitle",
+  excerpt: "Short Description",
+  summary: "Article Summary",
+  seo_title: "SEO Title",
+  seo_description: "SEO Description",
+  content: "Article Body",
+  secondary_categories: "Secondary categories",
+};
+export function articleValidationMessage(error: z.ZodError): string {
+  return [
+    ...new Set(
+      error.issues.map((issue) => {
+        const field = String(issue.path[0] ?? "");
+        if (field === "published_at" || field === "scheduled_at")
+          return "Publication time: choose a valid date and time.";
+        if (field === "category_id") return "Select a primary category.";
+        if (field === "locations" && issue.code === "custom") return issue.message;
+        if (field === "slug")
+          return "Use lowercase Roman letters, numbers and hyphens for the URL slug.";
+        return (
+          (fieldLabels[field] ?? "Article") +
+          ": " +
+          (issue.code === "custom" ? issue.message : "Check the value and length.")
+        );
+      }),
+    ),
+  ].join(" ");
 }
 /** datetime-local has no timezone: interpret it in the editor's local timezone. */
 export function scheduledPublicationTime(value: string, now = Date.now()): string {

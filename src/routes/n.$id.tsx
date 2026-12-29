@@ -1,6 +1,6 @@
 import { createFileRoute, notFound, redirect } from "@tanstack/react-router";
 import { getPermalink } from "@/data/publication.functions";
-import { canonicalSlug,isShareId } from "@/lib/share";
+import { canonicalSlug, isShareId } from "@/lib/share";
 
 /** Permanent share address: /n/<story id> always opens the story, whatever its current slug. */
 export const Route = createFileRoute("/n/$id")({
@@ -10,8 +10,8 @@ export const Route = createFileRoute("/n/$id")({
     if (!target) throw notFound();
     throw redirect({
       to: "/news/$slug",
-      params: { slug:canonicalSlug(target) },
-      
+      params: { slug: canonicalSlug(target) },
+
       statusCode: 301,
     });
   },

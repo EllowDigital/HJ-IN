@@ -2,12 +2,13 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import {indianStates,upCities,upDistricts,placeLabel,placeKey} from "@/data/locations";
+import { indianStates, upCities, upDistricts, placeLabel, placeKey } from "@/data/locations";
 import {
   categoryPath,
   secondaryCategories,
   coverageLevels,
-  editorCoverageLabels,editorPlaceFields,
+  editorCoverageLabels,
+  editorPlaceFields,
   coverageFields,
   normalizeLocations,
   emptyLocation,
@@ -146,11 +147,17 @@ export function ArticleClassification({
                       list={
                         key === "state" && placeKey(location.country) === "India"
                           ? "coverage-indian-states"
-                          : key==="country"?"coverage-countries":key==="district" && placeKey(location.state)==="Uttar Pradesh"?"coverage-districts":key === "city" && placeKey(location.state) === "Uttar Pradesh"
-                            ? "coverage-up-cities"
-                            : undefined
+                          : key === "country"
+                            ? "coverage-countries"
+                            : key === "district" && placeKey(location.state) === "Uttar Pradesh"
+                              ? "coverage-districts"
+                              : key === "city" && placeKey(location.state) === "Uttar Pradesh"
+                                ? "coverage-up-cities"
+                                : undefined
                       }
-                      placeholder="समाचार का स्थान चुनें" lang="hi" value={placeLabel(location[key])}
+                      placeholder="समाचार का स्थान चुनें"
+                      lang="hi"
+                      value={placeLabel(location[key])}
                       onChange={(e) =>
                         onCoverage(
                           level,
@@ -196,7 +203,30 @@ export function ArticleClassification({
             Add coverage location
           </Button>
         )}
-        <datalist id="coverage-countries">{["भारत","नेपाल","भूटान","पाकिस्तान","बांग्लादेश","श्रीलंका","चीन","अमेरिका","ब्रिटेन","रूस","जापान","ऑस्ट्रेलिया"].map(s=><option key={s} value={s}/>)}</datalist><datalist id="coverage-districts">{upDistricts.map(s=><option key={s} value={s}/>)}</datalist><datalist id="coverage-indian-states">
+        <datalist id="coverage-countries">
+          {[
+            "भारत",
+            "नेपाल",
+            "भूटान",
+            "पाकिस्तान",
+            "बांग्लादेश",
+            "श्रीलंका",
+            "चीन",
+            "अमेरिका",
+            "ब्रिटेन",
+            "रूस",
+            "जापान",
+            "ऑस्ट्रेलिया",
+          ].map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+        <datalist id="coverage-districts">
+          {upDistricts.map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+        <datalist id="coverage-indian-states">
           {indianStates.map((s) => (
             <option key={s} value={s} />
           ))}

@@ -126,9 +126,7 @@ export function AnalyticsPage() {
             )}
             {stats.data?.categories.map((c) => (
               <div key={c.id} className="flex justify-between gap-4 border-b border-border py-3">
-                <span>
-                  {c.name_hi}
-                </span>
+                <span>{c.name_hi}</span>
                 <strong>{c.views}</strong>
               </div>
             ))}

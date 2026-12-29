@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {indianStates,upCities,upDistricts,placeLabel,placeKey,placeFields} from "@/data/locations";
 import {
-  editorPlaceFields,editorCoverageLabels, coverageLevels,
+  indianStates,
+  upCities,
+  upDistricts,
+  placeLabel,
+  placeKey,
+  placeFields,
+} from "@/data/locations";
+import {
+  editorPlaceFields,
+  editorCoverageLabels,
+  coverageLevels,
   coverageLabels,
   coverageFields,
   cleanGeographicFilter,
@@ -11,13 +20,13 @@ import {
   type CoverageLevel,
 } from "@/lib/cms/classification";
 export function CoverageFilter({
-  value,staff=false,
+  value,
+  staff = false,
   onChange,
-
 }: {
-  value: GeographicFilter;staff?:boolean;
+  value: GeographicFilter;
+  staff?: boolean;
   onChange: (next: GeographicFilter) => void;
-
 }) {
   const [draft, setDraft] = useState(value);
   const serialized = JSON.stringify(value);
@@ -27,10 +36,10 @@ export function CoverageFilter({
     ? (draft.coverage as CoverageLevel)
     : null;
   const fields = level ? coverageFields(level) : { state: true, district: true, city: true };
-  const labels=staff?editorPlaceFields:placeFields;
+  const labels = staff ? editorPlaceFields : placeFields;
   return (
     <form
-      aria-label={staff?"News coverage filters":"समाचार क्षेत्र फ़िल्टर"}
+      aria-label={staff ? "News coverage filters" : "समाचार क्षेत्र फ़िल्टर"}
       onSubmit={(e) => {
         e.preventDefault();
         onChange(cleanGeographicFilter(draft));
@@ -38,7 +47,7 @@ export function CoverageFilter({
       className="mb-6 grid min-w-0 gap-3 border-y border-rule py-4 sm:grid-cols-2 lg:grid-cols-3"
     >
       <label className="grid gap-1 text-xs font-semibold">
-        {staff?"Coverage":"समाचार क्षेत्र"}
+        {staff ? "Coverage" : "समाचार क्षेत्र"}
         <select
           className="h-10 min-w-0 w-full border border-input bg-background px-2 text-sm"
           value={draft.coverage ?? ""}
@@ -49,36 +58,41 @@ export function CoverageFilter({
               : { state: true, district: true, city: true };
             setDraft({
               ...draft,
-              coverage: next, country: next==="none"?"":draft.country,
+              coverage: next,
+              country: next === "none" ? "" : draft.country,
               state: visible.state ? (draft.state ?? "") : "",
               district: visible.district ? (draft.district ?? "") : "",
               city: visible.city ? (draft.city ?? "") : "",
             });
           }}
         >
-          <option value="">{staff?"All coverage levels":"सभी क्षेत्र"}</option>
+          <option value="">{staff ? "All coverage levels" : "सभी क्षेत्र"}</option>
           {coverageLevels.map((level) => (
             <option key={level} value={level}>
-              {staff?editorCoverageLabels[level]:coverageLabels[level]}
+              {staff ? editorCoverageLabels[level] : coverageLabels[level]}
             </option>
           ))}
         </select>
       </label>
       {(["country", "state", "district", "city"] as const)
-        .filter((key) => level!=="none" && (key === "country" || fields[key]))
+        .filter((key) => level !== "none" && (key === "country" || fields[key]))
         .map((key) => (
           <label key={key} className="grid min-w-0 gap-1 text-xs font-semibold">
             {labels[key]}
             <Input
               maxLength={80}
-              placeholder={staff?"All":"सभी"}
+              placeholder={staff ? "All" : "सभी"}
               value={placeLabel(draft[key])}
               list={
                 key === "state"
                   ? "filter-indian-states"
-                  : key==="country"?"filter-countries":key==="district" && placeKey(draft.state??"")==="Uttar Pradesh"?"filter-districts":key === "city" && placeKey(draft.state??"") === "Uttar Pradesh"
-                    ? "filter-up-cities"
-                    : undefined
+                  : key === "country"
+                    ? "filter-countries"
+                    : key === "district" && placeKey(draft.state ?? "") === "Uttar Pradesh"
+                      ? "filter-districts"
+                      : key === "city" && placeKey(draft.state ?? "") === "Uttar Pradesh"
+                        ? "filter-up-cities"
+                        : undefined
               }
               onChange={(e) =>
                 setDraft({
@@ -92,7 +106,7 @@ export function CoverageFilter({
           </label>
         ))}
       <div className="flex flex-wrap items-end gap-2">
-        <Button type="submit">{staff?"Apply filters":"फ़िल्टर लागू करें"}</Button>
+        <Button type="submit">{staff ? "Apply filters" : "फ़िल्टर लागू करें"}</Button>
         <Button
           type="button"
           variant="outline"
@@ -101,10 +115,33 @@ export function CoverageFilter({
             onChange({});
           }}
         >
-          {staff?"Clear coverage":"फ़िल्टर हटाएँ"}
+          {staff ? "Clear coverage" : "फ़िल्टर हटाएँ"}
         </Button>
       </div>
-      <datalist id="filter-countries">{["भारत","नेपाल","भूटान","पाकिस्तान","बांग्लादेश","श्रीलंका","चीन","अमेरिका","ब्रिटेन","रूस","जापान","ऑस्ट्रेलिया"].map(s=><option key={s} value={s}/>)}</datalist><datalist id="filter-districts">{upDistricts.map(s=><option key={s} value={s}/>)}</datalist><datalist id="filter-indian-states">
+      <datalist id="filter-countries">
+        {[
+          "भारत",
+          "नेपाल",
+          "भूटान",
+          "पाकिस्तान",
+          "बांग्लादेश",
+          "श्रीलंका",
+          "चीन",
+          "अमेरिका",
+          "ब्रिटेन",
+          "रूस",
+          "जापान",
+          "ऑस्ट्रेलिया",
+        ].map((s) => (
+          <option key={s} value={s} />
+        ))}
+      </datalist>
+      <datalist id="filter-districts">
+        {upDistricts.map((s) => (
+          <option key={s} value={s} />
+        ))}
+      </datalist>
+      <datalist id="filter-indian-states">
         {indianStates.map((s) => (
           <option key={s} value={s} />
         ))}

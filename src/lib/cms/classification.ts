@@ -1,4 +1,4 @@
-import {placeLabel} from "@/data/locations";
+import { placeLabel } from "@/data/locations";
 import { z } from "zod";
 export const coverageLevels = [
   "none",
@@ -17,8 +17,20 @@ export const coverageLabels: Record<CoverageLevel, string> = {
   national: "राष्ट्रीय समाचार",
   international: "अंतरराष्ट्रीय समाचार",
 };
-export const editorCoverageLabels:Record<CoverageLevel,string>={none:"No specific coverage",local:"Local news",district:"District news",state:"State news",national:"National news",international:"International news"};
-export const editorPlaceFields={country:"Country",state:"State",district:"District",city:"City"};
+export const editorCoverageLabels: Record<CoverageLevel, string> = {
+  none: "No specific coverage",
+  local: "Local news",
+  district: "District news",
+  state: "State news",
+  national: "National news",
+  international: "International news",
+};
+export const editorPlaceFields = {
+  country: "Country",
+  state: "State",
+  district: "District",
+  city: "City",
+};
 export const coverageLocationSchema = z.object({
   country: z.string().trim().min(1).max(80),
   state: z.string().trim().max(80),
@@ -78,7 +90,6 @@ export type CategoryNode = {
   parent_id?: string | null;
   slug?: string;
   name_hi: string;
-
 };
 export function categoryDescendants<T extends Pick<CategoryNode, "id" | "parent_id">>(
   categories: readonly T[],
@@ -96,11 +107,7 @@ export function categoryDescendants<T extends Pick<CategoryNode, "id" | "parent_
   }
   return [...found];
 }
-export function categoryPath(
-  categories: readonly CategoryNode[],
-  id: string,
-
-): string {
+export function categoryPath(categories: readonly CategoryNode[], id: string): string {
   const parts: string[] = [];
   const seen = new Set<string>();
   let current = categories.find((c) => c.id === id);

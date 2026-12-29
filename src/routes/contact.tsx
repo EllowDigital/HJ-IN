@@ -48,7 +48,8 @@ function Contact() {
       setSent(true);
 
       setValue({ name: "", email: "", subject: "", message: "", website: "" });
-    } catch { setError("संदेश नहीं भेजा जा सका। जानकारी जाँचकर फिर कोशिश करें।");
+    } catch {
+      setError("संदेश नहीं भेजा जा सका। जानकारी जाँचकर फिर कोशिश करें।");
     } finally {
       setPending(false);
     }
@@ -111,11 +112,7 @@ function Contact() {
               {error}
             </p>
           )}
-          <Button disabled={pending || !startedAt}>
-            {pending
-              ? "भेज रहे हैं…"
-              : "संदेश भेजें"}
-          </Button>
+          <Button disabled={pending || !startedAt}>{pending ? "भेज रहे हैं…" : "संदेश भेजें"}</Button>
         </form>
       )}
     </div>
