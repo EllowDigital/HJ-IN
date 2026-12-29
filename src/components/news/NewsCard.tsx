@@ -1,7 +1,7 @@
+import {canonicalSlug} from "@/lib/share";
 import { Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
-import { formatDate, getContent, type Article } from "@/data/news";
-import { useLang } from "@/lib/use-lang";
+import { formatDate, type Article } from "@/data/news";
 import { cn } from "@/lib/utils";
 import { articleSharePath } from "@/lib/share";
 import { CategoryLabel } from "./CategoryLabel";
@@ -20,12 +20,10 @@ export function NewsCard({
   className?: string;
   showExcerpt?: boolean;
 }) {
-  const { lang } = useLang();
-  const c = getContent(article, lang);
+  const c = article;
   const link = {
-    to: "/article/$slug" as const,
-    params: { slug: article.slug },
-    search: { lang: article.lang },
+    to: "/news/$slug" as const,
+    params: { slug: canonicalSlug(article) },
   };
 
   if (variant === "list") {
@@ -33,7 +31,7 @@ export function NewsCard({
       <article className={cn("flex gap-3 border-b border-border py-3 last:border-b-0", className)}>
         <div className="min-w-0 flex-1">
           <CategoryLabel slug={article.category} />
-          <h3 lang={c.lang} className="mt-1 text-[15px] font-semibold leading-snug">
+          <h3 className="mt-1 text-[15px] font-semibold leading-snug">
             <Link {...link} className="headline-link">
               {c.title}
             </Link>
@@ -80,7 +78,6 @@ export function NewsCard({
             <CategoryLabel slug={article.category} variant="solid" />
           </span>
           <h3
-            lang={c.lang}
             className="mt-2 text-lg font-semibold leading-snug text-navy-foreground"
           >
             <Link {...link} className="headline-link pointer-events-auto">
@@ -120,7 +117,6 @@ export function NewsCard({
       >
         <CategoryLabel slug={article.category} />
         <h3
-          lang={c.lang}
           className={cn("font-semibold leading-snug", compact ? "text-base" : "text-lg md:text-xl")}
         >
           <Link {...link} className="headline-link">
@@ -128,16 +124,16 @@ export function NewsCard({
           </Link>
         </h3>
         {(showExcerpt || !article.image) && c.excerpt && (
-          <p lang={c.lang} className="line-clamp-2 text-sm text-muted-foreground">
+          <p className="line-clamp-2 text-sm text-muted-foreground">
             {c.excerpt}
           </p>
         )}
         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <p className="min-w-0 text-xs text-muted-foreground">
             {article.location && <>{article.location} · </>}
-            <time dateTime={article.publishedAt}>{formatDate(article.publishedAt, lang)}</time>
+            <time dateTime={article.publishedAt}>{formatDate(article.publishedAt)}</time>
           </p>
-          <ShareButton path={articleSharePath(article.id)} title={c.title} className="-my-1.5" />
+          <ShareButton path={articleSharePath(article.articleNumber)} title={c.title} className="-my-1.5" />
         </div>
       </div>
     </article>

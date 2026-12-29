@@ -1,6 +1,6 @@
 import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { useEffect, useState, type FormEvent } from "react";
-import { createFileRoute, useNavigate, redirect } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { NewsCard } from "@/components/news/NewsCard";
 import { SectionHeader } from "@/components/news/SectionHeader";
@@ -8,9 +8,7 @@ import { listPublished } from "@/data/search.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { recordSearch } from "@/lib/public-submissions.functions";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useLang } from "@/lib/use-lang";
-import { storedLang } from "@/lib/i18n-storage";
-import { publicationOptions, usePublishedList, usePublication } from "@/data/publication";
+import { publicationOptions, usePublication } from "@/data/publication";
 import { LocationFilter } from "@/components/news/LocationFilter";
 import { Button } from "@/components/ui/button";
 import { absoluteSiteUrl } from "@/lib/site-url";
@@ -30,12 +28,12 @@ export const Route = createFileRoute("/search")({
   } => ({
     ...cleanGeographicFilter(s),
     ...(typeof s["category"] === "string" && s["category"]
-      ? { category: s["category"].slice(0, 100) }
+      ? { category: s["category"].slice(0, 300) }
       : {}),
     ...(typeof s["state"] === "string" && s["state"] ? { state: s["state"].slice(0, 80) } : {}),
     ...(typeof s["city"] === "string" && s["city"] ? { city: s["city"].slice(0, 80) } : {}),
     q: typeof s["q"] === "string" ? s["q"] : "",
-    page: Number(s["page"]) || 1,
+    page: Math.max(1,Math.min(10001,Math.floor(Number(s["page"])||1))),
   }),
   loaderDeps: ({ search }) => ({
     q: search.q ?? "",
@@ -48,25 +46,24 @@ export const Route = createFileRoute("/search")({
     city: search.city,
   }),
   loader: async ({ context, deps }) => {
-    await context.queryClient.ensureQueryData(publicationOptions(storedLang()));
+    await context.queryClient.ensureQueryData(publicationOptions());
     return listPublished({
       data: {
         q: deps.q.slice(0, 120),
         page: Math.max(1, Math.floor(deps.page)),
-        lang: storedLang(),
         ...cleanGeographicFilter(deps),
         ...(deps.category ? { category: deps.category } : {}),
       },
     });
   },
   head: () => ({
-    meta: [
+    meta: [{name:"robots",content:"noindex,follow"},
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "खोजें | Search — हिन्दुस्तान जनमत" },
-      { name: "description", content: "Search Hindustan Janmat news stories." },
-      { property: "og:title", content: "Search — Hindustan Janmat" },
-      { property: "og:description", content: "Search Hindustan Janmat news stories." },
+      { title: "खोजें — हिन्दुस्तान जनमत" },
+      { name: "description", content: "हिन्दुस्तान जनमत की ख़बरें खोजें।" },
+      { property: "og:title", content: "खोजें — हिन्दुस्तान जनमत" },
+      { property: "og:description", content: "हिन्दुस्तान जनमत की ख़बरें खोजें।" },
       { property: "og:url", content: absoluteSiteUrl("/search") },
     ],
     links: [{ rel: "canonical", href: absoluteSiteUrl("/search") }],
@@ -85,17 +82,8 @@ function SearchPage() {
     coverage = "",
     category = "",
   } = Route.useSearch();
-  const { t, lang } = useLang();
   const { categories } = usePublication();
-  const result = usePublishedList(
-    {
-      q: q.slice(0, 120),
-      page: Math.max(1, Math.floor(page)),
-      ...cleanGeographicFilter({ state, city, country, district, coverage }),
-      ...(category ? { category } : {}),
-    },
-    Route.useLoaderData(),
-  );
+  const result = Route.useLoaderData();
   const record = useServerFn(recordSearch);
   const navigate = useNavigate();
   const [value, setValue] = useState(q);
@@ -122,22 +110,22 @@ function SearchPage() {
   };
   return (
     <div className="container-news py-8">
-      <SectionHeader title={t("searchResultsFor")} />
+      <SectionHeader title={"खोज परिणाम"} />
       <form onSubmit={submit} className="mb-8 flex max-w-2xl border-2 border-rule">
         <input
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder={t("searchPlaceholder")}
-          aria-label={t("search")}
+          placeholder={"ख़बरें, शहर या विषय खोजें…"}
+          aria-label={"खोजें"}
           className="min-w-0 flex-1 bg-transparent px-4 py-3 outline-none"
         />
         <Button type="submit" className="h-auto shrink-0 px-4">
           <Search className="h-4 w-4" />
-          {t("search")}
+          {"खोजें"}
         </Button>
       </form>
       <label className="mb-4 grid max-w-xl gap-2 text-sm font-semibold">
-        {lang === "hi" ? "श्रेणी" : "Category"}
+        {"श्रेणी"}
         <select
           className="min-w-0 border border-input bg-background p-2"
           value={category}
@@ -153,10 +141,10 @@ function SearchPage() {
             })
           }
         >
-          <option value="">{lang === "hi" ? "सभी श्रेणियाँ" : "All categories"}</option>
+          <option value="">{"सभी श्रेणियाँ"}</option>
           {categories.map((c) => (
             <option key={c.id} value={c.slug}>
-              {lang === "hi" ? c.name_hi : c.name_en}
+              {c.name_hi}
             </option>
           ))}
         </select>
@@ -184,10 +172,10 @@ function SearchPage() {
         }
       />
       {(q || state || city || district || country || coverage || category) &&
-        results.length === 0 && <p className="text-muted-foreground">{t("noResults")}</p>}
+        results.length === 0 && <p className="text-muted-foreground">{"कोई परिणाम नहीं मिला। दूसरा शब्द आज़माएँ।"}</p>}
       {(q || state || city || district || country || coverage || category) && (
         <p className="mb-5 text-sm text-muted-foreground">
-          {result.total} {t("stories")}
+          {result.total} {"ख़बरें"}
         </p>
       )}
       <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
@@ -219,7 +207,7 @@ function SearchPage() {
           }
         >
           <ChevronLeft />
-          {lang === "hi" ? "पिछला" : "Previous"}
+          {"पिछला"}
         </Button>
         <span className="text-sm">
           {Math.max(1, Math.floor(page))} / {Math.max(1, Math.ceil(result.total / result.pageSize))}
@@ -243,7 +231,7 @@ function SearchPage() {
             })
           }
         >
-          {lang === "hi" ? "अगला" : "Next"}
+          {"अगला"}
           <ChevronRight />
         </Button>
       </nav>

@@ -4,9 +4,7 @@ import { NewsCard } from "@/components/news/NewsCard";
 import { SectionHeader } from "@/components/news/SectionHeader";
 import { TrendingList } from "@/components/news/TrendingList";
 import { getTrending } from "@/data/news";
-import { useLang } from "@/lib/use-lang";
-import { storedLang } from "@/lib/i18n-storage";
-import { publicationOptions, usePublication, usePublishedList } from "@/data/publication";
+import { publicationOptions, usePublication } from "@/data/publication";
 import { LocationFilter } from "@/components/news/LocationFilter";
 
 import { listPublished } from "@/data/search.functions";
@@ -28,22 +26,21 @@ export const Route = createFileRoute("/category/$slug")({
   } => ({
     ...cleanGeographicFilter(s),
     ...(typeof s["category"] === "string" && s["category"]
-      ? { category: s["category"].slice(0, 100) }
+      ? { category: s["category"].slice(0, 300) }
       : {}),
     ...(typeof s["state"] === "string" && s["state"] ? { state: s["state"].slice(0, 80) } : {}),
     ...(typeof s["city"] === "string" && s["city"] ? { city: s["city"].slice(0, 80) } : {}),
-    page: Number(s["page"]) || 1,
+    page: Math.max(1,Math.min(10001,Math.floor(Number(s["page"])||1))),
   }),
   loaderDeps: ({ search }) => ({ page: search.page ?? 1, ...cleanGeographicFilter(search) }),
   loader: async ({ params, context, deps }) => {
-    const publication = await context.queryClient.ensureQueryData(publicationOptions(storedLang()));
+    const publication = await context.queryClient.ensureQueryData(publicationOptions());
     const category = publication.categories.find((c) => c.slug === params.slug);
     if (params.slug !== "latest" && !category) throw notFound();
     const result = await listPublished({
       data: {
         category: params.slug,
         page: Math.max(1, Math.floor(deps.page)),
-        lang: storedLang(),
         ...cleanGeographicFilter(deps),
       },
     });
@@ -52,18 +49,18 @@ export const Route = createFileRoute("/category/$slug")({
   head: ({ params, loaderData }) => {
     const label =
       params.slug === "latest"
-        ? "ताज़ा ख़बरें | Latest"
+        ? "ताज़ा ख़बरें"
         : loaderData?.category
-          ? `${loaderData.category.name_hi} | ${loaderData.category.name_en}`
-          : "Section";
+          ? loaderData.category.name_hi
+          : "समाचार खंड";
     return {
       meta: [
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
         { title: `${label} — हिन्दुस्तान जनमत` },
-        { name: "description", content: `${label} — Hindustan Janmat news section.` },
-        { property: "og:title", content: `${label} — Hindustan Janmat` },
-        { property: "og:description", content: `${label} news from Hindustan Janmat.` },
+        { name: "description", content: `${label} — हिन्दुस्तान जनमत का समाचार खंड।` },
+        { property: "og:title", content: `${label} — हिन्दुस्तान जनमत` },
+        { property: "og:description", content: `${label} की ख़बरें पढ़ें।` },
         {
           property: "og:url",
           content: absoluteSiteUrl(`/category/${encodeURIComponent(params.slug)}`),
@@ -91,25 +88,15 @@ function CategoryPage() {
     articles: list,
     total,
     pageSize,
-  } = usePublishedList(
-    {
-      category: slug,
-      page: Math.max(1, Math.floor(page)),
-      ...cleanGeographicFilter({ state, city, country, district, coverage }),
-    },
-    initial,
-  );
+  } = initial;
   const navigate = useNavigate();
-  const { t, lang } = useLang();
   const { articles } = usePublication();
 
   const title =
     slug === "latest"
-      ? t("latest")
+      ? "ताज़ा ख़बरें"
       : category
-        ? lang === "hi"
-          ? category.name_hi
-          : category.name_en
+        ? category.name_hi
         : slug;
   const [lead, ...rest] = list;
 
@@ -117,7 +104,7 @@ function CategoryPage() {
     <div className="container-news py-8">
       <SectionHeader title={title} slug={slug} share viewAll={false} />
       <p className="-mt-3 mb-6 text-sm text-muted-foreground">
-        {total} {t("stories")}
+        {total} {"ख़बरें"}
       </p>
       <LocationFilter
         state={state}
@@ -137,7 +124,7 @@ function CategoryPage() {
         }
       />
       {!lead ? (
-        <p className="py-16 text-center text-muted-foreground">{t("categoryEmpty")}</p>
+        <p className="py-16 text-center text-muted-foreground">{"इस खंड में अभी कोई ख़बर नहीं है।"}</p>
       ) : (
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-8">
@@ -173,7 +160,7 @@ function CategoryPage() {
           }
         >
           <ChevronLeft />
-          {lang === "hi" ? "पिछला" : "Previous"}
+          {"पिछला"}
         </Button>
         <span className="text-sm">
           {Math.max(1, Math.floor(page))} / {Math.max(1, Math.ceil(total / pageSize))}
@@ -196,7 +183,7 @@ function CategoryPage() {
             })
           }
         >
-          {lang === "hi" ? "अगला" : "Next"}
+          {"अगला"}
           <ChevronRight />
         </Button>
       </nav>

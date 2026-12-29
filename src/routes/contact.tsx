@@ -6,17 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useLang } from "@/lib/use-lang";
 import { absoluteSiteUrl } from "@/lib/site-url";
 export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
-      { title: "संपर्क | Contact — Hindustan Janmat" },
-      { name: "description", content: "Contact the Hindustan Janmat editorial team." },
-      { property: "og:title", content: "Contact Hindustan Janmat" },
+      { title: "संपर्क करें — हिन्दुस्तान जनमत" },
+      { name: "description", content: "हिन्दुस्तान जनमत के संपादकीय विभाग से संपर्क करें।" },
+      { property: "og:title", content: "हिन्दुस्तान जनमत से संपर्क" },
       {
         property: "og:description",
-        content: "Send a message to the Hindustan Janmat editorial team.",
+        content: "हिन्दुस्तान जनमत के संपादकीय विभाग को संदेश भेजें।",
       },
       { property: "og:type", content: "website" },
       { property: "og:url", content: absoluteSiteUrl("/contact") },
@@ -28,7 +27,6 @@ export const Route = createFileRoute("/contact")({
 });
 function Contact() {
   const send = useServerFn(submitContact);
-  const { lang } = useLang();
   const [startedAt, setStartedAt] = useState(0),
     [pending, setPending] = useState(false),
     [sent, setSent] = useState(false),
@@ -50,20 +48,17 @@ function Contact() {
       setSent(true);
 
       setValue({ name: "", email: "", subject: "", message: "", website: "" });
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Please try again.");
+    } catch { setError("संदेश नहीं भेजा जा सका। जानकारी जाँचकर फिर कोशिश करें।");
     } finally {
       setPending(false);
     }
   }
   return (
-    <main className="container-news py-10">
-      <h1 className="mb-8 text-3xl">{lang === "hi" ? "संपर्क करें" : "Contact the newsroom"}</h1>
+    <div className="container-news py-10">
+      <h1 className="mb-8 text-3xl">{"संपर्क करें"}</h1>
       {sent ? (
         <p role="status" className="border-y border-border py-12">
-          {lang === "hi"
-            ? "आपका संदेश प्राप्त हुआ। धन्यवाद।"
-            : "Your message has been received. Thank you."}
+          {"आपका संदेश प्राप्त हुआ। धन्यवाद।"}
         </p>
       ) : (
         <form onSubmit={submit} className="max-w-2xl space-y-5">
@@ -72,9 +67,9 @@ function Contact() {
               <Label htmlFor={`contact-${field}`}>
                 {
                   {
-                    name: lang === "hi" ? "नाम" : "Name",
-                    email: lang === "hi" ? "ईमेल" : "Email",
-                    subject: lang === "hi" ? "विषय" : "Subject",
+                    name: "नाम",
+                    email: "ईमेल",
+                    subject: "विषय",
                   }[field]
                 }
               </Label>
@@ -82,7 +77,7 @@ function Contact() {
                 id={`contact-${field}`}
                 type={field === "email" ? "email" : "text"}
                 required
-                maxLength={field === "name" ? 200 : field === "email" ? 254 : 300}
+                maxLength={field === "name" ? 120 : field === "email" ? 254 : 200}
                 value={value[field]}
                 onChange={(event) => setValue({ ...value, [field]: event.target.value })}
                 className="mt-2"
@@ -90,7 +85,7 @@ function Contact() {
             </div>
           ))}
           <div>
-            <Label htmlFor="contact-message">{lang === "hi" ? "संदेश" : "Message"}</Label>
+            <Label htmlFor="contact-message">{"संदेश"}</Label>
             <Textarea
               id="contact-message"
               required
@@ -106,7 +101,7 @@ function Contact() {
             <Input
               tabIndex={-1}
               autoComplete="off"
-              aria-label="Website"
+              aria-label="वेबसाइट"
               value={value.website}
               onChange={(event) => setValue({ ...value, website: event.target.value })}
             />
@@ -118,15 +113,11 @@ function Contact() {
           )}
           <Button disabled={pending || !startedAt}>
             {pending
-              ? lang === "hi"
-                ? "भेज रहे हैं…"
-                : "Sending…"
-              : lang === "hi"
-                ? "संदेश भेजें"
-                : "Send message"}
+              ? "भेज रहे हैं…"
+              : "संदेश भेजें"}
           </Button>
         </form>
       )}
-    </main>
+    </div>
   );
 }

@@ -1,27 +1,23 @@
 import { Link } from "@tanstack/react-router";
 import { getSectionLinks } from "@/data/navigation";
-import { useLang } from "@/lib/use-lang";
 import { useQuery } from "@tanstack/react-query";
 import { publicationOptions } from "@/data/publication";
 
 export function Footer() {
-  const { t, lang } = useLang();
-  const publication = useQuery(publicationOptions(lang)).data;
+  const publication = useQuery(publicationOptions()).data;
   const settings = publication?.settings;
-  const sections = getSectionLinks(publication?.categories ?? [], lang);
+  const sections = getSectionLinks(publication?.categories ?? []);
   return (
     <footer className="mt-12 border-t-4 border-primary bg-navy text-navy-foreground">
       <div className="container-news grid gap-8 py-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-16">
         <div className="min-w-0">
           <Link to="/" className="font-display text-3xl font-bold">
-            {settings?.name_hi ?? t("brandHi")}
+            {settings?.name_hi ?? "हिन्दुस्तान जनमत"}
           </Link>
-          <p className="mt-2 font-serif text-xs font-bold text-navy-foreground/70">
-            {settings?.name_en ?? t("brandEn")}
-          </p>
-          <p className="mt-4 font-serif italic">{settings?.tagline ?? t("tagline")}</p>
+          
+          <p className="mt-4 font-serif italic">{settings?.tagline ?? "आपकी ख़बर। आपकी आवाज़। आपका राष्ट्र।"}</p>
           <p className="mt-3 max-w-md text-sm text-navy-foreground/70">
-            {settings?.footer || t("footerAbout")}
+            {settings?.footer || "हिन्दुस्तान जनमत एक स्वतंत्र हिंदी समाचार मंच है। यहाँ पढ़ें देश, प्रदेश और अपने शहर की ख़बरें।"}
           </p>
           {settings?.contact_email && (
             <a className="mt-3 block break-all text-sm" href={`mailto:${settings.contact_email}`}>
@@ -33,7 +29,7 @@ export function Footer() {
           <div className="mt-4 flex flex-wrap gap-4">
             {Object.entries(settings?.social_links ?? {}).map(([name, url]) => (
               <a
-                key={name}
+                key={({facebook:"फ़ेसबुक",instagram:"इंस्टाग्राम",youtube:"यूट्यूब",whatsapp:"व्हाट्सऐप",telegram:"टेलीग्राम",x:"एक्स",twitter:"एक्स",linkedin:"लिंक्डइन"} as Record<string,string>)[name.toLowerCase()] ?? "सोशल मीडिया"}
                 href={url}
                 rel="noopener noreferrer"
                 target="_blank"
@@ -44,19 +40,19 @@ export function Footer() {
             ))}
           </div>
         </div>
-        <nav aria-label={lang === "hi" ? "फ़ुटर नेविगेशन" : "Footer navigation"} className="min-w-0">
+        <nav aria-label={"फ़ुटर नेविगेशन"} className="min-w-0">
           <h3 className="mb-4 border-b border-navy-foreground/20 pb-3 font-sans text-sm font-semibold">
-            {t("sections")}
+            {"खंड"}
           </h3>
           <ul className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
             <li>
               <Link to="/" className="hover:underline">
-                {t("nav_home")}
+                {"होम"}
               </Link>
             </li>
             <li>
               <Link to="/category/$slug" params={{ slug: "latest" }} className="hover:underline">
-                {t("nav_latest")}
+                {"ताज़ा"}
               </Link>
             </li>
             {sections.map((section) => (
@@ -76,14 +72,14 @@ export function Footer() {
       <div className="border-t border-navy-foreground/15">
         <div className="container-news flex flex-col gap-3 py-4 text-xs text-navy-foreground/70 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <span>
-            © 2026 {settings?.name_en ?? t("brandEn")}. {t("rights")}
+            © 2026 {settings?.name_hi ?? "हिन्दुस्तान जनमत"}. {"सर्वाधिकार सुरक्षित।"}
           </span>
           <div className="flex gap-5">
             <Link to="/contact" className="hover:underline">
-              {lang === "hi" ? "संपर्क करें" : "Contact"}
+              {"संपर्क करें"}
             </Link>
             <Link to="/admin/login" className="hover:underline">
-              {lang === "hi" ? "स्टाफ प्रवेश" : "Staff sign in"}
+              {"स्टाफ प्रवेश"}
             </Link>
           </div>
         </div>

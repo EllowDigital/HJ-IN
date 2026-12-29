@@ -15,7 +15,6 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { LanguageProvider } from "@/lib/i18n";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/public-client";
@@ -35,14 +34,14 @@ function NotFoundComponent() {
         </h1>
         <p className="mt-2 text-muted-foreground">
           <span lang="hi">यह पता बदल गया है या अब उपलब्ध नहीं है।</span>{" "}
-          <span lang="en">This page has moved or is no longer available.</span>
+          
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <Link
             to="/"
             className={`${actionClass} bg-primary text-primary-foreground hover:bg-primary-deep`}
           >
-            होम | Home
+            होम
           </Link>
           <Link
             to="/category/$slug"
@@ -50,7 +49,7 @@ function NotFoundComponent() {
             search={{ page: 1 }}
             className={`${actionClass} border border-border hover:border-primary hover:text-primary`}
           >
-            ताज़ा ख़बरें | Latest
+            ताज़ा ख़बरें
           </Link>
         </div>
       </div>
@@ -74,7 +73,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
         </h1>
         <p className="mt-2 text-muted-foreground">
           <span lang="hi">कृपया दोबारा कोशिश करें या होम पर लौटें।</span>{" "}
-          <span lang="en">This page didn't load. Please try again or go back home.</span>
+          
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
           <button
@@ -85,13 +84,13 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
             }}
             className={`${actionClass} bg-primary text-primary-foreground hover:bg-primary-deep`}
           >
-            दोबारा कोशिश करें | Try again
+            दोबारा कोशिश करें
           </button>
           <a
             href="/"
             className={`${actionClass} border border-border hover:border-primary hover:text-primary`}
           >
-            होम | Home
+            होम
           </a>
         </div>
       </div>
@@ -101,17 +100,15 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    // Replace these placeholders with the app's name and description when first building the app.
-    // Each content route, / included, must still set its own head(). Never add og:image or
-    // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "हिन्दुस्तान जनमत | Hindustan Janmat" },
-      { name: "description", content: "Your News. Your Voice. Your Nation." },
-      { name: "author", content: "Hindustan Janmat" },
+      { title: "हिन्दुस्तान जनमत" },
+      { name: "description", content: "आपकी ख़बर। आपकी आवाज़। आपका राष्ट्र।" },
+      { name: "author", content: "हिन्दुस्तान जनमत" },
       { name: "theme-color", content: "#af1e25" },
-      { property: "og:site_name", content: "Hindustan Janmat | हिन्दुस्तान जनमत" },
+      { property: "og:site_name", content: "हिन्दुस्तान जनमत" },
+      { property: "og:locale", content:"hi_IN" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -174,7 +171,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <LanguageProvider>
+      
         <SplashScreen />
         <RouteProgress />
         {!isAdmin && <Header />}
@@ -189,7 +186,7 @@ function RootComponent() {
         </main>
         {!isAdmin && <Footer />}
         <Toaster />
-      </LanguageProvider>
+      
     </QueryClientProvider>
   );
 }
