@@ -1,12 +1,7 @@
 /** Published-news models and query helpers. No sample reporting is bundled. */
 import type { CoverageLocation } from "@/lib/cms/classification";
-import type { Lang } from "@/lib/translations";
 import type { ArticleNode } from "@/lib/cms/content";
 
-/**
- * Article content language is independent of interface language.
- * `translations` is reserved for future bilingual records.
- */
 export type ArticleContent = {
   slug?: string;
   title: string;
@@ -15,13 +10,13 @@ export type ArticleContent = {
   structuredBody?: ArticleNode[];
 };
 export type Article = ArticleContent & {
-  translationGroup?: string;
   seoTitle?: string;
   seoDescription?: string;
   id: string;
+  articleNumber:number;
+  videoUrl?:string;
+  socialImage?:string;
   slug: string;
-  lang: Lang;
-  translations?: Partial<Record<Lang, ArticleContent>>;
   category: string;
   categories?: string[];
   categoryAncestors?: string[];
@@ -42,21 +37,6 @@ export type Article = ArticleContent & {
   videoDuration?: string;
   views: number;
 };
-
-/** Return content in the preferred language when a translation exists, else the original. */
-export function getContent(a: Article, preferred: Lang): ArticleContent & { lang: Lang } {
-  if (a.lang === preferred) return { ...a, lang: a.lang };
-  const tr = a.translations?.[preferred];
-  return tr
-    ? { ...tr, lang: preferred }
-    : {
-        title: a.title,
-        excerpt: a.excerpt,
-        body: a.body,
-        ...(a.structuredBody ? { structuredBody: a.structuredBody } : {}),
-        lang: a.lang,
-      };
-}
 
 /** Helpers only use records supplied by the publication queries. */
 const sorted = (source: Article[] = []) =>
@@ -81,8 +61,8 @@ export const getByCategory = (slug: string, limit?: number, source?: Article[]) 
   );
   return limit ? list.slice(0, limit) : list;
 };
-export const getBySlug = (slug: string, source?: Article[], language?: Lang) =>
-  sorted(source).find((x) => x.slug === slug && (!language || x.lang === language));
+export const getBySlug = (slug: string, source?: Article[]) =>
+  sorted(source).find((x) => x.slug === slug);
 export const searchArticles = (q: string, source?: Article[]) => {
   const term = q.trim().toLowerCase();
   if (!term) return [];
@@ -93,8 +73,8 @@ export const searchArticles = (q: string, source?: Article[]) => {
   );
 };
 
-export function formatDate(iso: string, lang: Lang) {
-  return new Intl.DateTimeFormat(lang === "hi" ? "hi-IN" : "en-IN", {
+export function formatDate(iso: string) {
+  return new Intl.DateTimeFormat("hi-IN", {
     day: "numeric",
     month: "short",
     year: "numeric",

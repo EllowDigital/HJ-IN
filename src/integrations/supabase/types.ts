@@ -14,6 +14,33 @@ export type Database = {
   }
   public: {
     Tables: {
+      article_aliases: {
+        Row: {
+          alias: string
+          article_id: string
+          kind: string
+        }
+        ComputedFields: never
+        Insert: {
+          alias: string
+          article_id: string
+          kind: string
+        }
+        Update: {
+          alias?: string
+          article_id?: string
+          kind?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_aliases_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       article_categories: {
         Row: {
           article_id: string
@@ -136,6 +163,60 @@ export type Database = {
           },
         ]
       }
+      article_popularity: {
+        Row: {
+          article_id: string
+          views: number
+        }
+        ComputedFields: never
+        Insert: {
+          article_id: string
+          views?: number
+        }
+        Update: {
+          article_id?: string
+          views?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_popularity_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: true
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      article_revisions: {
+        Row: {
+          article_id: string
+          revision: number
+          saved_at: string
+          snapshot: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          article_id: string
+          revision?: never
+          saved_at?: string
+          snapshot: NonNullable<Json>
+        }
+        Update: {
+          article_id?: string
+          revision?: never
+          saved_at?: string
+          snapshot?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "article_revisions_article_id_fkey"
+            columns: ["article_id"]
+            isOneToOne: false
+            referencedRelation: "articles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       article_tags: {
         Row: {
           article_id: string
@@ -239,6 +320,7 @@ export type Database = {
       articles: {
         Row: {
           archived_at: string | null
+          article_number: number
           author_id: string | null
           category_id: string
           content: NonNullable<Json>
@@ -271,6 +353,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           archived_at?: string | null
+          article_number?: never
           author_id?: string | null
           category_id: string
           content?: NonNullable<Json>
@@ -302,6 +385,7 @@ export type Database = {
         }
         Update: {
           archived_at?: string | null
+          article_number?: never
           author_id?: string | null
           category_id?: string
           content?: NonNullable<Json>
@@ -708,15 +792,50 @@ export type Database = {
           },
         ]
       }
+      media_catalog: {
+        Row: {
+          content_hash: string | null
+          filename: string
+          media_id: string
+          original_name: string | null
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_hash?: string | null
+          filename: string
+          media_id: string
+          original_name?: string | null
+          title?: string
+        }
+        Update: {
+          content_hash?: string | null
+          filename?: string
+          media_id?: string
+          original_name?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "media_catalog_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: true
+            referencedRelation: "media_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       media_upload_requests: {
         Row: {
           completed_at: string | null
+          content_hash: string | null
           created_at: string
           expected_public_id: string
           expires_at: string
           folder: string
           id: string
           media_asset_id: string | null
+          original_name: string | null
           requested_by: string
           resource_type: string
           updated_at: string
@@ -724,24 +843,28 @@ export type Database = {
         ComputedFields: never
         Insert: {
           completed_at?: string | null
+          content_hash?: string | null
           created_at?: string
           expected_public_id: string
           expires_at: string
           folder: string
           id?: string
           media_asset_id?: string | null
+          original_name?: string | null
           requested_by: string
           resource_type: string
           updated_at?: string
         }
         Update: {
           completed_at?: string | null
+          content_hash?: string | null
           created_at?: string
           expected_public_id?: string
           expires_at?: string
           folder?: string
           id?: string
           media_asset_id?: string | null
+          original_name?: string | null
           requested_by?: string
           resource_type?: string
           updated_at?: string
@@ -980,6 +1103,17 @@ export type Database = {
         Returns: undefined
       }
       create_article_translation: { Args: { _source: string }; Returns: string }
+      edit_media_details: {
+        Args: {
+          _alt: string
+          _caption: string
+          _credit: string
+          _filename: string
+          _id: string
+          _title: string
+        }
+        Returns: undefined
+      }
       editorial_activity: {
         Args: { _from: string; _to: string }
         Returns: Json
@@ -1009,6 +1143,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      next_upload_serial: { Args: Record<PropertyKey, never>; Returns: number }
       publish_due_articles: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -1025,6 +1160,11 @@ export type Database = {
         Args: { _article: Json; _media: string[]; _tags: string[] }
         Returns: string
       }
+      save_hindi_article: {
+        Args: { _article: Json; _media: string[]; _tags: string[] }
+        Returns: Json
+      }
+      search_hindi_media: { Args: { _filters: Json }; Returns: Json }
       submit_public_contact: {
         Args: {
           _email: string

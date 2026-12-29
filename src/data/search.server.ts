@@ -4,7 +4,6 @@ export async function searchPublication(filter: {
   q?: string;
   category?: string;
   page: number;
-  lang: "hi" | "en";
   state?: string;
   city?: string;
   country?: string;

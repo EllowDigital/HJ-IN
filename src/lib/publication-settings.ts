@@ -12,12 +12,10 @@ export const publicationSchema = z.object({
     )
     .default({}),
   name_hi: z.string().min(1).max(200),
-  name_en: z.string().min(1).max(200),
-  tagline: z.string().max(300),
+  tagline: z.string().max(300).transform(v=>/[ऀ-ॿ]/.test(v)?v:"आपकी ख़बर। आपकी आवाज़। आपका राष्ट्र।"),
   contact_email: z.union([z.string().email(), z.literal("")]),
   contact_phone: z.string().max(50),
   address: z.string().max(1000),
-  default_language: z.enum(["hi", "en"]),
   seo_description: z.string().max(500),
-  footer: z.string().max(2000),
+  footer: z.string().max(2000).transform(v=>v.replace(/\s*\(Hindustan Janmat\)/gi,"").split("©")[0]!.trim()),
 });

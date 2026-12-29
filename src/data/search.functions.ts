@@ -7,8 +7,8 @@ export const listPublished = createServerFn({ method: "GET" })
   .validator(
     z.object({
       q: z.string().max(120).optional(),
-      category: z.string().max(100).optional(),
-      lang: z.enum(["hi", "en"]).default("hi"),
+      category: z.string().max(300).optional(),
+
       coverage: z.string().max(80).optional(),
       country: z.string().max(80).optional(),
       district: z.string().max(80).optional(),
@@ -24,10 +24,10 @@ export const listPublished = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const result = await searchPublication({
       page: data.page,
-      lang: data.lang,
+
       ...(data.q?.trim() ? { q: data.q.trim() } : {}),
       ...(data.category ? { category: data.category } : {}),
       ...cleanGeographicFilter(data),
     });
-    return { articles: result.articles, total: result.total, pageSize: 12, lang: data.lang };
+    return { articles: result.articles, total: result.total, pageSize: 12 };
   });
