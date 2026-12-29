@@ -20,15 +20,15 @@ export function MediaPicker({
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => setOpen(true)}>
           <ImagePlus />
-          {value ? "मीडिया बदलें" : "मीडिया चुनें"}
+          {value ? "Change media" : "Choose media"}
         </Button>
         {value && (
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            title="मीडिया हटाएँ"
-            aria-label={`${label} हटाएँ`}
+            title="Remove media"
+            aria-label={`Remove ${label}`}
             onClick={() => onChange(null)}
           >
             <X />

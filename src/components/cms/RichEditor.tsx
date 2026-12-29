@@ -52,8 +52,8 @@ export function RichEditor({
     editorProps: {
       attributes: {
         class: "cms-prose min-h-80 p-4 sm:p-6 outline-none",
-        role: "textbox",
-        "aria-label": "समाचार सामग्री",
+        role: "textbox", lang:"hi", "data-placeholder":"यहां पूरी खबर लिखें",
+        "aria-label": "Article Body",
         "aria-multiline": "true",
       },
     },
@@ -79,7 +79,6 @@ export function RichEditor({
       editor.commands.setContent(value, { emitUpdate: false });
   }, [editor, value]);
   if (!editor) return null;
-  const labels:Record<string,string>={Bold:"मोटा",Italic:"तिरछा",Underline:"रेखांकित",Heading:"उपशीर्षक","Bullet list":"बिंदुवार सूची","Ordered list":"क्रमांकित सूची",Quote:"उद्धरण",Link:"लिंक"};
   const tools = [
     { label: "Bold", icon: Bold, run: () => editor.chain().focus().toggleBold().run() },
     { label: "Italic", icon: Italic, run: () => editor.chain().focus().toggleItalic().run() },
@@ -108,7 +107,7 @@ export function RichEditor({
       label: "Link",
       icon: Link2,
       run: () => {
-        const url = window.prompt("सुरक्षित लिंक (https://)");
+        const url = window.prompt("HTTPS link");
         if (url && /^https:\/\//.test(url)) editor.chain().focus().setLink({ href: url }).run();
       },
     },
@@ -125,8 +124,8 @@ export function RichEditor({
                 active?.[tool.label as keyof NonNullable<typeof active>] ? "secondary" : "ghost"
               }
               size="icon"
-              title={labels[tool.label]}
-              aria-label={labels[tool.label]}
+              title={tool.label}
+              aria-label={tool.label}
               aria-pressed={active?.[tool.label as keyof NonNullable<typeof active>] ?? false}
               onClick={tool.run}
             >
@@ -137,8 +136,8 @@ export function RichEditor({
             type="button"
             variant="ghost"
             size="icon"
-            title="पूर्ववत करें"
-            aria-label="पूर्ववत करें"
+            title="Undo"
+            aria-label="Undo"
             onClick={() => editor.chain().focus().undo().run()}
           >
             <Undo2 />
@@ -147,8 +146,8 @@ export function RichEditor({
             type="button"
             variant="ghost"
             size="icon"
-            title="दोहराएँ"
-            aria-label="दोहराएँ"
+            title="Redo"
+            aria-label="Redo"
             onClick={() => editor.chain().focus().redo().run()}
           >
             <Redo2 />
@@ -157,19 +156,19 @@ export function RichEditor({
             type="button"
             variant="ghost"
             size="icon"
-            title="तस्वीर डालें"
-            aria-label="तस्वीर डालें"
+            title="Insert image"
+            aria-label="Insert image"
             onClick={() => setMediaOpen(true)}
           >
             <ImagePlus />
           </Button>
         </div>
       )}
-      <EditorContent editor={editor} />
+      <div className="relative"><EditorContent editor={editor}/>{!readOnly&&editor.isEmpty&&<span className="pointer-events-none absolute left-4 top-4 text-muted-foreground sm:left-6 sm:top-6" lang="hi">यहां पूरी खबर लिखें</span>}</div>
       <Dialog open={mediaOpen} onOpenChange={setMediaOpen}>
         <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>ख़बर में तस्वीर जोड़ें</DialogTitle>
+            <DialogTitle>Article body image</DialogTitle>
           </DialogHeader>
           <MediaLibrary
             imagesOnly uploadContext={uploadContext}

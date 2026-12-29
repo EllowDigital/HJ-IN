@@ -49,10 +49,10 @@ export const authorizeUpload = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const {data:existing,error:checkError}=await context.supabase.from("media_catalog").select("media_id,filename,media_assets!inner(status)").eq("content_hash",data.hash).eq("media_assets.status","ready").limit(1).maybeSingle();
-    if(checkError)throw new Error("फ़ाइल की जाँच नहीं हो सकी।");
-    if(existing)throw new Error("यह फ़ाइल पहले से मौजूद है। "+existing.filename);
+    if(checkError)throw new Error("Unable to check the file.");
+    if(existing)throw new Error("File already uploaded. Look for "+existing.filename);
     const {data:serial,error:serialError}=await supabaseAdmin.rpc("next_upload_serial");
-    if(serialError||!serial)throw new Error("फ़ाइल का नाम नहीं बन सका।");
+    if(serialError||!serial)throw new Error("Could not assign a filename.");
     const publicId=folder+"/"+mediaStem(data.title,data.number,data.kind,serial);
     const { error } = await supabaseAdmin.from("media_upload_requests").insert({
       id,
@@ -138,7 +138,7 @@ export const listMedia=createServerFn({method:"GET"}).middleware([requireSupabas
  const role=await requireStaff(context.supabase,context.userId);
  setResponseHeader("Cache-Control","no-store");
  const {data:result,error}=await context.supabase.rpc("search_hindi_media",{_filters:{...data,location:placeKey(data.location??""),q:data.q.trim().replace(/^#(?=\d)/,"")}});
- if(error)throw new Error("मीडिया लोड नहीं हो सका।");
+ if(error)throw new Error("Could not load media.");
  const {rows,count}=z.object({count:z.number(),rows:z.array(assetSchema)}).parse(result);
  return {count,canDelete:role!=="journalist",rows:await Promise.all(rows.map(async({secure_url,...asset})=>({...asset,editable:role!=="journalist"||asset.uploaded_by===context.userId,url:await mediaDeliveryUrl({secure_url,resource_type:asset.resource_type},480)})))};
 });
@@ -147,17 +147,17 @@ export const mediaFilters=createServerFn({method:"GET"}).middleware([requireSupa
  const cats=await context.supabase.from("categories").select("id,name_hi").order("display_order").limit(1000);
  const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
  const {data:roles,error:roleError}=await supabaseAdmin.from("user_roles").select("user_id").limit(500);
- if(roleError)throw new Error("टीम उपलब्ध नहीं है।");
+ if(roleError)throw new Error("Team unavailable.");
  const staff=await supabaseAdmin.from("profiles").select("id,full_name").in("id",roles.map(r=>r.user_id)).eq("is_active",true).limit(500);
- if(cats.error||staff.error)throw new Error("फ़िल्टर उपलब्ध नहीं हैं।");
- return {categories:cats.data,uploaders:staff.data.map(u=>({id:u.id,name:u.id===context.userId?"मेरी फ़ाइलें":u.full_name||"सदस्य "+u.id.slice(0,6)})),role};
+ if(cats.error||staff.error)throw new Error("Filters unavailable.");
+ return {categories:cats.data,uploaders:staff.data.map(u=>({id:u.id,name:u.id===context.userId?"My files":u.full_name||"User "+u.id.slice(0,6)})),role};
 });
 export const updateMediaMetadata=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
 .validator(z.object({id:z.string().uuid(),title:z.string().trim().max(300),filename:z.string().max(255).regex(/^[a-z0-9][a-z0-9-]*[.][a-z0-9]+$/),alt_text_hi:z.string().max(500),caption_hi:z.string().max(2000),credit:z.string().max(500)}))
 .handler(async({data,context})=>{
  await requireStaff(context.supabase,context.userId);
  const {error}=await context.supabase.rpc("edit_media_details",{_id:data.id,_filename:data.filename,_title:data.title,_alt:data.alt_text_hi,_caption:data.caption_hi,_credit:data.credit});
- if(error)throw new Error("फ़ाइल का नाम, प्रकार और अपनी अनुमति जाँचें।");
+ if(error)throw new Error("Check the filename, file type and editing permissions.");
  return {ok:true};
 });
 
