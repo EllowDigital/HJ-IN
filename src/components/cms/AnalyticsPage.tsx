@@ -1,6 +1,7 @@
 import { DailyChart, RankedBars } from "./AnalyticsCharts";
 import { TableSkeleton } from "@/components/loading/Loaders";
 import { useState } from "react";
+import { useWorkspacePreference } from "@/hooks/useWorkspacePreference";
 import { useServerFn } from "@tanstack/react-start";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { analyticsData } from "@/lib/cms/settings.functions";
@@ -11,11 +12,12 @@ import { RefreshCw, ChartNoAxesCombined, Newspaper, FolderTree, Activity } from 
 import { CMSPageHeader } from "./WorkspaceUI";
 export function AnalyticsPage() {
   const fetch = useServerFn(analyticsData);
-  const [from, setFrom] = useState(new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10)),
-    [to, setTo] = useState(new Date().toISOString().slice(0, 10));
+  const [period, setPeriod] = useWorkspacePreference("range", ["7", "30", "90"], "7");
+  const [custom, setCustom] = useState<{ from: string; to: string } | null>(null);
   const today = new Date().toISOString().slice(0, 10);
   const firstDay = (length: number) =>
     new Date(Date.parse(today) - (length - 1) * 86400000).toISOString().slice(0, 10);
+  const { from, to } = custom ?? { from: firstDay(Number(period)), to: today };
   const days = (Date.parse(to) - Date.parse(from)) / 86400000;
   const validRange = days >= 0 && days <= 90;
   const stats = useQuery({
@@ -49,8 +51,8 @@ export function AnalyticsPage() {
       />
       <div className="cms-panel report-controls" aria-busy={stats.isFetching}>
         <div className="report-ranges" role="group" aria-label="Reporting period">
-          {[7, 30, 90].map((length) => {
-            const selected = to === today && from === firstDay(length);
+          {(["7", "30", "90"] as const).map((length) => {
+            const selected = to === today && from === firstDay(Number(length));
             return (
               <Button
                 type="button"
@@ -59,8 +61,8 @@ export function AnalyticsPage() {
                 aria-pressed={selected}
                 variant={selected ? "default" : "outline"}
                 onClick={() => {
-                  setFrom(firstDay(length));
-                  setTo(today);
+                  setPeriod(length);
+                  setCustom(null);
                 }}
               >
                 Last {length} days
@@ -77,7 +79,7 @@ export function AnalyticsPage() {
               aria-label="Start date"
               type="date"
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onChange={(e) => setCustom({ from: e.target.value, to })}
             />
           </div>
           <div>
@@ -88,7 +90,7 @@ export function AnalyticsPage() {
               aria-label="End date"
               type="date"
               value={to}
-              onChange={(e) => setTo(e.target.value)}
+              onChange={(e) => setCustom({ from, to: e.target.value })}
             />
           </div>
         </div>

@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 async function openWorkspace(role: string) {
-  access.mockResolvedValue({ role, profile: { full_name: "Editor" } });
+  access.mockResolvedValue({ role, profile: { id: "reporter", full_name: "Editor" } });
   const root = createRootRoute({
     component: () => (
       <AdminWorkspace>
@@ -57,7 +57,8 @@ describe("Newsroom navigation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
     const toggle = screen.getByRole("button", { name: "Expand sidebar" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(localStorage.getItem("hj:sidebar")).toBe("compact");
+    expect(localStorage.getItem("hj:cms:reporter:workspace:sidebar")).toBe("compact");
+    expect(localStorage.getItem("hj:sidebar")).toBeNull();
     expect(sidebar.getByRole("link", { name: "Media library" })).toBeInTheDocument();
   });
 

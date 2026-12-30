@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Inbox, type LucideIcon } from "lucide-react";
+import type { WorkspaceLayout } from "@/hooks/useWorkspacePreference";
+import { Inbox, LayoutGrid, Table2, List, Rows4, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { articleStatusLabels } from "@/lib/cms/listing";
 
@@ -140,4 +141,23 @@ export function CMSViewSwitch<T extends string>({
       ))}
     </div>
   );
+}
+
+const layoutOptions = [
+  { value: "grid", label: "Grid", icon: LayoutGrid },
+  { value: "table", label: "Table", icon: Table2 },
+  { value: "list", label: "List", icon: List },
+  { value: "compact", label: "Compact", icon: Rows4 },
+] as const;
+
+export function LayoutSwitch({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: WorkspaceLayout;
+  onChange: (layout: WorkspaceLayout) => void;
+}) {
+  return <CMSViewSwitch label={label} options={layoutOptions} value={value} onChange={onChange} />;
 }

@@ -3,7 +3,10 @@ import { z } from "zod";
 import { bootstrapEnabled, isBootstrapEmail, privatePasswordDestination } from "./bootstrap";
 
 function enabled() {
-  return bootstrapEnabled(process.env["ENABLE_FIRST_ADMIN_SETUP"], process.env["FIRST_ADMIN_EMAIL"]);
+  return bootstrapEnabled(
+    process.env["ENABLE_FIRST_ADMIN_SETUP"],
+    process.env["FIRST_ADMIN_EMAIL"],
+  );
 }
 
 export const canStartSetup = createServerFn({ method: "GET" }).handler(async () => {

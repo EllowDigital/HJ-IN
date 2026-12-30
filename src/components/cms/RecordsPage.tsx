@@ -62,7 +62,8 @@ import {
 import { toast } from "sonner";
 import { CoverageFilter } from "@/components/news/CoverageFilter";
 import { categoryDescendants, categoryPath, cleanGeographicFilter } from "@/lib/cms/classification";
-import { ArticleStatusBadge, CMSEmptyState, CMSPageHeader } from "./WorkspaceUI";
+import { useWorkspaceLayout } from "@/hooks/useWorkspacePreference";
+import { ArticleStatusBadge, CMSEmptyState, CMSPageHeader, LayoutSwitch } from "./WorkspaceUI";
 
 type Editable = "categories" | "tags" | "authors" | "breaking_news";
 type Deletable = Editable | "contact_messages";
@@ -167,6 +168,7 @@ export function RecordsPage({
     enabled: table === "articles",
   });
   const inTrash = table === "articles" && status === "trash";
+  const [layout, setLayout] = useWorkspaceLayout(inTrash ? "trash" : table, "table");
   const canTrash = access && canAdminister(access.role);
   const canEdit = Boolean(access && access.role !== "journalist" && !inTrash);
   const trash = useServerFn(changeArticleTrash);
@@ -191,10 +193,8 @@ export function RecordsPage({
   const mutation = useMutation({
     mutationFn: (input: Parameters<typeof modify>[0]["data"]) => modify({ data: input }),
     onSuccess: async (result, input) => {
-      if (input.action === "edit" && result.version)
-        setQuick((previous) =>
-          previous?.id === input.id ? { ...previous, version: result.version! } : previous,
-        );
+      if (input.action === "edit")
+        setQuick((previous) => (previous?.id === input.id ? null : previous));
       setSelected([]);
       toast.success(
         input.action === "edit" ? "Article updated." : result.count + " articles updated.",
@@ -256,10 +256,8 @@ export function RecordsPage({
   }
   const saveMutation = useMutation({
     mutationFn: (input: Parameters<typeof save>[0]) => save(input),
-    onSuccess: async (saved) => {
-      setRecord((previous) =>
-        previous ? { ...previous, id: saved.id, updated_at: saved.updated_at } : null,
-      );
+    onSuccess: async () => {
+      setRecord(null);
       toast.success("Record saved.");
       await refresh();
     },
@@ -397,7 +395,12 @@ export function RecordsPage({
           ) : undefined
         }
       />
-      <section data-table={table} className="cms-panel record-list" aria-label={`${title} list`}>
+      <section
+        data-table={table}
+        data-layout={layout}
+        className="cms-panel record-list"
+        aria-label={`${title} list`}
+      >
         <div
           className="record-filters border-b border-border"
           data-articles={Boolean(articleFilters && onArticleFiltersChange)}
@@ -606,6 +609,11 @@ export function RecordsPage({
               Date and coverage{advancedActive && " · Active"}
             </Button>
           )}
+          <LayoutSwitch
+            label={`${inTrash ? "Trash" : title} layout`}
+            value={layout}
+            onChange={setLayout}
+          />
         </div>
         {articleFilters && onArticleFiltersChange && (
           <div id="record-coverage" className="border-b px-4 py-3" hidden={!showAdvanced}>
@@ -665,10 +673,10 @@ export function RecordsPage({
             }
           }}
         >
-          <DialogContent aria-describedby={undefined}>
+          <DialogContent aria-describedby={undefined} className="cms-controls">
             <DialogTitle>Quick edit</DialogTitle>
             {quick && (
-              <>
+              <fieldset disabled={mutation.isPending} className="min-w-0 grid gap-4">
                 <Label>
                   Article Title
                   <Input
@@ -718,7 +726,7 @@ export function RecordsPage({
                     {mutation.isPending ? "Saving…" : "Save changes"}
                   </Button>
                 </DialogFooter>
-              </>
+              </fieldset>
             )}
           </DialogContent>
         </Dialog>

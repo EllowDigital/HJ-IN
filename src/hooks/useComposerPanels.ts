@@ -1,3 +1,4 @@
+import { useWorkspacePreference } from "./useWorkspacePreference";
 import { useEffect, useState } from "react";
 
 export type ComposerSection = "details" | "coverage" | "media" | "seo";
@@ -25,22 +26,22 @@ const targets: Record<string, [Panel, string]> = {
 
 // The two columns stay mounted across breakpoint changes, including the Tiptap document.
 export function useComposerPanels() {
-  const [section, setSection] = useState<ComposerSection>("details");
-  const [intro, setIntro] = useState(false);
-  const [writing, setWriting] = useState(true);
+  const [section, setSection] = useWorkspacePreference(
+    "section",
+    ["details", "coverage", "media", "seo"],
+    "details",
+  );
+  const [body, setBody] = useWorkspacePreference("editor", ["story", "intro"], "story");
+  const [pane, setPane] = useWorkspacePreference("pane", ["write", "settings"], "write");
+  const [validation, setValidation] = useState<Panel | null>(null);
+  const isWriting = validation === "story" || validation === "intro";
   const [focus, setFocus] = useState<{ selector: string } | null>(null);
 
   function reveal(field: string) {
     const target = targets[field];
     if (!target) return;
     const [panel, selector] = target;
-    if (panel === "story" || panel === "intro") {
-      setIntro(panel === "intro");
-      setWriting(true);
-    } else {
-      setSection(panel);
-      setWriting(false);
-    }
+    setValidation(panel);
     setFocus({ selector: "#article-" + panel + " " + selector });
   }
   useEffect(() => {
@@ -50,5 +51,24 @@ export function useComposerPanels() {
     target?.scrollIntoView?.({ block: "center" });
   }, [focus]);
 
-  return { section, setSection, intro, setIntro, writing, setWriting, reveal };
+  return {
+    section: validation && !isWriting ? validation : section,
+    intro: isWriting ? validation === "intro" : body === "intro",
+    writing: validation ? isWriting : pane === "write",
+    setSection(next: ComposerSection) {
+      setValidation(null);
+      setSection(next);
+      setPane("settings");
+    },
+    setIntro(next: boolean) {
+      setValidation(null);
+      setBody(next ? "intro" : "story");
+      setPane("write");
+    },
+    setWriting(next: boolean) {
+      setValidation(null);
+      setPane(next ? "write" : "settings");
+    },
+    reveal,
+  };
 }

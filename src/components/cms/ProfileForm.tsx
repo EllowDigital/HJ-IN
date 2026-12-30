@@ -38,8 +38,10 @@ const inputs = [
 export function ProfileForm({
   profile,
   onState,
+  onSaved,
 }: {
   profile: Profile;
+  onSaved?: () => void;
   onState?: (dirty: boolean, saving: boolean) => void;
 }) {
   const [draft, setDraft] = useState(profile);
@@ -63,6 +65,7 @@ export function ProfileForm({
       className="space-y-5"
       onSubmit={async (event) => {
         event.preventDefault();
+        event.stopPropagation();
         if (pending || !dirty || !draft.full_name.trim()) return;
         setPending(true);
         setError("");
@@ -84,6 +87,7 @@ export function ProfileForm({
           setDirty(false);
           onState?.(false, false);
           toast.success("Profile saved.");
+          onSaved?.();
           for (const key of [
             "staff-access",
             "cms-staff",

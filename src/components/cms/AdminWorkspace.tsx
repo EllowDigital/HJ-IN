@@ -1,3 +1,8 @@
+import {
+  WorkspaceScope,
+  workspacePage,
+  useWorkspacePreference,
+} from "@/hooks/useWorkspacePreference";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
@@ -71,23 +76,20 @@ function SidebarHint({
   );
 }
 
-const sidebarKey = "hj:sidebar";
-
-function useSidebar() {
+function useSidebar(staffId: string) {
   const [open, setOpen] = useState(false);
-  const [compact, setCompact] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  const [mode, setMode] = useWorkspacePreference("sidebar", ["full", "compact", "auto"], "auto", {
+    sidebarOwner: staffId,
+    legacy: "hj:sidebar",
+  });
+  const compact = mode === "compact" || (mode === "auto" && narrow);
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 64rem)");
     const wide = window.matchMedia("(min-width: 75rem)");
     function sync() {
       if (desktop.matches) setOpen(false);
-      let mode = null;
-      try {
-        mode = localStorage.getItem(sidebarKey);
-      } catch {
-        // Storage is optional in private browsing.
-      }
-      setCompact(mode === "compact" || (mode !== "full" && !wide.matches));
+      setNarrow(!wide.matches);
     }
     sync();
     desktop.addEventListener("change", sync);
@@ -98,12 +100,7 @@ function useSidebar() {
     };
   }, []);
   function toggle() {
-    setCompact(!compact);
-    try {
-      localStorage.setItem(sidebarKey, compact ? "full" : "compact");
-    } catch {
-      // Keep the current session usable when storage is unavailable.
-    }
+    setMode(compact ? "full" : "compact");
   }
   return { open, setOpen, compact, toggle };
 }
@@ -119,9 +116,10 @@ export function AdminWorkspace({
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const client = useQueryClient();
-  const { open, setOpen, compact, toggle } = useSidebar();
-  useEffect(() => setOpen(false), [pathname, setOpen]);
   const access = useQuery({ queryKey: ["staff-access"], queryFn: () => accessFn(), retry: false });
+  const staffId = access.data?.profile.id ?? "";
+  const { open, setOpen, compact, toggle } = useSidebar(staffId);
+  useEffect(() => setOpen(false), [pathname, setOpen]);
   async function logout() {
     await client.cancelQueries();
     client.clear();
@@ -389,13 +387,15 @@ export function AdminWorkspace({
           </div>
         </header>
         <main tabIndex={-1} id="cms-content" className="desk-main" data-editor={editing}>
-          {showDashboard ? (
-            <Suspense fallback={<DashboardSkeleton />}>
-              <NewsroomDashboard />
-            </Suspense>
-          ) : (
-            children
-          )}
+          <WorkspaceScope.Provider value={{ staffId, page: workspacePage(pathname) }}>
+            {showDashboard ? (
+              <Suspense fallback={<DashboardSkeleton />}>
+                <NewsroomDashboard />
+              </Suspense>
+            ) : (
+              children
+            )}
+          </WorkspaceScope.Provider>
         </main>
       </div>
     </div>

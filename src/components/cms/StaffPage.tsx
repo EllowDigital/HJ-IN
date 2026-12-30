@@ -25,8 +25,10 @@ import { toast } from "sonner";
 import { LoaderCircle, Mail, Trash2, Search, ShieldAlert, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CMSPageHeader } from "./WorkspaceUI";
+import { useWorkspaceLayout } from "@/hooks/useWorkspacePreference";
+import { CMSPageHeader, LayoutSwitch } from "./WorkspaceUI";
 export function StaffPage() {
+  const [layout, setLayout] = useWorkspaceLayout("staff", "table");
   const remove = useServerFn(deleteStaff);
   const [deleting, setDeleting] = useState<Awaited<ReturnType<typeof staffList>>[number] | null>(
     null,
@@ -232,90 +234,44 @@ export function StaffPage() {
                 onChange={(e) => setQuery(e.target.value)}
               />
             </label>
+            <LayoutSwitch label="Staff layout" value={layout} onChange={setLayout} />
           </div>
           {!matches.length && (
             <p className="py-6 text-muted-foreground" role="status">
               No team members found.
             </p>
           )}
-          {matches.map((p) => (
-            <div key={p.id} className="staff-row">
-              <div className="staff-identity flex min-w-0 items-center gap-3">
-                <ProfilePortrait profile={p} />
-                <div className="min-w-0">
-                  <strong className="break-words">{p.full_name || p.email}</strong>
-                  <p className="break-all text-sm text-muted-foreground">{p.email}</p>
-                  <p className="break-words text-sm text-muted-foreground">
-                    {[p.designation, p.staff_location, p.contact_phone].filter(Boolean).join(" · ")}
-                  </p>
+          <div className="staff-directory" data-layout={layout}>
+            {matches.map((p) => (
+              <div key={p.id} className="staff-row">
+                <div className="staff-identity flex min-w-0 items-center gap-3">
+                  <ProfilePortrait profile={p} />
+                  <div className="min-w-0">
+                    <strong className="break-words">{p.full_name || p.email}</strong>
+                    <p className="break-all text-sm text-muted-foreground">{p.email}</p>
+                    <p className="break-words text-sm text-muted-foreground">
+                      {[p.designation, p.staff_location, p.contact_phone]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  </div>
                 </div>
-              </div>
-              <span className="staff-state" data-active={p.is_active}>
-                {p.is_active ? "Active" : p.suspended_at ? "Suspended" : "Inactive"}
-              </span>
-              <select
-                aria-label={`Role for ${p.full_name}`}
-                value={p.role ?? "journalist"}
-                className="border border-border p-2 bg-background"
-                disabled={
-                  Boolean(busyId) ||
-                  !actor ||
-                  p.id === access.data?.profile.id ||
-                  !staffRoles.some((next) => canAssignRole(actor, p.role, next, false))
-                }
-                onChange={async (e) => {
-                  const nextRole = e.target.value as StaffRole;
-                  if (!window.confirm("Change this staff role?")) return;
-                  setBusyId(p.id);
-                  try {
-                    await change({
-                      data: {
-                        id: p.id,
-                        assignment: p.assignment,
-                        version: p.version,
-                        role: nextRole,
-                        active: p.is_active,
-                      },
-                    });
-                    toast.success("Staff role updated.");
-                    await refresh();
-                  } catch (e) {
-                    setMessage(e instanceof Error ? e.message : "Update failed.");
-                  } finally {
-                    setBusyId(null);
-                  }
-                }}
-              >
-                {staffRoles.map((r) => (
-                  <option
-                    key={r}
-                    value={r}
-                    disabled={
-                      r !== p.role &&
-                      ((r === "super_admin" && seats >= 3) ||
-                        !actor ||
-                        !canAssignRole(actor, p.role, r, false))
-                    }
-                  >
-                    {roleLabel(r)}
-                  </option>
-                ))}
-              </select>
-              <div className="staff-actions">
-                <Button
-                  variant="outline"
+                <span className="staff-state" data-active={p.is_active}>
+                  {p.is_active ? "Active" : p.suspended_at ? "Suspended" : "Inactive"}
+                </span>
+                <select
+                  aria-label={`Role for ${p.full_name}`}
+                  value={p.role ?? "journalist"}
+                  className="border border-border p-2 bg-background"
                   disabled={
                     Boolean(busyId) ||
                     !actor ||
-                    !canAssignRole(
-                      actor,
-                      p.role,
-                      p.role ?? "journalist",
-                      p.id === access.data?.profile.id,
-                    )
+                    p.id === access.data?.profile.id ||
+                    !staffRoles.some((next) => canAssignRole(actor, p.role, next, false))
                   }
-                  onClick={async () => {
-                    if (!window.confirm("Change staff activation?")) return;
+                  onChange={async (e) => {
+                    const nextRole = e.target.value as StaffRole;
+                    if (!window.confirm("Change this staff role?")) return;
                     setBusyId(p.id);
                     try {
                       await change({
@@ -323,11 +279,11 @@ export function StaffPage() {
                           id: p.id,
                           assignment: p.assignment,
                           version: p.version,
-                          role: p.role ?? "journalist",
-                          active: !p.is_active,
+                          role: nextRole,
+                          active: p.is_active,
                         },
                       });
-                      toast.success("Staff access updated.");
+                      toast.success("Staff role updated.");
                       await refresh();
                     } catch (e) {
                       setMessage(e instanceof Error ? e.message : "Update failed.");
@@ -336,122 +292,173 @@ export function StaffPage() {
                     }
                   }}
                 >
-                  {p.is_active ? "Deactivate" : "Activate"}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={
-                    Boolean(busyId) ||
-                    emailCooldown > 0 ||
-                    !p.is_active ||
-                    !actor ||
-                    !(
-                      p.id === access.data?.profile.id ||
-                      (p.role && canAssignRole(actor, p.role, p.role, false))
-                    )
-                  }
-                  onClick={async () => {
-                    if (!window.confirm(`Send a private password reset email to ${p.email}?`))
-                      return;
-                    setBusyId(p.id);
-                    setEmailCooldown(emailCooldownSeconds);
-                    try {
-                      await resetPassword({ data: { id: p.id } });
-                      setMessage(
-                        "Password reset email sent. The staff member can set their password privately.",
-                      );
-                    } catch (failure) {
-                      setMessage(
-                        failure instanceof Error
-                          ? failure.message
-                          : "Reset email could not be sent.",
-                      );
-                    } finally {
-                      setBusyId(null);
+                  {staffRoles.map((r) => (
+                    <option
+                      key={r}
+                      value={r}
+                      disabled={
+                        r !== p.role &&
+                        ((r === "super_admin" && seats >= 3) ||
+                          !actor ||
+                          !canAssignRole(actor, p.role, r, false))
+                      }
+                    >
+                      {roleLabel(r)}
+                    </option>
+                  ))}
+                </select>
+                <div className="staff-actions">
+                  <Button
+                    variant="outline"
+                    disabled={
+                      Boolean(busyId) ||
+                      !actor ||
+                      !canAssignRole(
+                        actor,
+                        p.role,
+                        p.role ?? "journalist",
+                        p.id === access.data?.profile.id,
+                      )
                     }
-                  }}
-                >
-                  <Mail className="size-4" />
-                  Send password reset
-                </Button>
-                {actor &&
-                  p.role &&
-                  (p.id === access.data?.profile.id ||
-                    canAssignRole(actor, p.role, p.role, false)) && (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setEditing(p);
-                        setProfileStatus({ saving: false, dirty: false });
-                      }}
-                    >
-                      Edit profile
-                    </Button>
-                  )}
-                {actor &&
-                  p.role &&
-                  p.is_active &&
-                  canAssignRole(actor, p.role, p.role, p.id === access.data?.profile.id) && (
-                    <Button
-                      variant="outline"
-                      disabled={!!busyId}
-                      onClick={async () => {
-                        if (
-                          !p.role ||
-                          !window.confirm(
-                            "Suspend " +
-                              p.full_name +
-                              " and block newsroom access until reactivated?",
+                    onClick={async () => {
+                      if (!window.confirm("Change staff activation?")) return;
+                      setBusyId(p.id);
+                      try {
+                        await change({
+                          data: {
+                            id: p.id,
+                            assignment: p.assignment,
+                            version: p.version,
+                            role: p.role ?? "journalist",
+                            active: !p.is_active,
+                          },
+                        });
+                        toast.success("Staff access updated.");
+                        await refresh();
+                      } catch (e) {
+                        setMessage(e instanceof Error ? e.message : "Update failed.");
+                      } finally {
+                        setBusyId(null);
+                      }
+                    }}
+                  >
+                    {p.is_active ? "Deactivate" : "Activate"}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={
+                      Boolean(busyId) ||
+                      emailCooldown > 0 ||
+                      !p.is_active ||
+                      !actor ||
+                      !(
+                        p.id === access.data?.profile.id ||
+                        (p.role && canAssignRole(actor, p.role, p.role, false))
+                      )
+                    }
+                    onClick={async () => {
+                      if (!window.confirm(`Send a private password reset email to ${p.email}?`))
+                        return;
+                      setBusyId(p.id);
+                      setEmailCooldown(emailCooldownSeconds);
+                      try {
+                        await resetPassword({ data: { id: p.id } });
+                        setMessage(
+                          "Password reset email sent. The staff member can set their password privately.",
+                        );
+                      } catch (failure) {
+                        setMessage(
+                          failure instanceof Error
+                            ? failure.message
+                            : "Reset email could not be sent.",
+                        );
+                      } finally {
+                        setBusyId(null);
+                      }
+                    }}
+                  >
+                    <Mail className="size-4" />
+                    Send password reset
+                  </Button>
+                  {actor &&
+                    p.role &&
+                    (p.id === access.data?.profile.id ||
+                      canAssignRole(actor, p.role, p.role, false)) && (
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          setEditing(p);
+                          setProfileStatus({ saving: false, dirty: false });
+                        }}
+                      >
+                        Edit profile
+                      </Button>
+                    )}
+                  {actor &&
+                    p.role &&
+                    p.is_active &&
+                    canAssignRole(actor, p.role, p.role, p.id === access.data?.profile.id) && (
+                      <Button
+                        variant="outline"
+                        disabled={!!busyId}
+                        onClick={async () => {
+                          if (
+                            !p.role ||
+                            !window.confirm(
+                              "Suspend " +
+                                p.full_name +
+                                " and block newsroom access until reactivated?",
+                            )
                           )
-                        )
-                          return;
-                        setBusyId(p.id);
-                        try {
-                          await change({
-                            data: {
-                              id: p.id,
-                              role: p.role,
-                              assignment: p.assignment,
-                              version: p.version,
-                              active: false,
-                              suspend: true,
-                            },
-                          });
-                          toast.success("Staff access suspended.");
-                          await refresh();
-                        } catch (err) {
-                          toast.error(
-                            err instanceof Error ? err.message : "Could not suspend staff.",
-                          );
-                        } finally {
-                          setBusyId(null);
-                        }
-                      }}
-                    >
-                      Suspend
-                    </Button>
-                  )}
-                {actor &&
-                  p.assignment &&
-                  p.version &&
-                  canDeleteStaff(actor, p.role, p.id === access.data?.profile.id) && (
-                    <Button
-                      variant="ghost"
-                      className="text-destructive hover:bg-red-50"
-                      disabled={!!busyId}
-                      aria-label={"Delete staff member " + (p.full_name || p.email)}
-                      onClick={() => {
-                        setRemoveError("");
-                        setDeleting(p);
-                      }}
-                    >
-                      <Trash2 aria-hidden />
-                      Delete staff
-                    </Button>
-                  )}
+                            return;
+                          setBusyId(p.id);
+                          try {
+                            await change({
+                              data: {
+                                id: p.id,
+                                role: p.role,
+                                assignment: p.assignment,
+                                version: p.version,
+                                active: false,
+                                suspend: true,
+                              },
+                            });
+                            toast.success("Staff access suspended.");
+                            await refresh();
+                          } catch (err) {
+                            toast.error(
+                              err instanceof Error ? err.message : "Could not suspend staff.",
+                            );
+                          } finally {
+                            setBusyId(null);
+                          }
+                        }}
+                      >
+                        Suspend
+                      </Button>
+                    )}
+                  {actor &&
+                    p.assignment &&
+                    p.version &&
+                    canDeleteStaff(actor, p.role, p.id === access.data?.profile.id) && (
+                      <Button
+                        variant="ghost"
+                        className="text-destructive hover:bg-red-50"
+                        disabled={!!busyId}
+                        aria-label={"Delete staff member " + (p.full_name || p.email)}
+                        onClick={() => {
+                          setRemoveError("");
+                          setDeleting(p);
+                        }}
+                      >
+                        <Trash2 aria-hidden />
+                        Delete staff
+                      </Button>
+                    )}
+                </div>
               </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
       {actor === "super_admin" && !!unassigned.length && (
@@ -521,6 +528,7 @@ export function StaffPage() {
               profile={editing}
               key={editing.id}
               onState={(dirty, saving) => setProfileStatus({ dirty, saving })}
+              onSaved={() => setEditing(null)}
             />
           )}
         </DialogContent>

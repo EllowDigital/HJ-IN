@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useWorkspacePreference } from "@/hooks/useWorkspacePreference";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -32,7 +32,7 @@ import {
 } from "./WorkspaceUI";
 
 export default function NewsroomDashboard() {
-  const [view, setView] = useState<"updated" | "published">("updated");
+  const [view, setView] = useWorkspacePreference("stories", ["updated", "published"], "updated");
   const fetch = useServerFn(dashboardData);
   const dashboard = useQuery({ queryKey: ["cms-dashboard"], queryFn: () => fetch(), retry: false });
   const data = dashboard.data;

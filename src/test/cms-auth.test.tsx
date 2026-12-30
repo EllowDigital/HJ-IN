@@ -60,6 +60,12 @@ describe("Supabase staff password flows", () => {
     vi.useRealTimers();
   });
 
+  it("keeps first administrator setup off the sign-in screen", async () => {
+    render(<AuthForm mode="login" />);
+    await screen.findByText("Forgot password?");
+    expect(screen.queryByText(/first administrator/i)).toBeNull();
+  });
+
   it("Super Admins can invite every supported role", () => {
     expect(staffRoles.filter((role) => canAssignRole("super_admin", null, role, false))).toEqual([
       "journalist",

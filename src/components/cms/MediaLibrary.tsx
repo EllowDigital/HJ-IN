@@ -1,8 +1,9 @@
 import { notifyPublicationChange } from "@/lib/public-cache";
 import { GridSkeleton } from "@/components/loading/Loaders";
-import { useId, useEffect, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useWorkspaceLayout } from "@/hooks/useWorkspacePreference";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   authorizeUpload,
@@ -22,10 +23,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import {
   SlidersHorizontal,
   Search,
-  LayoutGrid,
-  Table2,
-  List,
-  Rows4,
   Images,
   Film,
   Upload,
@@ -38,7 +35,7 @@ import {
   Crop,
 } from "lucide-react";
 import { toast } from "sonner";
-import { CMSPageHeader, CMSEmptyState, CMSViewSwitch } from "./WorkspaceUI";
+import { CMSPageHeader, CMSEmptyState, LayoutSwitch } from "./WorkspaceUI";
 
 type Asset = Awaited<ReturnType<typeof listMedia>>["rows"][number];
 
@@ -46,13 +43,6 @@ import { storySlug } from "@/lib/cms/slug";
 
 import { validateMedia } from "@/lib/cms/permissions";
 import { ImageCrop } from "./ImageCrop";
-const modes = [
-  { value: "grid", label: "Grid", icon: LayoutGrid },
-  { value: "table", label: "Table", icon: Table2 },
-  { value: "list", label: "List", icon: List },
-  { value: "compact", label: "Compact", icon: Rows4 },
-] as const;
-type Mode = (typeof modes)[number]["value"];
 const defaults = {
   article: "",
   category: "",
@@ -93,8 +83,11 @@ export function MediaLibrary({
     lock = useRef(false);
   const panelId = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [mode, setMode] = useState<Mode>("grid"),
-    [page, setPage] = useState(0),
+  const [mode, setMode] = useWorkspaceLayout(
+    onSelect ? (videosOnly ? "video-picker" : "image-picker") : "media",
+    "grid",
+  );
+  const [page, setPage] = useState(0),
     [q, setQ] = useState(""),
     [filters, setFilters] = useState(defaults),
     [type, setType] = useState<"all" | "image" | "video">(
@@ -107,14 +100,6 @@ export function MediaLibrary({
     [detail, setDetail] = useState<Asset | null>(null),
     [editing, setEditing] = useState<Asset | null>(null),
     [crop, setCrop] = useState<Asset | null>(null);
-  useEffect(() => {
-    try {
-      const v = localStorage.getItem("hj-media-view");
-      if (v && modes.some(({ value }) => value === v)) setMode(v as Mode);
-    } catch {
-      /* storage is optional */
-    }
-  }, []);
   const search = useDebouncedValue(q.trim()),
     location = useDebouncedValue(filters.location),
     article = useDebouncedValue(filters.article);
@@ -573,19 +558,7 @@ export function MediaLibrary({
           >
             <SlidersHorizontal /> Filters{activeFilters > 0 && " (" + activeFilters + ")"}
           </Button>
-          <CMSViewSwitch
-            label="Media layout"
-            options={modes}
-            value={mode}
-            onChange={(next) => {
-              setMode(next);
-              try {
-                localStorage.setItem("hj-media-view", next);
-              } catch {
-                /* optional */
-              }
-            }}
-          />
+          <LayoutSwitch label="Media layout" value={mode} onChange={setMode} />
         </div>
         <div hidden={!filtersOpen} id={panelId} className="asset-extra">
           {info.isFetching && <p role="status">Loading filter options…</p>}
