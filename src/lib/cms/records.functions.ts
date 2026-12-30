@@ -35,7 +35,9 @@ const listSchema = z.object({
   table: z.enum(recordTables),
   page: z.number().int().min(0).max(10000).default(0),
   q: z.string().max(120).default(""),
-  status: z.enum(["", "draft", "in_review", "scheduled", "published", "archived"]).default(""),
+  status: z
+    .enum(["", "draft", "in_review", "scheduled", "published", "archived", "trash"])
+    .default(""),
   author: z.string().uuid().optional(),
   from: z.string().date().optional(),
   to: z.string().date().optional(),
@@ -49,7 +51,8 @@ export const listRecords = createServerFn({ method: "GET" })
     await requireStaff(
       context.supabase,
       context.userId,
-      ["profiles", "contact_messages", "site_settings", "audit_logs"].includes(data.table),
+      ["profiles", "contact_messages", "site_settings", "audit_logs"].includes(data.table) ||
+        (data.table === "articles" && data.status === "trash"),
     );
     const geo =
       data.table === "articles" &&
@@ -86,6 +89,10 @@ export const listRecords = createServerFn({ method: "GET" })
       .range(data.page * 20, data.page * 20 + 19);
     if (data.table === "articles") {
       query = applyArticleFilters(query, data);
+      query =
+        data.status === "trash"
+          ? query.not("trashed_at", "is", null)
+          : query.is("trashed_at", null);
       if (data.author) query = query.filter("author_id", "eq", data.author);
       if (data.from) query = query.gte("published_at", data.from + "T00:00:00+05:30");
       if (data.to)
@@ -313,6 +320,7 @@ export const dashboardData = createServerFn({ method: "GET" })
     const recentPromise = context.supabase
       .from("articles")
       .select("id,title,status,article_number,updated_at")
+      .is("trashed_at", null)
       .eq("language", "hi")
       .order("updated_at", { ascending: false })
       .limit(8);
@@ -385,7 +393,10 @@ export const changeStories = createServerFn({ method: "POST" })
         : db
             .update({ status: data.action, scheduled_at: null, updated_by: context.userId })
             .in("id", [...new Set(data.ids)]);
-    const { data: changed, error } = await request.eq("language", "hi").select("id");
+    const { data: changed, error } = await request
+      .eq("language", "hi")
+      .is("trashed_at", null)
+      .select("id");
     if (error || !changed?.length)
       throw new Error("Could not update this article. Reload the page.");
     return { count: changed.length };

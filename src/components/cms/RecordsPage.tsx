@@ -1,5 +1,6 @@
+import { canAdminister } from "@/lib/cms/permissions";
 import { changeStories } from "@/lib/cms/records.functions";
-import { articleOptions } from "@/lib/cms/articles.functions";
+import { articleOptions, changeArticleTrash } from "@/lib/cms/articles.functions";
 import { getStaffAccess } from "@/lib/cms/access.functions";
 import { ShareStory } from "./ShareStory";
 import { Eye } from "lucide-react";
@@ -121,7 +122,19 @@ export function RecordsPage({
     queryFn: () => staff(),
     enabled: table === "articles",
   });
-  const canEdit = Boolean(access && access.role !== "journalist");
+  const inTrash = table === "articles" && status === "trash";
+  const canTrash = access && canAdminister(access.role);
+  const canEdit = Boolean(access && access.role !== "journalist" && !inTrash);
+  const trash = useServerFn(changeArticleTrash);
+  const restore = useMutation({
+    mutationFn: (input: Parameters<typeof trash>[0]["data"]) => trash({ data: input }),
+    onSuccess: async () => {
+      toast.success("Restored as a draft.");
+      await refresh();
+      await client.invalidateQueries({ queryKey: ["editorial-article"] });
+    },
+    onError: () => toast.error("Unable to restore. Reload the list and check your permissions."),
+  });
   const [selected, setSelected] = useState<string[]>([]);
   const [quick, setQuick] = useState<{
     id: string;
@@ -174,7 +187,10 @@ export function RecordsPage({
             : {}),
         },
       }),
-    placeholderData: (previous, query) => (query?.queryKey[1] === table ? previous : undefined),
+    placeholderData: (previous, query) =>
+      query?.queryKey[1] === table && (query.queryKey[4] === "trash") === inTrash
+        ? previous
+        : undefined,
     retry: false,
   });
   async function refresh() {
@@ -340,11 +356,13 @@ export function RecordsPage({
                   onChange={(e) => onArticleFiltersChange({ status: e.target.value, page: 1 })}
                 >
                   <option value="">All statuses</option>
-                  {articleStatuses.map((s) => (
-                    <option key={s} value={s}>
-                      {articleStatusLabels[s]}
-                    </option>
-                  ))}
+                  {articleStatuses
+                    .filter((s) => s !== "trash" || canTrash)
+                    .map((s) => (
+                      <option key={s} value={s}>
+                        {articleStatusLabels[s]}
+                      </option>
+                    ))}
                 </select>
                 <select
                   aria-label="Author"
@@ -590,7 +608,7 @@ export function RecordsPage({
                       className="border-b border-border last:border-b-0 hover:bg-secondary/50 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:py-4"
                     >
                       <td className="min-w-0 max-w-lg py-4 pr-4 [overflow-wrap:anywhere] max-md:col-span-2 max-md:py-0">
-                        {table === "articles" ? (
+                        {table === "articles" && !inTrash ? (
                           <Link
                             to="/admin/articles/$id/edit"
                             params={{ id }}
@@ -650,15 +668,17 @@ export function RecordsPage({
                                 Quick edit
                               </Button>
                             )}
-                            <Button variant="ghost" size="icon" asChild>
-                              <Link
-                                to="/admin/articles/$id/preview"
-                                params={{ id }}
-                                aria-label="Preview"
-                              >
-                                <Eye />
-                              </Link>
-                            </Button>
+                            {!inTrash && (
+                              <Button variant="ghost" size="icon" asChild>
+                                <Link
+                                  to="/admin/articles/$id/preview"
+                                  params={{ id }}
+                                  aria-label="Preview"
+                                >
+                                  <Eye />
+                                </Link>
+                              </Button>
+                            )}
                             {row["status"] === "published" && (
                               <ShareStory number={Number(row["article_number"])} title={label} />
                             )}
@@ -695,7 +715,11 @@ export function RecordsPage({
                       </td>
                       <td className="max-md:self-center max-md:pt-3">
                         {table === "articles" ? (
-                          <ArticleStatusBadge status={String(row["status"])} />
+                          inTrash ? (
+                            <Badge variant="outline">Trash</Badge>
+                          ) : (
+                            <ArticleStatusBadge status={String(row["status"])} />
+                          )
                         ) : (
                           <Badge variant="outline" className="text-xs capitalize">
                             {String(
@@ -716,7 +740,22 @@ export function RecordsPage({
                       </td>
                       <td>
                         <div className="flex flex-wrap justify-end gap-1 max-md:pt-2">
-                          {table === "articles" && (
+                          {inTrash && canTrash && (
+                            <Button
+                              variant="outline"
+                              disabled={restore.isPending || rows.isFetching}
+                              onClick={() =>
+                                restore.mutate({
+                                  id,
+                                  version: String(row["updated_at"]),
+                                  restore: true,
+                                })
+                              }
+                            >
+                              Restore draft
+                            </Button>
+                          )}
+                          {table === "articles" && !inTrash && (
                             <Button variant="ghost" size="icon" asChild>
                               <Link
                                 to="/admin/articles/$id/edit"

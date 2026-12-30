@@ -19,6 +19,7 @@ vi.mock("@/lib/cms/records.functions", () => ({
 }));
 
 vi.mock("@/lib/cms/articles.functions", () => ({
+  changeArticleTrash: vi.fn(),
   articleOptions: vi.fn().mockResolvedValue({ authors: [], categories: [], tags: [] }),
 }));
 vi.mock("@/lib/cms/access.functions", () => ({

@@ -42,6 +42,7 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
       )
       .eq("language", "hi")
       .eq("id", data.id)
+      .is("trashed_at", null)
       .maybeSingle();
     if (error || !article) throw new Error("Article unavailable.");
     const { data: tags, error: tagsError } = await context.supabase
@@ -226,4 +227,37 @@ export const editorialMedia = createServerFn({ method: "GET" })
       .eq("status", "ready");
     if (error) throw new Error("Article images unavailable.");
     return Promise.all(assets.map(async (a) => ({ id: a.id, url: await mediaDeliveryUrl(a) })));
+  });
+
+// Removing a story is reversible. Its aliases, media links, and version history stay attached.
+export const changeArticleTrash = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      id: z.string().uuid(),
+      version: z.string().datetime({ offset: true }),
+      restore: z.boolean(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    await requireStaff(context.supabase, context.userId, true);
+    const query = context.supabase
+      .from("articles")
+      .update({
+        status: data.restore ? "draft" : "archived",
+        trashed_at: data.restore ? null : new Date().toISOString(),
+        scheduled_at: null,
+        updated_by: context.userId,
+      })
+      .eq("id", data.id)
+      .eq("language", "hi")
+      .eq("updated_at", data.version);
+    const { data: row, error } = await (
+      data.restore ? query.not("trashed_at", "is", null) : query.is("trashed_at", null)
+    )
+      .select("id")
+      .single();
+    if (error || !row)
+      throw new Error("Unable to update this article. Refresh it and check your permissions.");
+    return row;
   });

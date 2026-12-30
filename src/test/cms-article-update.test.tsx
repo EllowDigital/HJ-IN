@@ -6,6 +6,7 @@ import { ArticleEditor } from "@/components/cms/ArticleEditor";
 
 const calls = vi.hoisted(() => ({
   save: vi.fn(),
+  trash: vi.fn(),
   get: vi.fn(),
   options: vi.fn(),
   access: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock("@/lib/cms/articles.functions", () => ({
   getEditorialArticle: calls.get,
   articleOptions: calls.options,
   articleHistory: vi.fn(),
+  changeArticleTrash: calls.trash,
   editorialMedia: vi.fn(),
 }));
 vi.mock("@/lib/cms/access.functions", () => ({ getStaffAccess: calls.access }));
@@ -100,6 +102,20 @@ describe("Published article update", () => {
     fireEvent.click(button);
     await waitFor(() => expect(calls.save).toHaveBeenCalledTimes(1));
     expect(button).toBeDisabled();
+  });
+  it("offers only administrators a recoverable deletion and checks for confirmation", async () => {
+    calls.access.mockResolvedValue({ role: "admin" });
+    calls.trash.mockResolvedValue({ id });
+    openEditor();
+    const button = await screen.findByRole("button", { name: "Delete" });
+    vi.mocked(window.confirm).mockReturnValueOnce(false);
+    fireEvent.click(button);
+    expect(calls.trash).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    await screen.findByText("Moved to Trash");
+    expect(calls.trash).toHaveBeenCalledExactlyOnceWith({
+      data: { id, version: article.updated_at, restore: false },
+    });
   });
   it("shows a useful schedule error before making a save request", async () => {
     openEditor();
