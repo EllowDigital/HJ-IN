@@ -15,10 +15,12 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import headlineFont from "@fontsource/martel/files/martel-devanagari-800-normal.woff2?url";
+import textFont from "@fontsource/mukta/files/mukta-devanagari-400-normal.woff2?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
-import { supabase } from "@/integrations/supabase/public-client";
+import { loadStaffClient } from "@/lib/cms/staff-client";
 import { Toaster } from "@/components/ui/sonner";
 import { RouteProgress, WorkspaceSkeleton } from "@/components/loading/Loaders";
 
@@ -141,12 +143,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
-      {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&family=Tiro+Devanagari+Hindi&display=swap",
-      },
+      { rel: "preconnect", href: "https://res.cloudinary.com" },
+      ...[headlineFont, textFont].map((href) => ({
+        rel: "preload",
+        as: "font",
+        type: "font/woff2",
+        href,
+        crossOrigin: "anonymous" as const,
+      })),
       {
         rel: "stylesheet",
         href: appCss,
@@ -182,10 +186,17 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const isAdmin = useAdminRoute();
   useEffect(() => {
+    // Only staff screens, or an email link that landed elsewhere, need the Auth client.
+    if (!isAdmin && !window.location.hash.includes("access_token=")) return;
     let previousUser: string | null | undefined;
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      const nextUser = session?.user.id ?? null;
+    let active = true;
+    let stop = () => {};
+    const listen = (supabase: Awaited<ReturnType<typeof loadStaffClient>>) => {
+      if (!active) return;
+      const { data } = supabase.auth.onAuthStateChange((event, session) => {
+        const nextUser = session?.user.id ?? null;
       const sameUser = previousUser === nextUser;
       previousUser = nextUser;
       if (event === "SIGNED_IN" && sameUser) return;
@@ -195,10 +206,15 @@ function RootComponent() {
       if (event === "SIGNED_OUT" || !sameUser) queryClient.clear();
       else void queryClient.invalidateQueries({ queryKey: ["staff-access"] });
       router.invalidate();
-    });
-    return () => data.subscription.unsubscribe();
-  }, [queryClient, router]);
-  const isAdmin = useAdminRoute();
+      });
+      stop = () => data.subscription.unsubscribe();
+    };
+    void loadStaffClient().then(listen, () => {});
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [isAdmin, queryClient, router]);
 
   return (
     <QueryClientProvider client={queryClient}>

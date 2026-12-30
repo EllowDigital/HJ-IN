@@ -27,7 +27,8 @@ export type Article = ArticleContent & {
   coverageLocations?: CoverageLocation[];
   tags: string[];
   image: string;
-  imageSmall?: string;
+  /** Ready-made srcset; `image` stays the default size. */
+  imageSet?: string;
   imageAlt: string;
   imageCaption?: string;
   imageCredit?: string;
@@ -88,4 +89,29 @@ const publicationDate = new Intl.DateTimeFormat("hi-IN", {
 });
 export function formatDate(iso: string) {
   return publicationDate.format(new Date(iso));
+}
+const shortDate = new Intl.DateTimeFormat("hi-IN", {
+  day: "numeric",
+  month: "long",
+  hour: "2-digit",
+  hourCycle: "h23",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+/** Card timestamp without the year, for tight columns. */
+export function formatShortDate(iso: string) {
+  return shortDate.format(new Date(iso));
+}
+/** Card-sized place: drops repeated names and the country when a closer place is known. */
+export function shortPlace(location: string) {
+  const places = location
+    .split(" · ")
+    .map((place) => {
+      const parts = [...new Set(place.split(", ").filter(Boolean))];
+      const near = parts.filter((part) => part !== "भारत");
+      return (near.length ? near : parts).slice(0, 2).join(", ");
+    })
+    .filter(Boolean);
+  const unique = [...new Set(places)];
+  return unique.length > 1 ? `${unique[0]} +${unique.length - 1}` : (unique[0] ?? "");
 }

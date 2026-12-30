@@ -8,7 +8,6 @@ import { mediaDeliveryUrl } from "@/lib/cms/cloudinary.server";
 import {
   categoryDescendants,
   categoryAncestorIds,
-  effectiveCoverage,
   coverageSummary,
 } from "@/lib/cms/classification";
 import type { ArticleNode } from "@/lib/cms/content";
@@ -75,23 +74,23 @@ export async function readPublication(
 ) {
   const db = publicDb();
   const home = !filter.pageSize && !filter.number;
-  const pageSize = filter.pageSize ?? 100;
+  const pageSize = filter.pageSize ?? 60;
   const from = ((filter.page ?? 1) - 1) * pageSize;
-  const categories = await db
+  const byCategory = Boolean(filter.category && filter.category !== "latest");
+  const categoryQuery = db
     .from("categories")
     .select("id,slug,name_hi,parent_id")
     .eq("is_active", true)
     .order("display_order")
     .limit(1000);
-  if (categories.error) throw new Error("श्रेणियाँ उपलब्ध नहीं हैं।");
-  const category =
-    filter.category && filter.category !== "latest"
-      ? categories.data.find((c) => c.slug === filter.category)
-      : null;
-  if (filter.category && filter.category !== "latest" && !category)
+  // Only a section filter needs the category tree before the story query can be written.
+  const tree = byCategory ? await categoryQuery : null;
+  if (tree?.error) throw new Error("श्रेणियाँ उपलब्ध नहीं हैं।");
+  const category = tree?.data?.find((c) => c.slug === filter.category);
+  if (tree?.data && !category)
     return {
       articles: [],
-      categories: categories.data,
+      categories: tree.data,
       settings: null,
       breaking: [],
       truncated: false,
@@ -99,13 +98,14 @@ export async function readPublication(
     };
   const geo = Boolean(filter.country || filter.state || filter.district || filter.city);
   const columns =
-    "id,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,social_media_id,location_scope,location_state,location_city,coverage_level,published_at,updated_at,is_featured,is_breaking,seo_title,seo_description,article_popularity(views),article_categories(category_id),article_locations(country,state,district,city)" +
+    "id,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,social_media_id,location_scope,location_state,location_city,coverage_level,published_at,updated_at,is_featured,is_breaking,seo_title,seo_description,article_popularity(views),article_categories(category_id),article_locations(country,state,district,city),article_media(media_asset_id,purpose)" +
     (filter.number ? ",content" : "") +
     (category ? ",matches_categories:article_categories!inner(category_id)" : "") +
     (geo ? ",matches_locations:article_locations!inner(country,state,district,city)" : "");
   type PublicationRow = Database["public"]["Tables"]["articles"]["Row"] & {
     article_popularity?: { views: number } | null;
     article_categories?: { category_id: string }[];
+    article_media?: { media_asset_id: string; purpose: string }[];
     article_locations?: {
       country: string;
       state: string | null;
@@ -134,10 +134,10 @@ export async function readPublication(
     articleQuery = articleQuery.eq("coverage_level", filter.coverage);
     if (filter.coverage === "none") articleQuery = articleQuery.eq("location_scope", "none");
   }
-  if (category)
+  if (category && tree?.data)
     articleQuery = articleQuery.in(
       "matches_categories.category_id",
-      categoryDescendants(categories.data, category.id),
+      categoryDescendants(tree.data, category.id),
     );
   if (filter.q && isArticleNumber(filter.q.trim()))
     articleQuery = articleQuery.eq("article_number", Number(filter.q.trim()));
@@ -146,7 +146,7 @@ export async function readPublication(
       config: "simple",
       type: "plain",
     });
-  const [initialArticles, authors, breaking, settings] = await Promise.all([
+  const [initialArticles, authors, breaking, settings, categories] = await Promise.all([
     articleQuery.returns<PublicationRow[]>(),
     db.from("authors").select("id,name_hi").eq("is_active", true).limit(200),
     home
@@ -165,6 +165,7 @@ export async function readPublication(
           .eq("setting_key", "publication")
           .maybeSingle()
       : { data: null, error: null },
+    tree ?? categoryQuery,
   ]);
   let articles = initialArticles;
   if (initialArticles.error?.code === "PGRST103") {
@@ -172,18 +173,14 @@ export async function readPublication(
     if (first.error) throw new Error("ख़बरें लोड नहीं हो सकीं।");
     articles = { ...first, data: [] };
   }
-  if (articles.error || categories.error || authors.error || breaking.error || settings.error)
+  if (categories.error) throw new Error("श्रेणियाँ उपलब्ध नहीं हैं।");
+  if (articles.error || authors.error || breaking.error || settings.error)
     throw new Error("ख़बरें लोड नहीं हो सकीं।");
-  const articleIds = articles.data.map((a) => a.id);
-  const references = articleIds.length
-    ? await db
-        .from("article_media")
-        .select("article_id,media_asset_id,purpose")
-        .in("article_id", articleIds)
-        .in("purpose", filter.number ? ["video", "body"] : ["video"])
-        .limit(1000)
-    : { data: [], error: null };
-  if (references.error) throw new Error("मीडिया उपलब्ध नहीं है।");
+  const references = articles.data.flatMap((a) =>
+    (a.article_media ?? [])
+      .filter((m) => m.purpose === "video" || (filter.number && m.purpose === "body"))
+      .map((m) => ({ ...m, article_id: a.id })),
+  );
   const configuration = settings.data
     ? publicationSchema.safeParse({
         ...hindiPublicationFields(settings.data.setting_value),
@@ -199,7 +196,7 @@ export async function readPublication(
           Boolean(id),
         ),
       ),
-      ...(references.data ?? []).map((a) => a.media_asset_id),
+      ...references.map((a) => a.media_asset_id),
       ...[branding?.logo_media_id, branding?.favicon_media_id].filter((id): id is string =>
         Boolean(id),
       ),
@@ -217,23 +214,27 @@ export async function readPublication(
   const authorsById = new Map(authors.data.map((a) => [a.id, a.name_hi]));
   const assets = new Map(media.data.map((a) => [a.id, a]));
   const videos = new Map(
-    references.data
+    references
       .filter((v) => v.purpose === "video")
       .map((v) => [v.article_id, v.media_asset_id]),
   );
   const featured = new Set(articles.data.map((a) => a.featured_media_id));
   const delivery = new Map<string, string>();
-  const thumbnails = new Map<string, string>();
+  const imageSets = new Map<string, string>();
+  const lead = articles.data.find((a) => a.is_featured) ?? articles.data[0];
   await Promise.all(
     media.data.map(async (asset) => {
-      const [full, small] = await Promise.all([
-        mediaDeliveryUrl(asset, filter.number ? 1200 : 780),
-        featured.has(asset.id) && asset.resource_type === "image"
-          ? mediaDeliveryUrl(asset, 400)
-          : undefined,
-      ]);
-      delivery.set(asset.id, full);
-      if (small) thumbnails.set(asset.id, small);
+      const identity = [branding?.logo_media_id, branding?.favicon_media_id].includes(asset.id);
+      const isFeatured = featured.has(asset.id);
+      const main = filter.number ? 1200 : identity && !isFeatured ? 240 : 780;
+      delivery.set(asset.id, await mediaDeliveryUrl(asset, main));
+      if (!isFeatured || asset.resource_type !== "image") return;
+      const widths =
+        filter.number || asset.id === lead?.featured_media_id ? [400, 780, 1200] : [400, 780];
+      const set = await Promise.all(
+        widths.map(async (width) => `${await mediaDeliveryUrl(asset, width)} ${width}w`),
+      );
+      imageSets.set(asset.id, set.join(", "));
     }),
   );
   function normalized(node: unknown): ArticleNode {
@@ -284,7 +285,6 @@ export async function readPublication(
       id: a.id,
       slug: a.slug,
       articleNumber: a.article_number,
-      socialImage: delivery.get(a.social_media_id ?? "") ?? "",
       ...(video
         ? {
             isVideo: true,
@@ -294,8 +294,6 @@ export async function readPublication(
         : {}),
       title: a.title,
       subtitle: a.subtitle ?? "",
-      updatedAt: a.updated_at,
-      summary: typeof content?.summary === "string" ? content.summary : "",
       excerpt: a.excerpt ?? "",
       body,
       category: category.slug,
@@ -313,17 +311,9 @@ export async function readPublication(
       )
         .map((id) => categoriesById.get(id)?.slug)
         .filter((slug): slug is string => Boolean(slug)),
-      coverageLevel: effectiveCoverage(a.coverage_level, a.location_scope),
-      coverageLocations: (a.article_locations ?? []).map((l) => ({
-        country: l.country,
-        state: l.state ?? "",
-        district: l.district ?? "",
-        city: l.city ?? "",
-      })),
-      tags: [category.slug],
+      tags: [],
       image: image ? (delivery.get(image.id) ?? "") : "",
-      ...(image && thumbnails.has(image.id) ? { imageSmall: thumbnails.get(image.id)! } : {}),
-      structuredBody: (content?.blocks ?? []).map(normalized),
+      ...(image && imageSets.has(image.id) ? { imageSet: imageSets.get(image.id)! } : {}),
       imageCaption: image?.caption_hi ?? "",
       imageCredit: image?.credit ?? "",
       imageAlt: image?.alt_text_hi ?? "",
@@ -343,9 +333,17 @@ export async function readPublication(
       isFeatured: a.is_featured,
       isBreaking: a.is_breaking,
       views: a.article_popularity?.views ?? 0,
-
-      seoTitle: a.seo_title || a.title,
-      seoDescription: a.seo_description || a.excerpt || a.title,
+      // Lists stay small; only the story page needs the full record.
+      ...(filter.number
+        ? {
+            updatedAt: a.updated_at,
+            summary: typeof content?.summary === "string" ? content.summary : "",
+            socialImage: delivery.get(a.social_media_id ?? "") ?? "",
+            structuredBody: (content?.blocks ?? []).map(normalized),
+            seoTitle: a.seo_title || a.title,
+            seoDescription: a.seo_description || a.excerpt || a.title,
+          }
+        : {}),
     };
     return [row];
   });

@@ -1,10 +1,11 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { supabase } from "@/integrations/supabase/public-client";
+import { loadStaffClient } from "@/lib/cms/staff-client";
 import { WorkspaceSkeleton } from "@/components/loading/Loaders";
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
   pendingComponent: WorkspaceSkeleton,
   beforeLoad: async () => {
+    const supabase = await loadStaffClient();
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) throw redirect({ to: "/admin/login" });
   },
