@@ -6,7 +6,7 @@ import { articleSharePath, isShareId, sectionSharePath, shareTargets } from "@/l
 const story = (n: number, extra: Partial<Article> = {}): Article => ({
   id: `story-${n}`,
   slug: `story-${n}`,
-  lang: "hi",
+  articleNumber: 1001,
   title: `ख़बर ${n}`,
   excerpt: "",
   body: [],

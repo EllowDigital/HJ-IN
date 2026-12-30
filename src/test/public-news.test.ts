@@ -27,7 +27,7 @@ describe("Production publication defaults", () => {
     const article: Article = {
       id: "category-test",
       slug: "test",
-      lang: "hi",
+      articleNumber: 1001,
       title: "समाचार",
       excerpt: "",
       body: [],
