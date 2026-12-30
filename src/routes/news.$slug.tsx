@@ -1,3 +1,4 @@
+import {publicPageHeaders} from "@/lib/public-cache";
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 
 import { ArticleSkeleton } from "@/components/loading/Loaders";
@@ -18,6 +19,7 @@ import { recordArticleView } from "@/lib/public-submissions.functions";
 import { absoluteSiteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/news/$slug")({
+  headers:()=>publicPageHeaders,
   pendingComponent: ArticleSkeleton,
   loader: async ({ params, context }) => {
     const number = parseNewsSlug(params.slug);
@@ -26,10 +28,10 @@ export const Route = createFileRoute("/news/$slug")({
       context.queryClient.fetchQuery({
         queryKey: ["story", number],
         queryFn: () => getPublishedArticle({ data: { number } }),
-        staleTime: 30_000,
+        staleTime: 0,
         retry: false,
       }),
-      context.queryClient.ensureQueryData(publicationOptions()),
+      context.queryClient.fetchQuery(publicationOptions()),
     ]);
     if (!article) {
       context.queryClient.removeQueries({ queryKey: ["story", number] });

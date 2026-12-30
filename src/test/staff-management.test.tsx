@@ -5,6 +5,7 @@ import { StaffPage } from "@/components/cms/StaffPage";
 import { canDeleteStaff } from "@/lib/cms/permissions";
 
 const api = vi.hoisted(() => ({ remove: vi.fn(), list: vi.fn(), access: vi.fn() }));
+vi.mock("@/components/cms/MediaPicker",()=>({MediaPicker:()=>null}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/cms/access.functions", () => ({ getStaffAccess: api.access }));
 vi.mock("@/lib/cms/staff.functions", () => ({

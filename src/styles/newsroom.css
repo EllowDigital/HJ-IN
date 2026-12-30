@@ -593,3 +593,10 @@ details[open] > .editor-heading {
 .cms-workspace .report-chart input[type=range]{box-shadow:none;accent-color:var(--plot);cursor:pointer;border:0;min-height:2rem}
 .report-chart details summary{padding-block:.5rem}
 .report-chart td,.report-chart th{padding:.55rem .1rem}
+
+.chart-with-axis{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.6rem}
+.chart-axis{display:flex;flex-direction:column;align-items:end;justify-content:space-between;margin:1.3rem 0 .1rem;font-size:.72rem;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.cms-workspace .analytics-report input[type="date"]{max-width:100%;min-width:0}
+.analytics-report .cms-panel{min-width:0}
+.report-chart details .tabular-nums{text-align:right}
+@media (width < 640px){.analytics-report .cms-panel{padding:1rem}.chart-readout{font-size:.8rem}.analytics-report [role="group"] button{flex:auto;padding-inline:.6rem;min-height:2.625rem}}

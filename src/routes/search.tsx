@@ -1,3 +1,4 @@
+import {publicPageHeaders} from "@/lib/public-cache";
 import { searchFilters } from "@/data/public-filters";
 import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { useEffect, useState, type FormEvent } from "react";
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { absoluteSiteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/search")({
+  headers:()=>publicPageHeaders,
   validateSearch: searchFilters,
   loaderDeps: ({ search }) => ({
     q: String(search.q ?? ""),
@@ -28,7 +30,7 @@ export const Route = createFileRoute("/search")({
   }),
   loader: async ({ context, deps }) => {
     const [, results] = await Promise.all([
-      context.queryClient.ensureQueryData(publicationOptions()),
+      context.queryClient.fetchQuery(publicationOptions()),
       context.queryClient.fetchQuery(
         publishedListOptions({
           q: deps.q.trim().slice(0, 120),

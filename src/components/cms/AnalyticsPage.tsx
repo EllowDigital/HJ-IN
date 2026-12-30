@@ -13,6 +13,8 @@ export function AnalyticsPage() {
   const fetch = useServerFn(analyticsData);
   const [from, setFrom] = useState(new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10)),
     [to, setTo] = useState(new Date().toISOString().slice(0, 10));
+  const today=new Date().toISOString().slice(0,10);
+ const firstDay=(length:number)=>new Date(Date.parse(today)-(length-1)*86400000).toISOString().slice(0,10);
   const days=(Date.parse(to)-Date.parse(from))/86400000;
   const validRange=days>=0&&days<=90;
   const stats = useQuery({
@@ -40,6 +42,12 @@ export function AnalyticsPage() {
         className="cms-panel mb-6 grid gap-4 p-5 sm:grid-cols-2"
         aria-busy={stats.isFetching}
       >
+        <div className="flex flex-wrap gap-2 sm:col-span-2" role="group" aria-label="Reporting period">
+ {[7,30,90].map(length=>{
+ const selected=to===today&&from===firstDay(length);
+ return <Button type="button" key={length} size="sm" aria-pressed={selected} variant={selected?"default":"outline"} onClick={()=>{setFrom(firstDay(length));setTo(today);}}>Last {length} days</Button>;
+ })}
+ </div>
         <div>
           <Label htmlFor="analytics-from">Start date</Label>
           <Input
@@ -63,7 +71,7 @@ export function AnalyticsPage() {
           />
         </div>
         <p className="text-xs text-muted-foreground sm:col-span-2">
-          Choose a range of up to 90 days. Reporting dates use UTC.
+          Choose dates up to 90 days apart. Reporting dates use UTC.
           {stats.isPlaceholderData&&<span role="status"> Updating the report. The previous range remains visible.</span>}
         </p>
       </div>

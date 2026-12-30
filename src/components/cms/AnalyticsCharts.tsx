@@ -23,8 +23,8 @@ export function DailyChart({title,unit,from,to,events,bars=false}:{
  const [day,setDay]=useState<number|null>(null);
  const points=timeline(from,to,events);
  const total=points.reduce((sum,item)=>sum+item.value,0);
- const high=Math.max(1,...points.map(row=>row.value));
- const active=Math.min(day??points.findIndex(p=>p.value===high),points.length-1);
+ const peak=Math.max(0,...points.map(row=>row.value));const high=Math.max(1,peak);
+ const active=Math.min(day??points.findIndex(p=>p.value===peak),points.length-1);
  const current=points[active];
  const width=600/Math.max(1,points.length);
  const x=(i:number)=>width*(i+.5);
@@ -37,15 +37,15 @@ export function DailyChart({title,unit,from,to,events,bars=false}:{
      {current&&<output className="chart-readout">{short(current.date)} · {format(current.value)} {unit}</output>}
    </div>
    {current?<>
-     <div className="trend-chart" onPointerMove={event=>{
+     <div className="chart-with-axis"><div className="chart-axis" aria-hidden><span>{format(high)}</span><span>{high>1&&high%2===0?format(high/2):""}</span><span>0</span></div><div className="trend-chart" onPointerMove={event=>{
        if(event.pointerType!=="mouse")return;
-       const rect=event.currentTarget.getBoundingClientRect();
+       const rect=event.currentTarget.getBoundingClientRect();if(!rect.width)return;
        setDay(Math.max(0,Math.min(points.length-1,Math.floor((event.clientX-rect.left)*points.length/rect.width))));
      }} onClick={event=>{
-       const rect=event.currentTarget.getBoundingClientRect();
+       const rect=event.currentTarget.getBoundingClientRect();if(!rect.width)return;
        setDay(Math.max(0,Math.min(points.length-1,Math.floor((event.clientX-rect.left)*points.length/rect.width))));
      }}>
-      <svg viewBox="0 0 600 186" preserveAspectRatio="none" role="img" aria-label={title+", "+format(total)+" "+unit+", peak "+format(high)}>
+      <svg viewBox="0 0 600 186" preserveAspectRatio="none" role="img" aria-label={title+", "+format(total)+" "+unit+", peak "+format(peak)}>
         <defs><linearGradient id={gradient} x2="0" y2="1"><stop offset="0%" stopColor="currentColor" stopOpacity=".2"/><stop offset="100%" stopColor="currentColor" stopOpacity=".015"/></linearGradient></defs>
         {[.25,.5,.75,1].map(n=><path key={n} d={"M0,"+y(high*n)+"H600"} stroke="#dfe6ef" strokeDasharray="5 5"/>)}
         {bars?points.map((p,i)=><rect key={p.date} x={x(i)-Math.min(width*.37,27)} y={y(p.value)} width={Math.min(width*.74,54)} height={180-y(p.value)} rx={Math.min(width*.1,4)} fill="currentColor" opacity={active===i?1:.68}/>):<>
@@ -56,9 +56,10 @@ export function DailyChart({title,unit,from,to,events,bars=false}:{
         <line x1={x(active)} x2={x(active)} y1={5} y2={180} stroke="currentColor" strokeDasharray="4 5"/>
         <circle cx={x(active)} cy={y(current.value)} r="6" fill="currentColor" stroke="white" strokeWidth="2"/>
       </svg>
-     </div>
+     </div></div>
      <div className="flex justify-between text-xs text-muted-foreground"><span>{short(from)}</span>{from!==to&&<span>{short(to)}</span>}</div>
      {points.length>1&&<input type="range" className="w-full" min={0} max={points.length-1} step={1} value={active} aria-label={title+" by date"} aria-valuetext={current.date+", "+current.value+" "+unit} onChange={e=>setDay(Number(e.target.value))}/>}
+     {total===0&&<p className="text-sm text-muted-foreground">No recorded {unit} in this range.</p>}
      <details className="mt-1 text-sm">
        <summary className="font-medium">Daily figures</summary>
        <div className="max-h-64 overflow-auto"><table className="w-full text-left"><thead><tr><th>Date (UTC)</th><th className="text-right capitalize">{unit}</th></tr></thead>
@@ -71,7 +72,7 @@ export function DailyChart({title,unit,from,to,events,bars=false}:{
 export function RankedBars({rows}:{rows:{id:string;label:string;value:number}[]}){
  const max=Math.max(1,...rows.map(d=>d.value));
  return <ol className="space-y-4">{rows.map(row=><li key={row.id}>
- <div className="flex items-baseline justify-between gap-3"><span>{row.label}</span><strong className="tabular-nums">{format(row.value)}</strong></div>
+ <div className="flex items-baseline justify-between gap-3"><span className="min-w-0 [overflow-wrap:anywhere]">{row.label}</span><strong className="tabular-nums">{format(row.value)}</strong></div>
  <div aria-hidden className="bg-secondary h-2 rounded-full mt-1.5"><div className="rounded-full h-full bg-[#3765a6]" style={{width:100*row.value/max+"%"}}/></div>
  </li>)}</ol>
 }

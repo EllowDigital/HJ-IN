@@ -6,8 +6,8 @@ export const publicationOptions = () =>
   queryOptions({
     queryKey: ["published-news"],
     queryFn: () => getPublication(),
-    staleTime: 60000,
-    refetchOnWindowFocus: false,
+    staleTime: 20_000,
+    refetchOnWindowFocus: true,
   });
 
 /** Suggestions, searches and section pages share results for the same filters. */
@@ -15,10 +15,10 @@ export const publishedListOptions = (data: Parameters<typeof listPublished>[0]["
   queryOptions({
     queryKey: ["published-list", data],
     queryFn: () => listPublished({ data }),
-    staleTime: 30_000,
+    staleTime: 10_000,
     gcTime: typeof window==="undefined"?Infinity:180_000,
     retry: false,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
   });
 
 export function usePublication() {

@@ -20,7 +20,7 @@ export const Route = createFileRoute("/category/$slug")({
   loader: async ({ params, context, deps }) => {
     if(params.slug.length>300)throw notFound();
     const [publication, result] = await Promise.all([
-      context.queryClient.ensureQueryData(publicationOptions()),
+      context.queryClient.fetchQuery(publicationOptions()),
       context.queryClient.fetchQuery(
         publishedListOptions({
           category: params.slug,

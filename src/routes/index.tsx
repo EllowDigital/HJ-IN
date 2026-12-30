@@ -8,7 +8,7 @@ import { absoluteSiteUrl } from "@/lib/site-url";
 export const Route = createFileRoute("/")({
   headers: () => publicPageHeaders,
   loader: async ({ context }) => {
-    await context.queryClient.ensureQueryData(publicationOptions());
+    await context.queryClient.fetchQuery(publicationOptions());
   },
   head: () => ({
     meta: [

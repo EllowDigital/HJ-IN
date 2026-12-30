@@ -1,3 +1,4 @@
+import {notifyPublicationChange} from "@/lib/public-cache";
 import { GridSkeleton } from "@/components/loading/Loaders";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -121,6 +122,7 @@ export function MediaLibrary({
     setFilters({ ...filters, ...next });
   }
   async function refresh() {
+notifyPublicationChange();
     await Promise.all(
       ["cms-media","cms-cleanup", "cms-dashboard", "published-news", "published-list", "story"].map((key) =>
         client.invalidateQueries({ queryKey: [key] }),

@@ -1,3 +1,4 @@
+import {notifyPublicationChange} from "@/lib/public-cache";
 import { canAdminister } from "@/lib/cms/permissions";
 import { storySlug } from "@/lib/cms/slug";
 import { articleStatusLabels } from "@/lib/cms/listing";
@@ -254,7 +255,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         setDirty(false);
         setMessage(automatic ? "Draft saved automatically." : "Article saved.");
       }
-      // Leave the working editor mounted. A subsequent open must read the committed version.
+      // Leave the working editor mounted.
+if(status==="published"||next==="published")notifyPublicationChange();
       void client.invalidateQueries({
         queryKey: ["editorial-article", result.id],
         refetchType: "none",
@@ -718,7 +720,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                       return;
                     setPending(true);
                     try {
-                      await trash({ data: { id, version, restore: false } });
+                      await trash({ data: { id, version, restore: false } });notifyPublicationChange();
                       setDirty(false);
                       setRemoved(true);
                       try {
@@ -728,7 +730,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                         /* Browser storage is optional. */
                       }
                       await Promise.all(
-                        ["cms-records", "cms-dashboard", "published-news", "cms-media"].map((key) =>
+                        ["cms-records", "cms-dashboard", "published-news", "cms-media","story","published-list","editorial-article","cms-analytics"].map((key) =>
                           client.invalidateQueries({ queryKey: [key] }),
                         ),
                       );
