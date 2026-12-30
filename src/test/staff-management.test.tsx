@@ -4,12 +4,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StaffPage } from "@/components/cms/StaffPage";
 import { canDeleteStaff } from "@/lib/cms/permissions";
 
-const api = vi.hoisted(() => ({ remove: vi.fn(), list: vi.fn(), access: vi.fn() }));
-vi.mock("@/components/cms/MediaPicker",()=>({MediaPicker:()=>null}));
+const api = vi.hoisted(() => ({
+  update: vi.fn(),
+  remove: vi.fn(),
+  list: vi.fn(),
+  access: vi.fn(),
+}));
+vi.mock("@tanstack/react-router", () => ({ useBlocker: vi.fn() }));
+vi.mock("@/components/cms/MediaPicker", () => ({ MediaPicker: () => null }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/cms/access.functions", () => ({ getStaffAccess: api.access }));
 vi.mock("@/lib/cms/staff.functions", () => ({
   staffList: api.list,
+  updateProfile: api.update,
   deleteStaff: api.remove,
   inviteStaff: vi.fn(),
   changeStaff: vi.fn(),
@@ -29,7 +36,19 @@ describe("Deleting staff access", () => {
     vi.resetAllMocks();
     api.access.mockResolvedValue({ profile: { id: "me" }, role: "admin" });
     api.list.mockResolvedValue([
-      { ...target, is_active: true, full_name: "Reporter", email: "reporter@example.test" },
+      {
+        ...target,
+        is_active: true,
+        updated_at: "first",
+        designation: "",
+        contact_phone: "",
+        staff_location: "",
+        biography: "",
+        photo: null,
+        avatar_media_id: null,
+        full_name: "Reporter",
+        email: "reporter@example.test",
+      },
       { ...target, id: "me", role: "admin", full_name: "My account" },
       { ...target, id: "other", role: "admin", full_name: "Other admin" },
       { ...target, id: "owner", role: "super_admin", full_name: "Owner" },
@@ -74,5 +93,47 @@ describe("Deleting staff access", () => {
     expect(canDeleteStaff("super_admin", "super_admin", false)).toBe(false);
     expect(canDeleteStaff("super_admin", null, false)).toBe(false);
     expect(canDeleteStaff("super_admin", "editor", true)).toBe(false);
+  });
+  it("keeps an edited profile open and uses the returned version on the next save", async () => {
+    api.update
+      .mockResolvedValueOnce({ version: "second" })
+      .mockResolvedValueOnce({ version: "third" });
+    mount();
+    const [edit] = await screen.findAllByRole("button", { name: "Edit profile" });
+    fireEvent.click(edit!);
+    const dialog = within(await screen.findByRole("dialog"));
+    const field = dialog.getByRole("textbox", { name: "Designation" });
+    const save = dialog.getByRole("button", { name: "Save profile" });
+    fireEvent.change(field, { target: { value: "Reporter" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(api.update).toHaveBeenCalledOnce());
+    await waitFor(() => expect(field).toBeEnabled());
+    expect(field).toHaveValue("Reporter");
+    fireEvent.change(field, { target: { value: "Senior reporter" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(api.update).toHaveBeenCalledTimes(2));
+    expect(api.update.mock.calls[1]?.[0].data).toMatchObject({
+      id: "reporter",
+      version: "second",
+      designation: "Senior reporter",
+    });
+    expect(screen.getByRole("dialog")).toBeVisible();
+  });
+  it("counts an inactive Super Admin when disabling new Super Admin assignments", async () => {
+    api.access.mockResolvedValue({ profile: { id: "me" }, role: "super_admin" });
+    api.list.mockResolvedValue(
+      ["me", "second", "inactive"].map((id, i) => ({
+        ...target,
+        id,
+        full_name: id,
+        role: "super_admin",
+        is_active: i !== 2,
+      })),
+    );
+    mount();
+    await screen.findByText(/3 of 3 Super Admin/);
+    expect(
+      within(screen.getByLabelText("New staff role")).getByRole("option", { name: "Super Admin" }),
+    ).toBeDisabled();
   });
 });

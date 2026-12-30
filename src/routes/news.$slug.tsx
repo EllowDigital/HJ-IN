@@ -1,4 +1,4 @@
-import {publicPageHeaders} from "@/lib/public-cache";
+import { publicPageHeaders } from "@/lib/public-cache";
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 
 import { ArticleSkeleton } from "@/components/loading/Loaders";
@@ -19,7 +19,7 @@ import { recordArticleView } from "@/lib/public-submissions.functions";
 import { absoluteSiteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/news/$slug")({
-  headers:()=>publicPageHeaders,
+  headers: () => publicPageHeaders,
   pendingComponent: ArticleSkeleton,
   loader: async ({ params, context }) => {
     const number = parseNewsSlug(params.slug);

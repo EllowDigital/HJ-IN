@@ -1,4 +1,4 @@
-import {ProfileForm,ProfilePortrait} from "./ProfileForm";
+import { ProfileForm, ProfilePortrait } from "./ProfileForm";
 import { TableSkeleton } from "@/components/loading/Loaders";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -31,9 +31,11 @@ export function StaffPage() {
   const [deleting, setDeleting] = useState<Awaited<ReturnType<typeof staffList>>[number] | null>(
     null,
   );
-  const [editing,setEditing]=useState<Awaited<ReturnType<typeof staffList>>[number]|null>(null);
- const [profileStatus,setProfileStatus]=useState({dirty:false,saving:false});
- const [removeError, setRemoveError] = useState("");
+  const [editing, setEditing] = useState<Awaited<ReturnType<typeof staffList>>[number] | null>(
+    null,
+  );
+  const [profileStatus, setProfileStatus] = useState({ dirty: false, saving: false });
+  const [removeError, setRemoveError] = useState("");
   const [query, setQuery] = useState("");
   const list = useServerFn(staffList),
     invite = useServerFn(inviteStaff),
@@ -100,9 +102,9 @@ export function StaffPage() {
     }
   }
   const team = (staff.data ?? []).filter((member) => member.role);
-  const seats=team.filter(member=>member.role==="super_admin").length;
- const matches = team.filter((member) =>
-    [member.full_name, member.email, member.role,member.designation,member.staff_location]
+  const seats = team.filter((member) => member.role === "super_admin").length;
+  const matches = team.filter((member) =>
+    [member.full_name, member.email, member.role, member.designation, member.staff_location]
       .join(" ")
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
@@ -117,7 +119,8 @@ export function StaffPage() {
       <div className="cms-panel mb-6 p-4 sm:p-6">
         <h2 className="mb-1 text-lg font-semibold">Invite a team member</h2>
         <p className="mb-4 text-xs text-muted-foreground">
-          {seats} of 3 Super Admin accounts assigned, including inactive members. Passwords are set privately by email.
+          {seats} of 3 Super Admin accounts assigned, including inactive members. Passwords are set
+          privately by email.
         </p>
         <form
           className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"
@@ -171,12 +174,19 @@ export function StaffPage() {
             onChange={(e) => setRole(e.target.value as StaffRole)}
           >
             {availableRoles.map((r) => (
-              <option key={r} value={r} disabled={r==="super_admin"&&seats>=3}>
+              <option key={r} value={r} disabled={r === "super_admin" && seats >= 3}>
                 {roleLabel(r)}
               </option>
             ))}
           </select>
-          <Button disabled={pending || emailCooldown > 0 || !availableRoles.length || (role==="super_admin"&&seats>=3)}>
+          <Button
+            disabled={
+              pending ||
+              emailCooldown > 0 ||
+              !availableRoles.length ||
+              (role === "super_admin" && seats >= 3)
+            }
+          >
             {pending ? (
               <LoaderCircle className="size-4 animate-spin" />
             ) : (
@@ -232,13 +242,18 @@ export function StaffPage() {
               key={p.id}
               className="grid gap-3 items-center border-b py-5 last:border-b-0 sm:grid-cols-2 xl:grid-cols-4"
             >
-              <div className="flex min-w-0 items-center gap-3 sm:col-span-2"><ProfilePortrait profile={p}/><div className="min-w-0">
-                <strong className="break-words">{p.full_name || p.email}</strong>
-                <p className="break-all text-sm text-muted-foreground">{p.email}</p>
-<p className="break-words text-sm text-muted-foreground">{[p.designation,p.staff_location,p.contact_phone].filter(Boolean).join(" · ")}</p></div>
+              <div className="flex min-w-0 items-center gap-3 sm:col-span-2">
+                <ProfilePortrait profile={p} />
+                <div className="min-w-0">
+                  <strong className="break-words">{p.full_name || p.email}</strong>
+                  <p className="break-all text-sm text-muted-foreground">{p.email}</p>
+                  <p className="break-words text-sm text-muted-foreground">
+                    {[p.designation, p.staff_location, p.contact_phone].filter(Boolean).join(" · ")}
+                  </p>
+                </div>
               </div>
               <span className="staff-state" data-active={p.is_active}>
-                {p.is_active ? "Active" : p.suspended_at?"Suspended":"Inactive"}
+                {p.is_active ? "Active" : p.suspended_at ? "Suspended" : "Inactive"}
               </span>
               <select
                 aria-label={`Role for ${p.full_name}`}
@@ -256,7 +271,13 @@ export function StaffPage() {
                   setBusyId(p.id);
                   try {
                     await change({
-                      data: { id: p.id, assignment:p.assignment,version:p.version,role: nextRole, active: p.is_active },
+                      data: {
+                        id: p.id,
+                        assignment: p.assignment,
+                        version: p.version,
+                        role: nextRole,
+                        active: p.is_active,
+                      },
                     });
                     toast.success("Staff role updated.");
                     await refresh();
@@ -271,7 +292,12 @@ export function StaffPage() {
                   <option
                     key={r}
                     value={r}
-                    disabled={r !== p.role && ((r==="super_admin"&&seats>=3)||!actor || !canAssignRole(actor, p.role, r, false))}
+                    disabled={
+                      r !== p.role &&
+                      ((r === "super_admin" && seats >= 3) ||
+                        !actor ||
+                        !canAssignRole(actor, p.role, r, false))
+                    }
                   >
                     {roleLabel(r)}
                   </option>
@@ -294,7 +320,13 @@ export function StaffPage() {
                   setBusyId(p.id);
                   try {
                     await change({
-                      data: { id: p.id, assignment:p.assignment,version:p.version,role: p.role ?? "journalist", active: !p.is_active },
+                      data: {
+                        id: p.id,
+                        assignment: p.assignment,
+                        version: p.version,
+                        role: p.role ?? "journalist",
+                        active: !p.is_active,
+                      },
                     });
                     toast.success("Staff access updated.");
                     await refresh();
@@ -340,15 +372,63 @@ export function StaffPage() {
                 <Mail className="size-4" />
                 Send password reset
               </Button>
-{actor&&p.role&&(p.id===access.data?.profile.id||canAssignRole(actor,p.role,p.role,false))&&<Button variant="outline" onClick={()=>{setEditing(p);setProfileStatus({saving:false,dirty:false});}}>Edit profile</Button>}
-{actor&&p.role&&p.is_active&&canAssignRole(actor,p.role,p.role,p.id===access.data?.profile.id)&&
-<Button variant="outline" disabled={!!busyId} onClick={async()=>{
- if(!p.role||!window.confirm("Suspend "+p.full_name+" and block newsroom access until reactivated?"))return;
- setBusyId(p.id);
- try{await change({data:{id:p.id,role:p.role,assignment:p.assignment,version:p.version,active:false,suspend:true}});
- toast.success("Staff access suspended.");await refresh();}
- catch(err){toast.error(err instanceof Error?err.message:"Could not suspend staff.");}finally{setBusyId(null);}
-}}>Suspend</Button>}
+              {actor &&
+                p.role &&
+                (p.id === access.data?.profile.id ||
+                  canAssignRole(actor, p.role, p.role, false)) && (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setEditing(p);
+                      setProfileStatus({ saving: false, dirty: false });
+                    }}
+                  >
+                    Edit profile
+                  </Button>
+                )}
+              {actor &&
+                p.role &&
+                p.is_active &&
+                canAssignRole(actor, p.role, p.role, p.id === access.data?.profile.id) && (
+                  <Button
+                    variant="outline"
+                    disabled={!!busyId}
+                    onClick={async () => {
+                      if (
+                        !p.role ||
+                        !window.confirm(
+                          "Suspend " +
+                            p.full_name +
+                            " and block newsroom access until reactivated?",
+                        )
+                      )
+                        return;
+                      setBusyId(p.id);
+                      try {
+                        await change({
+                          data: {
+                            id: p.id,
+                            role: p.role,
+                            assignment: p.assignment,
+                            version: p.version,
+                            active: false,
+                            suspend: true,
+                          },
+                        });
+                        toast.success("Staff access suspended.");
+                        await refresh();
+                      } catch (err) {
+                        toast.error(
+                          err instanceof Error ? err.message : "Could not suspend staff.",
+                        );
+                      } finally {
+                        setBusyId(null);
+                      }
+                    }}
+                  >
+                    Suspend
+                  </Button>
+                )}
               {actor &&
                 p.assignment &&
                 p.version &&
@@ -391,7 +471,15 @@ export function StaffPage() {
                   if (!window.confirm("Grant journalist access to " + p.email + "?")) return;
                   setBusyId(p.id);
                   try {
-                    await change({ data: { id: p.id, assignment:p.assignment,version:p.version,role: "journalist", active: true } });
+                    await change({
+                      data: {
+                        id: p.id,
+                        assignment: p.assignment,
+                        version: p.version,
+                        role: "journalist",
+                        active: true,
+                      },
+                    });
                     await refresh();
                     toast.success("Journalist access granted.");
                   } catch {
@@ -407,14 +495,33 @@ export function StaffPage() {
           ))}
         </details>
       )}
-      <Dialog open={!!editing} onOpenChange={open=>{
- if(!open&&!profileStatus.saving&&(!profileStatus.dirty||window.confirm("Discard unsaved profile changes?")))setEditing(null);
-}}>
- <DialogContent className="cms-controls max-h-[90dvh] max-w-2xl overflow-y-auto">
-  <DialogHeader><DialogTitle>Edit staff profile</DialogTitle><DialogDescription>These details are visible to the staff member and newsroom administrators.</DialogDescription></DialogHeader>
-  {editing&&<ProfileForm profile={editing} key={editing.id} onState={(dirty,saving)=>setProfileStatus({dirty,saving})}/>}
- </DialogContent>
-</Dialog>
+      <Dialog
+        open={!!editing}
+        onOpenChange={(open) => {
+          if (
+            !open &&
+            !profileStatus.saving &&
+            (!profileStatus.dirty || window.confirm("Discard unsaved profile changes?"))
+          )
+            setEditing(null);
+        }}
+      >
+        <DialogContent className="cms-controls max-h-[90dvh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit staff profile</DialogTitle>
+            <DialogDescription>
+              These details are visible to the staff member and newsroom administrators.
+            </DialogDescription>
+          </DialogHeader>
+          {editing && (
+            <ProfileForm
+              profile={editing}
+              key={editing.id}
+              onState={(dirty, saving) => setProfileStatus({ dirty, saving })}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={!!deleting}
         onOpenChange={(open) => {

@@ -1,4 +1,4 @@
-import {DailyChart,RankedBars} from "./AnalyticsCharts";
+import { DailyChart, RankedBars } from "./AnalyticsCharts";
 import { TableSkeleton } from "@/components/loading/Loaders";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -13,14 +13,15 @@ export function AnalyticsPage() {
   const fetch = useServerFn(analyticsData);
   const [from, setFrom] = useState(new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10)),
     [to, setTo] = useState(new Date().toISOString().slice(0, 10));
-  const today=new Date().toISOString().slice(0,10);
- const firstDay=(length:number)=>new Date(Date.parse(today)-(length-1)*86400000).toISOString().slice(0,10);
-  const days=(Date.parse(to)-Date.parse(from))/86400000;
-  const validRange=days>=0&&days<=90;
+  const today = new Date().toISOString().slice(0, 10);
+  const firstDay = (length: number) =>
+    new Date(Date.parse(today) - (length - 1) * 86400000).toISOString().slice(0, 10);
+  const days = (Date.parse(to) - Date.parse(from)) / 86400000;
+  const validRange = days >= 0 && days <= 90;
   const stats = useQuery({
-    enabled:validRange,
+    enabled: validRange,
     queryKey: ["cms-analytics", from, to],
-    queryFn:async()=>({...(await fetch({data:{from,to}})),from,to}),
+    queryFn: async () => ({ ...(await fetch({ data: { from, to } })), from, to }),
     placeholderData: keepPreviousData,
     retry: false,
   });
@@ -30,7 +31,11 @@ export function AnalyticsPage() {
         title="Readership analytics"
         description="Aggregate newsroom and reader activity. No individual visitor records or search terms are stored."
         actions={
-          <Button variant="outline" disabled={!validRange||stats.isFetching} onClick={() => stats.refetch()}>
+          <Button
+            variant="outline"
+            disabled={!validRange || stats.isFetching}
+            onClick={() => stats.refetch()}
+          >
             <RefreshCw
               className={stats.isFetching ? "animate-spin motion-reduce:animate-none" : ""}
             />{" "}
@@ -38,16 +43,31 @@ export function AnalyticsPage() {
           </Button>
         }
       />
-      <div
-        className="cms-panel mb-6 grid gap-4 p-5 sm:grid-cols-2"
-        aria-busy={stats.isFetching}
-      >
-        <div className="flex flex-wrap gap-2 sm:col-span-2" role="group" aria-label="Reporting period">
- {[7,30,90].map(length=>{
- const selected=to===today&&from===firstDay(length);
- return <Button type="button" key={length} size="sm" aria-pressed={selected} variant={selected?"default":"outline"} onClick={()=>{setFrom(firstDay(length));setTo(today);}}>Last {length} days</Button>;
- })}
- </div>
+      <div className="cms-panel mb-6 grid gap-4 p-5 sm:grid-cols-2" aria-busy={stats.isFetching}>
+        <div
+          className="flex flex-wrap gap-2 sm:col-span-2"
+          role="group"
+          aria-label="Reporting period"
+        >
+          {[7, 30, 90].map((length) => {
+            const selected = to === today && from === firstDay(length);
+            return (
+              <Button
+                type="button"
+                key={length}
+                size="sm"
+                aria-pressed={selected}
+                variant={selected ? "default" : "outline"}
+                onClick={() => {
+                  setFrom(firstDay(length));
+                  setTo(today);
+                }}
+              >
+                Last {length} days
+              </Button>
+            );
+          })}
+        </div>
         <div>
           <Label htmlFor="analytics-from">Start date</Label>
           <Input
@@ -72,10 +92,14 @@ export function AnalyticsPage() {
         </div>
         <p className="text-xs text-muted-foreground sm:col-span-2">
           Choose dates up to 90 days apart. Reporting dates use UTC.
-          {stats.isPlaceholderData&&<span role="status"> Updating the report. The previous range remains visible.</span>}
+          {stats.isPlaceholderData && (
+            <span role="status"> Updating the report. The previous range remains visible.</span>
+          )}
         </p>
       </div>
-      {!validRange?<p role="alert">Select a start and end date in order, up to 90 days apart.</p>:stats.error ? (
+      {!validRange ? (
+        <p role="alert">Select a start and end date in order, up to 90 days apart.</p>
+      ) : stats.error ? (
         <p role="alert">
           Analytics unavailable. Check permissions and choose a range of up to 90 days.
         </p>
@@ -83,22 +107,68 @@ export function AnalyticsPage() {
         <TableSkeleton rows={5} />
       ) : (
         <div className="grid gap-5 lg:grid-cols-2 items-start" aria-busy={stats.isFetching}>
-
-          <DailyChart key={"v"+stats.data.from+stats.data.to} from={stats.data.from} to={stats.data.to} title="Daily article views" unit="views" events={stats.data.daily.map(d=>({date:d.date,value:d.views}))}/>
-          <DailyChart key={"p"+stats.data.from+stats.data.to} from={stats.data.from} to={stats.data.to} title="Publication activity" unit="articles" bars events={stats.data.publication.map(d=>({date:d.date,value:d.articles}))}/>
+          <DailyChart
+            key={"v" + stats.data.from + stats.data.to}
+            from={stats.data.from}
+            to={stats.data.to}
+            title="Daily article views"
+            unit="views"
+            events={stats.data.daily.map((d) => ({ date: d.date, value: d.views }))}
+          />
+          <DailyChart
+            key={"p" + stats.data.from + stats.data.to}
+            from={stats.data.from}
+            to={stats.data.to}
+            title="Publication activity"
+            unit="articles"
+            bars
+            events={stats.data.publication.map((d) => ({ date: d.date, value: d.articles }))}
+          />
           <section className="cms-panel p-5">
             <h2 className="mb-4 text-lg">Newsroom and reader activity</h2>
-            <RankedBars rows={[["article_created", "Articles created"],["article_submitted", "Submitted for review"],["article_published","Articles published"],["contact_submitted","Contact submissions"],["reader_search","Reader searches"]].map(([id,label])=>({id:id!,label:label!,value:stats.data.activity.find(a=>a.activity===id)?.count??0}))}/>
+            <RankedBars
+              rows={[
+                ["article_created", "Articles created"],
+                ["article_submitted", "Submitted for review"],
+                ["article_published", "Articles published"],
+                ["contact_submitted", "Contact submissions"],
+                ["reader_search", "Reader searches"],
+              ].map(([id, label]) => ({
+                id: id!,
+                label: label!,
+                value: stats.data.activity.find((a) => a.activity === id)?.count ?? 0,
+              }))}
+            />
           </section>
           <section className="cms-panel p-5">
             <h2 className="mb-4 text-lg">Popular categories · views</h2>
-            {!stats.data.categories.length && <p className="text-sm text-muted-foreground">No category views recorded in this range.</p>}
-            <RankedBars rows={stats.data.categories.map(row=>({id:row.id,label:row.name_hi,value:row.views}))}/>
+            {!stats.data.categories.length && (
+              <p className="text-sm text-muted-foreground">
+                No category views recorded in this range.
+              </p>
+            )}
+            <RankedBars
+              rows={stats.data.categories.map((row) => ({
+                id: row.id,
+                label: row.name_hi,
+                value: row.views,
+              }))}
+            />
           </section>
           <section className="cms-panel p-5 lg:col-span-2">
             <h2 className="mb-4 text-lg">Most-read articles · views</h2>
-            {!stats.data.top.length&&<p className="text-sm text-muted-foreground">No article readership recorded in this range.</p>}
-            <RankedBars rows={stats.data.top.map(row=>({id:row.id,label:row.title,value:row.views}))}/>
+            {!stats.data.top.length && (
+              <p className="text-sm text-muted-foreground">
+                No article readership recorded in this range.
+              </p>
+            )}
+            <RankedBars
+              rows={stats.data.top.map((row) => ({
+                id: row.id,
+                label: row.title,
+                value: row.views,
+              }))}
+            />
           </section>
         </div>
       )}

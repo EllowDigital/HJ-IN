@@ -1,4 +1,4 @@
-import {notifyPublicationChange} from "@/lib/public-cache";
+import { notifyPublicationChange } from "@/lib/public-cache";
 import { canAdminister } from "@/lib/cms/permissions";
 import { storySlug } from "@/lib/cms/slug";
 import { articleStatusLabels } from "@/lib/cms/listing";
@@ -108,7 +108,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     [socialMedia, setSocialMedia] = useState<string | null>(null),
     [featuredUrl, setFeaturedUrl] = useState(""),
     [dirty, setDirty] = useState(false);
-  const [initialized,setInitialized]=useState(!articleId);
+  const [initialized, setInitialized] = useState(!articleId);
   const editCount = useRef(0);
   const [change, setChange] = useState(0);
   function changed() {
@@ -165,8 +165,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     setSocialMedia(a.social_media_id);
     setDirty(false);
     setSchedule("");
-    setFeaturedUrl(loaded.data.featuredUrl??"");
-    setVideoUrl(loaded.data.videoUrl??"");
+    setFeaturedUrl(loaded.data.featuredUrl ?? "");
+    setVideoUrl(loaded.data.videoUrl ?? "");
     setTags(loaded.data.tags);
     const body = a.content as { blocks?: JSONContent[] };
     setContent({ type: "doc", content: body.blocks ?? [] });
@@ -256,7 +256,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         setMessage(automatic ? "Draft saved automatically." : "Article saved.");
       }
       // Leave the working editor mounted.
-if(status==="published"||next==="published")notifyPublicationChange();
+      if (status === "published" || next === "published") notifyPublicationChange();
       void client.invalidateQueries({
         queryKey: ["editorial-article", result.id],
         refetchType: "none",
@@ -302,7 +302,7 @@ if(status==="published"||next==="published")notifyPublicationChange();
         /* optional */
       }
   }, [articleId, access.data]);
-  const plain=useMemo(()=>bodyText(content.content??[]),[content]);
+  const plain = useMemo(() => bodyText(content.content ?? []), [content]);
   const mayPublish = access.data && access.data.role !== "journalist";
   if (removed)
     return (
@@ -320,7 +320,7 @@ if(status==="published"||next==="published")notifyPublicationChange();
     );
   if (options.isPending || access.isPending || (articleId && !initialized && !loaded.error))
     return <FormSkeleton fields={7} />;
-  if (options.error || access.error || (loaded.error&&!initialized) || !options.data)
+  if (options.error || access.error || (loaded.error && !initialized) || !options.data)
     return <p role="alert">Article unavailable. Check your permissions.</p>;
   const data = options.data;
   const context = { title, number };
@@ -370,7 +370,11 @@ if(status==="published"||next==="published")notifyPublicationChange();
   }
   return (
     <div className="story-editor">
-      {loaded.data?.mediaUnavailable&&<p role="alert">Some media could not be previewed. Check the linked files before publishing.</p>}
+      {loaded.data?.mediaUnavailable && (
+        <p role="alert">
+          Some media could not be previewed. Check the linked files before publishing.
+        </p>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link to="/admin/articles" className="text-sm text-primary">
@@ -694,13 +698,15 @@ if(status==="published"||next==="published")notifyPublicationChange();
               Scheduled articles publish on the first hourly run after the selected time.
             </p>
             <div className="flex flex-wrap gap-2">
-              {status!=="scheduled"&&<Button
-                variant="outline"
-                disabled={pending || !schedule}
-                onClick={() => save("scheduled")}
-              >
-                Schedule
-              </Button>}
+              {status !== "scheduled" && (
+                <Button
+                  variant="outline"
+                  disabled={pending || !schedule}
+                  onClick={() => save("scheduled")}
+                >
+                  Schedule
+                </Button>
+              )}
               {id && status !== "archived" && (
                 <Button variant="outline" disabled={pending} onClick={() => save("archived")}>
                   Archive
@@ -720,7 +726,8 @@ if(status==="published"||next==="published")notifyPublicationChange();
                       return;
                     setPending(true);
                     try {
-                      await trash({ data: { id, version, restore: false } });notifyPublicationChange();
+                      await trash({ data: { id, version, restore: false } });
+                      notifyPublicationChange();
                       setDirty(false);
                       setRemoved(true);
                       try {
@@ -730,9 +737,16 @@ if(status==="published"||next==="published")notifyPublicationChange();
                         /* Browser storage is optional. */
                       }
                       await Promise.all(
-                        ["cms-records", "cms-dashboard", "published-news", "cms-media","story","published-list","editorial-article","cms-analytics"].map((key) =>
-                          client.invalidateQueries({ queryKey: [key] }),
-                        ),
+                        [
+                          "cms-records",
+                          "cms-dashboard",
+                          "published-news",
+                          "cms-media",
+                          "story",
+                          "published-list",
+                          "editorial-article",
+                          "cms-analytics",
+                        ].map((key) => client.invalidateQueries({ queryKey: [key] })),
                       );
                     } catch {
                       setMessage("Could not move the article to Trash. Reload and try again.");
@@ -781,7 +795,11 @@ if(status==="published"||next==="published")notifyPublicationChange();
                 void save("draft");
             }}
           >
-            {status==="draft"?"Save Draft":status==="published"?"Unpublish":"Return to draft"}
+            {status === "draft"
+              ? "Save Draft"
+              : status === "published"
+                ? "Unpublish"
+                : "Return to draft"}
           </Button>
           <Button variant="outline" onClick={() => setPreview(true)}>
             Preview
@@ -791,8 +809,20 @@ if(status==="published"||next==="published")notifyPublicationChange();
               Submit for review
             </Button>
           )}
-          {status==="in_review"&&<Button disabled={pending} variant="outline" onClick={()=>save("in_review")}>Save in review</Button>}
-          {status==="scheduled"&&mayPublish&&<Button disabled={pending||!schedule} variant="outline" onClick={()=>save("scheduled")}>Save schedule</Button>}
+          {status === "in_review" && (
+            <Button disabled={pending} variant="outline" onClick={() => save("in_review")}>
+              Save in review
+            </Button>
+          )}
+          {status === "scheduled" && mayPublish && (
+            <Button
+              disabled={pending || !schedule}
+              variant="outline"
+              onClick={() => save("scheduled")}
+            >
+              Save schedule
+            </Button>
+          )}
           {mayPublish && (
             <Button disabled={pending} onClick={() => save("published")}>
               {status === "published" ? "Update" : "Publish"}
@@ -808,17 +838,35 @@ if(status==="published"||next==="published")notifyPublicationChange();
           <DialogTitle lang="hi" className="pr-8 text-3xl">
             {title || "Preview"}
           </DialogTitle>
-          {subtitle&&<p lang="hi" className="text-xl">{subtitle}</p>}
-          {excerpt&&excerpt!==subtitle&&<p lang="hi">{excerpt}</p>}
+          {subtitle && (
+            <p lang="hi" className="text-xl">
+              {subtitle}
+            </p>
+          )}
+          {excerpt && excerpt !== subtitle && <p lang="hi">{excerpt}</p>}
           {summary && (
             <p lang="hi" className="border-l-4 border-primary bg-secondary p-4">
               {summary}
             </p>
           )}
-          {videoUrl?<video controls preload="metadata" poster={featuredUrl||undefined} src={videoUrl} className="aspect-video w-full" />:featuredUrl&&<img src={featuredUrl} alt={title} className="aspect-video w-full object-cover"/>}
-          <div lang="hi" className="story-body space-y-5"><ArticleBody
-            blocks={(content.content ?? []) as import("@/lib/cms/content").ArticleNode[]}
-          /></div>
+          {videoUrl ? (
+            <video
+              controls
+              preload="metadata"
+              poster={featuredUrl || undefined}
+              src={videoUrl}
+              className="aspect-video w-full"
+            />
+          ) : (
+            featuredUrl && (
+              <img src={featuredUrl} alt={title} className="aspect-video w-full object-cover" />
+            )
+          )}
+          <div lang="hi" className="story-body space-y-5">
+            <ArticleBody
+              blocks={(content.content ?? []) as import("@/lib/cms/content").ArticleNode[]}
+            />
+          </div>
         </DialogContent>
       </Dialog>
     </div>

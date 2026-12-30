@@ -165,7 +165,17 @@ export function AdminWorkspace({
       <div className="desk-account">
         <Link to="/admin/profile" className="flex items-center gap-3 min-w-0">
           <span className="desk-avatar">
-            {access.data.profile.photo?<img alt="" width={36} height={36} className="size-full rounded-full object-cover" src={access.data.profile.photo}/>:(access.data.profile.full_name || "S").trim().slice(0, 1).toUpperCase()}
+            {access.data.profile.photo ? (
+              <img
+                alt=""
+                width={36}
+                height={36}
+                className="size-full rounded-full object-cover"
+                src={access.data.profile.photo}
+              />
+            ) : (
+              (access.data.profile.full_name || "S").trim().slice(0, 1).toUpperCase()
+            )}
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-semibold">

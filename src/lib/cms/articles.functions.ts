@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireStaff } from "./staff.server";
 import type { Json } from "@/integrations/supabase/types";
-import {articleImageIds,withImageSources} from "./article-images";
+import { articleImageIds, withImageSources } from "./article-images";
 import { validateContent } from "./content";
 import { articleInputSchema } from "./article-input";
 import { normalizeLocations, secondaryCategories } from "./classification";
@@ -46,8 +46,8 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
       .is("trashed_at", null)
       .maybeSingle();
     if (error || !article) throw new Error("Article unavailable.");
-    const [tagLinks,assigned, locations, videos] = await Promise.all([
-      context.supabase.from("article_tags").select("tag_id").eq("article_id",data.id),
+    const [tagLinks, assigned, locations, videos] = await Promise.all([
+      context.supabase.from("article_tags").select("tag_id").eq("article_id", data.id),
       context.supabase.from("article_categories").select("category_id").eq("article_id", data.id),
       context.supabase
         .from("article_locations")
@@ -63,24 +63,41 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
     if (tagLinks.error || videos.error || assigned.error || locations.error)
       throw new Error("Could not load categories and locations.");
 
-    const videoId=videos.data?.[0]?.media_asset_id??null;
-    const body=article.content as {blocks?: Record<string,unknown>[]};
-    const blocks=body?.blocks??[];
-    const ids=[...new Set([...articleImageIds(blocks),article.featured_media_id,videoId].filter((id):id is string=>Boolean(id)))];
+    const videoId = videos.data?.[0]?.media_asset_id ?? null;
+    const body = article.content as { blocks?: Record<string, unknown>[] };
+    const blocks = body?.blocks ?? [];
+    const ids = [
+      ...new Set(
+        [...articleImageIds(blocks), article.featured_media_id, videoId].filter(
+          (id): id is string => Boolean(id),
+        ),
+      ),
+    ];
     // Resolve the RLS-visible media together before mounting the editor. A late
     // media request must never overwrite typing or a newly selected cover.
-    const {data:assets,error:mediaError}=ids.length?await context.supabase.from("media_assets").select("id,secure_url,resource_type").eq("status","ready").in("id",ids):{data:[],error:null};
-    const urls=new Map<string,string>();
-    await Promise.all((assets??[]).map(async asset=>{
-      try{urls.set(asset.id,await mediaDeliveryUrl(asset));}
-      catch{ /* Keep the article editable if a legacy resource is unavailable. */ }
-    }));
+    const { data: assets, error: mediaError } = ids.length
+      ? await context.supabase
+          .from("media_assets")
+          .select("id,secure_url,resource_type")
+          .eq("status", "ready")
+          .in("id", ids)
+      : { data: [], error: null };
+    const urls = new Map<string, string>();
+    await Promise.all(
+      (assets ?? []).map(async (asset) => {
+        try {
+          urls.set(asset.id, await mediaDeliveryUrl(asset));
+        } catch {
+          /* Keep the article editable if a legacy resource is unavailable. */
+        }
+      }),
+    );
     return {
-      article:{...article,content:{...body,blocks:withImageSources(blocks,urls)} as Json},
+      article: { ...article, content: { ...body, blocks: withImageSources(blocks, urls) } as Json },
       videoId,
-      videoUrl:videoId?urls.get(videoId)??"":"",
-      featuredUrl:article.featured_media_id?urls.get(article.featured_media_id)??"":"",
-      mediaUnavailable:Boolean(mediaError)||urls.size!==ids.length,
+      videoUrl: videoId ? (urls.get(videoId) ?? "") : "",
+      featuredUrl: article.featured_media_id ? (urls.get(article.featured_media_id) ?? "") : "",
+      mediaUnavailable: Boolean(mediaError) || urls.size !== ids.length,
       secondaryCategories: (assigned.data ?? [])
         .map((c) => c.category_id)
         .filter((id) => id !== article.category_id),
@@ -153,7 +170,10 @@ export const saveArticle = createServerFn({ method: "POST" })
       assets?.some((a) => a.resource_type !== "image")
     )
       throw new Error("Choose ready images from the media library.");
-    article.content.blocks=withImageSources(article.content.blocks,new Map(assets.map(a=>[a.id,a.secure_url])));
+    article.content.blocks = withImageSources(
+      article.content.blocks,
+      new Map(assets.map((a) => [a.id, a.secure_url])),
+    );
     const { data: saved, error } = await context.supabase.rpc("save_hindi_article", {
       _article: article as unknown as Json,
       _tags: tags,

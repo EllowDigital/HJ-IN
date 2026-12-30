@@ -2,7 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { control } from "./control.server";
-import { ensureSuperAdminSlot, withPhotos, profileColumns, type StaffProfile } from "./profiles.server";
+import {
+  ensureSuperAdminSlot,
+  withPhotos,
+  profileColumns,
+  type StaffProfile,
+} from "./profiles.server";
 import { requireStaff } from "./staff.server";
 import { canAssignRole, canDeleteStaff } from "./permissions";
 import { authFailureMessage } from "./auth-recovery";
@@ -22,7 +27,8 @@ export const staffList = createServerFn({ method: "GET" })
         .select(profileColumns)
         .order("created_at", { ascending: false })
         .order("id")
-        .range(offset, offset + 99).returns<StaffProfile[]>();
+        .range(offset, offset + 99)
+        .returns<StaffProfile[]>();
       if (error) throw new Error("Staff could not be loaded.");
       if (!profiles.length) return { count: 0, rows: [] };
       const roles = await context.supabase
@@ -34,7 +40,7 @@ export const staffList = createServerFn({ method: "GET" })
         );
       if (roles.error) throw new Error("Staff could not be loaded.");
       const memberships = new Map(roles.data.map((row) => [row.user_id, row]));
-      const rows = (await withPhotos(context.supabase,profiles)).flatMap((p) => {
+      const rows = (await withPhotos(context.supabase, profiles)).flatMap((p) => {
         const record = memberships.get(p.id);
         if (!record && actor !== "super_admin") return [];
         return [
@@ -72,8 +78,16 @@ export const deleteStaff = createServerFn({ method: "POST" })
     if (!canDeleteStaff(actor, data.role, context.userId === data.id))
       throw new Error("This staff account is protected.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const {error}=await control(supabaseAdmin,"hj_staff_action",{_actor:context.userId,_target:data.id,_role:data.role,_active:false,_action:"remove",_assignment:data.assignment,_version:data.version});
-    if(error)
+    const { error } = await control(supabaseAdmin, "hj_staff_action", {
+      _actor: context.userId,
+      _target: data.id,
+      _role: data.role,
+      _active: false,
+      _action: "remove",
+      _assignment: data.assignment,
+      _version: data.version,
+    });
+    if (error)
       throw new Error(
         "Staff access changed or could not be removed. Refresh the list and try again.",
       );
@@ -81,7 +95,16 @@ export const deleteStaff = createServerFn({ method: "POST" })
   });
 export const changeStaff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ id: z.string().uuid(), role, active: z.boolean(), suspend:z.boolean().optional(),assignment:z.string().uuid().nullable(),version:z.string().datetime({offset:true}).nullable() }))
+  .validator(
+    z.object({
+      id: z.string().uuid(),
+      role,
+      active: z.boolean(),
+      suspend: z.boolean().optional(),
+      assignment: z.string().uuid().nullable(),
+      version: z.string().datetime({ offset: true }).nullable(),
+    }),
+  )
   .handler(async ({ context, data }) => {
     const actor = await requireStaff(context.supabase, context.userId, true);
     const { data: target, error: targetError } = await context.supabase
@@ -96,16 +119,23 @@ export const changeStaff = createServerFn({ method: "POST" })
     )
       throw new Error("You cannot assign this role.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    if(data.role==="super_admin"&&target?.role!=="super_admin")await ensureSuperAdminSlot(context.supabase);
-    const {error}=await control(supabaseAdmin,"hj_staff_action",{
-      _action:data.suspend?"suspend":"set",_assignment:data.assignment,_version:data.version,
+    if (data.role === "super_admin" && target?.role !== "super_admin")
+      await ensureSuperAdminSlot(context.supabase);
+    const { error } = await control(supabaseAdmin, "hj_staff_action", {
+      _action: data.suspend ? "suspend" : "set",
+      _assignment: data.assignment,
+      _version: data.version,
       _actor: context.userId,
       _target: data.id,
       _role: data.role,
       _active: data.active,
     });
     if (error)
-      throw new Error(error.code==="23514"?"Only three Super Admin accounts are permitted.":"Access could not be changed. Refresh the directory and check permissions.");
+      throw new Error(
+        error.code === "23514"
+          ? "Only three Super Admin accounts are permitted."
+          : "Access could not be changed. Refresh the directory and check permissions.",
+      );
     return { ok: true };
   });
 export const inviteStaff = createServerFn({ method: "POST" })
@@ -122,7 +152,7 @@ export const inviteStaff = createServerFn({ method: "POST" })
     const actor = await requireStaff(context.supabase, context.userId, true);
     if (!canAssignRole(actor, null, data.role, false))
       throw new Error("This role cannot be assigned.");
-    if(data.role==="super_admin")await ensureSuperAdminSlot(context.supabase);
+    if (data.role === "super_admin") await ensureSuperAdminSlot(context.supabase);
     const { getRequest } = await import("@tanstack/react-start/server");
     const request = getRequest();
     if (
@@ -189,13 +219,43 @@ export const sendStaffPasswordReset = createServerFn({ method: "POST" })
     if (error) throw new Error(authFailureMessage(error));
     return { ok: true };
   });
-export const updateProfile = createServerFn({method:"POST"})
-.middleware([requireSupabaseAuth])
-.validator(z.object({id:z.string().uuid(),version:z.string().datetime({offset:true}),name:z.string().trim().min(1).max(200),designation:z.string().trim().max(120),phone:z.string().trim().max(40).regex(/^[+0-9 ().-]*$/),bio:z.string().trim().max(2000),location:z.string().trim().max(160),photo:z.string().uuid().nullable()}))
-.handler(async({context,data})=>{
- await requireStaff(context.supabase,context.userId,data.id!==context.userId);
- const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
- const {data:version,error}=await control(supabaseAdmin,"hj_save_profile",{_actor:context.userId,_target:data.id,_version:data.version,_name:data.name,_designation:data.designation,_phone:data.phone,_bio:data.bio,_location:data.location,_photo:data.photo});
- if(error||typeof version!=="string")throw new Error(error?.code==="40001"?"Someone updated this profile. Reload the latest details before saving.":"Check profile permissions and the selected photo.");
- return {version};
-});
+export const updateProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      id: z.string().uuid(),
+      version: z.string().datetime({ offset: true }),
+      name: z.string().trim().min(1).max(200),
+      designation: z.string().trim().max(120),
+      phone: z
+        .string()
+        .trim()
+        .max(40)
+        .regex(/^[+0-9 ().-]*$/),
+      bio: z.string().trim().max(2000),
+      location: z.string().trim().max(160),
+      photo: z.string().uuid().nullable(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    await requireStaff(context.supabase, context.userId, data.id !== context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: version, error } = await control(supabaseAdmin, "hj_save_profile", {
+      _actor: context.userId,
+      _target: data.id,
+      _version: data.version,
+      _name: data.name,
+      _designation: data.designation,
+      _phone: data.phone,
+      _bio: data.bio,
+      _location: data.location,
+      _photo: data.photo,
+    });
+    if (error || typeof version !== "string")
+      throw new Error(
+        error?.code === "40001"
+          ? "Someone updated this profile. Reload the latest details before saving."
+          : "Check profile permissions and the selected photo.",
+      );
+    return { version };
+  });

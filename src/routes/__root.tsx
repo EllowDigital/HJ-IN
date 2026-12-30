@@ -187,18 +187,20 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const isAdmin = useAdminRoute();
- useEffect(()=>{
-   if(!("BroadcastChannel" in window))return;
-   const updates=new BroadcastChannel("hj-publication");
-   updates.onmessage=()=>{
-     if(isAdmin)return;
-     for(const key of ["published-news","story","published-list"]){
-       queryClient.removeQueries({queryKey:[key],type:"inactive"});
-     }
-     void queryClient.invalidateQueries({queryKey:["published-news"]}).then(()=>router.invalidate());
-   };
-   return ()=>updates.close();
- },[isAdmin,queryClient,router]);
+  useEffect(() => {
+    if (!("BroadcastChannel" in window)) return;
+    const updates = new BroadcastChannel("hj-publication");
+    updates.onmessage = () => {
+      if (isAdmin) return;
+      for (const key of ["published-news", "story", "published-list"]) {
+        queryClient.removeQueries({ queryKey: [key], type: "inactive" });
+      }
+      void queryClient
+        .invalidateQueries({ queryKey: ["published-news"] })
+        .then(() => router.invalidate());
+    };
+    return () => updates.close();
+  }, [isAdmin, queryClient, router]);
   useEffect(() => {
     // Only staff screens, or an email link that landed elsewhere, need the Auth client.
     if (!isAdmin && !window.location.hash.includes("access_token=")) return;

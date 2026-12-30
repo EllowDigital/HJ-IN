@@ -568,35 +568,133 @@ details[open] > .editor-heading {
   }
 }
 
-.cms-drawer{padding:0}
-.cms-drawer .desk-brand{padding-right:3.25rem}
-.cms-drawer .desk-nav-link{min-height:44px}
-.cms-workspace :is(.record-list,.media-library) details>summary:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
-.cms-panel[lang=hi].story-page h1{font-family:var(--font-display);letter-spacing:normal;line-height:1.5}
-.cms-workspace :is(.record-list,.media-library) input[type=date]{min-width:0;max-width:100%}
-.cms-workspace .story-editor [role=status]{overflow-wrap:anywhere}
-.story-editor .editor-toolbar{border-radius:.5rem .5rem 0 0}
-@media (height < 670px){.editor-toolbar{position:static}}
-@media(width<768px){
-  .record-list tr>td:last-child{grid-column:1/-1}
-  .record-list tr>td:last-child>div{justify-content:flex-start}
-  .record-list tr>td:nth-child(2){grid-column:1/-1}
-  .record-list tbody tr{padding-inline:.25rem}
-  .cms-workspace .cms-savebar{font-size:.9rem}
+.cms-drawer {
+  padding: 0;
+}
+.cms-drawer .desk-brand {
+  padding-right: 3.25rem;
+}
+.cms-drawer .desk-nav-link {
+  min-height: 44px;
+}
+.cms-workspace :is(.record-list, .media-library) details > summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.cms-panel[lang="hi"].story-page h1 {
+  font-family: var(--font-display);
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+.cms-workspace :is(.record-list, .media-library) input[type="date"] {
+  min-width: 0;
+  max-width: 100%;
+}
+.cms-workspace .story-editor [role="status"] {
+  overflow-wrap: anywhere;
+}
+.story-editor .editor-toolbar {
+  border-radius: 0.5rem 0.5rem 0 0;
+}
+@media (height < 670px) {
+  .editor-toolbar {
+    position: static;
+  }
+}
+@media (width<768px) {
+  .record-list tr > td:last-child {
+    grid-column: 1/-1;
+  }
+  .record-list tr > td:last-child > div {
+    justify-content: flex-start;
+  }
+  .record-list tr > td:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  .record-list tbody tr {
+    padding-inline: 0.25rem;
+  }
+  .cms-workspace .cms-savebar {
+    font-size: 0.9rem;
+  }
 }
 
-.report-chart {--plot:var(--primary);align-self:stretch}
-.report-chart[data-style=bars]{--plot:#24579c}
-.chart-readout{background:color-mix(in srgb,var(--plot) 8%,white);color:var(--plot);padding:.4rem .7rem;border-radius:.55rem;font-weight:600;font-size:.86rem}
-.trend-chart{margin-block:1rem .4rem;color:var(--plot);cursor:crosshair;touch-action:pan-y;border-bottom:1px solid var(--border)}
-.trend-chart svg{width:100%;height:clamp(9rem,16vw,13rem)}
-.cms-workspace .report-chart input[type=range]{box-shadow:none;accent-color:var(--plot);cursor:pointer;border:0;min-height:2rem}
-.report-chart details summary{padding-block:.5rem}
-.report-chart td,.report-chart th{padding:.55rem .1rem}
+.report-chart {
+  --plot: var(--primary);
+  align-self: stretch;
+}
+.report-chart[data-style="bars"] {
+  --plot: #24579c;
+}
+.chart-readout {
+  background: color-mix(in srgb, var(--plot) 8%, white);
+  color: var(--plot);
+  padding: 0.4rem 0.7rem;
+  border-radius: 0.55rem;
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+.trend-chart {
+  margin-block: 1rem 0.4rem;
+  color: var(--plot);
+  cursor: crosshair;
+  touch-action: pan-y;
+  border-bottom: 1px solid var(--border);
+}
+.trend-chart svg {
+  width: 100%;
+  height: clamp(9rem, 16vw, 13rem);
+}
+.cms-workspace .report-chart input[type="range"] {
+  box-shadow: none;
+  accent-color: var(--plot);
+  cursor: pointer;
+  border: 0;
+  min-height: 2rem;
+}
+.report-chart details summary {
+  padding-block: 0.5rem;
+}
+.report-chart td,
+.report-chart th {
+  padding: 0.55rem 0.1rem;
+}
 
-.chart-with-axis{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.6rem}
-.chart-axis{display:flex;flex-direction:column;align-items:end;justify-content:space-between;margin:1.3rem 0 .1rem;font-size:.72rem;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
-.cms-workspace .analytics-report input[type="date"]{max-width:100%;min-width:0}
-.analytics-report .cms-panel{min-width:0}
-.report-chart details .tabular-nums{text-align:right}
-@media (width < 640px){.analytics-report .cms-panel{padding:1rem}.chart-readout{font-size:.8rem}.analytics-report [role="group"] button{flex:auto;padding-inline:.6rem;min-height:2.625rem}}
+.chart-with-axis {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.6rem;
+}
+.chart-axis {
+  display: flex;
+  flex-direction: column;
+  align-items: end;
+  justify-content: space-between;
+  margin: 1.3rem 0 0.1rem;
+  font-size: 0.72rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.cms-workspace .analytics-report input[type="date"] {
+  max-width: 100%;
+  min-width: 0;
+}
+.analytics-report .cms-panel {
+  min-width: 0;
+}
+.report-chart details .tabular-nums {
+  text-align: right;
+}
+@media (width < 640px) {
+  .analytics-report .cms-panel {
+    padding: 1rem;
+  }
+  .chart-readout {
+    font-size: 0.8rem;
+  }
+  .analytics-report [role="group"] button {
+    flex: auto;
+    padding-inline: 0.6rem;
+    min-height: 2.625rem;
+  }
+}

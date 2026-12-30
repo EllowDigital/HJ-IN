@@ -42,9 +42,31 @@ export function ArticlePreview({ id }: { id: string }) {
           {body.summary}
         </aside>
       )}
-      {query.data.mediaUnavailable&&<p role="alert" lang="en">Some media could not be previewed.</p>}
-      {query.data.videoUrl?<video controls preload="metadata" poster={query.data.featuredUrl||undefined} src={query.data.videoUrl} className="aspect-video w-full" />:query.data.featuredUrl&&<img src={query.data.featuredUrl} alt={a.title} className="aspect-video w-full object-cover"/>}
-      <div className="story-body space-y-5"><ArticleBody blocks={body.blocks??[]}/></div>
+      {query.data.mediaUnavailable && (
+        <p role="alert" lang="en">
+          Some media could not be previewed.
+        </p>
+      )}
+      {query.data.videoUrl ? (
+        <video
+          controls
+          preload="metadata"
+          poster={query.data.featuredUrl || undefined}
+          src={query.data.videoUrl}
+          className="aspect-video w-full"
+        />
+      ) : (
+        query.data.featuredUrl && (
+          <img
+            src={query.data.featuredUrl}
+            alt={a.title}
+            className="aspect-video w-full object-cover"
+          />
+        )
+      )}
+      <div className="story-body space-y-5">
+        <ArticleBody blocks={body.blocks ?? []} />
+      </div>
     </article>
   );
 }

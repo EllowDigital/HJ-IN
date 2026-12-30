@@ -1,9 +1,9 @@
-import {notifyPublicationChange} from "@/lib/public-cache";
+import { notifyPublicationChange } from "@/lib/public-cache";
 import { canAdminister } from "@/lib/cms/permissions";
 import { changeStories } from "@/lib/cms/records.functions";
 import { articleOptions, changeArticleTrash } from "@/lib/cms/articles.functions";
 import { getStaffAccess } from "@/lib/cms/access.functions";
-import {TrashActions} from "./TrashActions";
+import { TrashActions } from "./TrashActions";
 import { ShareStory } from "./ShareStory";
 import { Eye } from "lucide-react";
 import { TableSkeleton } from "@/components/loading/Loaders";
@@ -151,7 +151,8 @@ export function RecordsPage({
   const restore = useMutation({
     mutationFn: (input: Parameters<typeof trash>[0]["data"]) => trash({ data: input }),
     onSuccess: async () => {
-      setSelected([]);toast.success("Restored as a draft.");
+      setSelected([]);
+      toast.success("Restored as a draft.");
       await refresh();
       await client.invalidateQueries({ queryKey: ["editorial-article"] });
     },
@@ -220,12 +221,13 @@ export function RecordsPage({
     retry: false,
   });
   async function refresh() {
-if(table!=="contact_messages")notifyPublicationChange();
+    if (table !== "contact_messages") notifyPublicationChange();
     const keys: string[][] = [["cms-records", table], ["cms-dashboard"]];
     if (table !== "contact_messages") keys.push(["published-news"], ["published-list"], ["story"]);
     if (["tags", "authors", "categories"].includes(table)) keys.push(["article-options"]);
     if (table === "categories") keys.push(["cms-category-options"], ["media-options"]);
-    if (table === "articles") keys.push(["cms-media"], ["article-history"],["cms-analytics"],["cms-cleanup"]);
+    if (table === "articles")
+      keys.push(["cms-media"], ["article-history"], ["cms-analytics"], ["cms-cleanup"]);
     await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
   }
   const saveMutation = useMutation({
@@ -316,8 +318,12 @@ if(table!=="contact_messages")notifyPublicationChange();
   return (
     <div className="mx-auto w-full min-w-0">
       <CMSPageHeader
-        title={inTrash?"Trash":title}
- description={inTrash?"Restore articles to drafts or permanently delete them. Archived articles stay in the main list.":descriptions[table] ?? "Manage your publication records."}
+        title={inTrash ? "Trash" : title}
+        description={
+          inTrash
+            ? "Restore articles to drafts or permanently delete them. Archived articles stay in the main list."
+            : (descriptions[table] ?? "Manage your publication records.")
+        }
         actions={
           editable ? (
             <Button
@@ -332,12 +338,24 @@ if(table!=="contact_messages")notifyPublicationChange();
               <Plus /> Add {title.toLowerCase()}
             </Button>
           ) : table === "articles" ? (
-            <div className="flex flex-wrap gap-2">{canTrash&&<Button asChild variant="outline"><Link to="/admin/articles" search={{status:inTrash?"":"trash",page:1,q:""}}>{inTrash?<FileText/>:<Trash2/>}{inTrash?"All articles":"Trash"}</Link></Button>}
-            <Button asChild>
-              <Link to="/admin/articles/new">
-                <Plus /> Write news
-              </Link>
-            </Button></div>
+            <div className="flex flex-wrap gap-2">
+              {canTrash && (
+                <Button asChild variant="outline">
+                  <Link
+                    to="/admin/articles"
+                    search={{ status: inTrash ? "" : "trash", page: 1, q: "" }}
+                  >
+                    {inTrash ? <FileText /> : <Trash2 />}
+                    {inTrash ? "All articles" : "Trash"}
+                  </Link>
+                </Button>
+              )}
+              <Button asChild>
+                <Link to="/admin/articles/new">
+                  <Plus /> Write news
+                </Link>
+              </Button>
+            </div>
           ) : undefined
         }
       />
@@ -512,11 +530,19 @@ if(table!=="contact_messages")notifyPublicationChange();
             {error}
           </p>
         )}
-        {canTrash&&inTrash&&<TrashActions busy={rows.isFetching||restore.isPending||!rows.data?.rows.length} selection={(rows.data?.rows??[]).filter(row=>selected.includes(String(row["id"]))).map(row=>({id:String(row["id"]),version:String(row["updated_at"])}))} onComplete={async()=>{
- setSelected([]);
- client.removeQueries({queryKey:["editorial-article"],type:"inactive"});
- await refresh();
-}}/>}
+        {canTrash && inTrash && (
+          <TrashActions
+            busy={rows.isFetching || restore.isPending || !rows.data?.rows.length}
+            selection={(rows.data?.rows ?? [])
+              .filter((row) => selected.includes(String(row["id"])))
+              .map((row) => ({ id: String(row["id"]), version: String(row["updated_at"]) }))}
+            onComplete={async () => {
+              setSelected([]);
+              client.removeQueries({ queryKey: ["editorial-article"], type: "inactive" });
+              await refresh();
+            }}
+          />
+        )}
         {canEdit && table === "articles" && (
           <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
             <label>
@@ -679,7 +705,7 @@ if(table!=="contact_messages")notifyPublicationChange();
                         )}
                         {table === "articles" && (
                           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                            {(canEdit||(canTrash&&inTrash)) && (
+                            {(canEdit || (canTrash && inTrash)) && (
                               <input
                                 type="checkbox"
                                 aria-label={label + " Select"}

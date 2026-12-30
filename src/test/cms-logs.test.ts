@@ -34,8 +34,15 @@ describe("Audit cleanup", () => {
     );
     expect(getAdmin).not.toHaveBeenCalled();
   });
-it("lets an active Super Admin invoke the atomic cleanup",async()=>{
-const rpc=vi.fn().mockResolvedValue({data:5,error:null});
-expect(await clearAuditHistory(staffClient("super_admin"),"staff",async()=>({rpc} as unknown as SupabaseClient<Database>))).toEqual({deleted:5});
-expect(rpc).toHaveBeenCalledExactlyOnceWith("hj_clear_audit",{_actor:"staff"});
-});});
+  it("lets an active Super Admin invoke the atomic cleanup", async () => {
+    const rpc = vi.fn().mockResolvedValue({ data: 5, error: null });
+    expect(
+      await clearAuditHistory(
+        staffClient("super_admin"),
+        "staff",
+        async () => ({ rpc }) as unknown as SupabaseClient<Database>,
+      ),
+    ).toEqual({ deleted: 5 });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("hj_clear_audit", { _actor: "staff" });
+  });
+});

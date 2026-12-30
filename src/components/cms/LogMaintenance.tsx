@@ -45,19 +45,22 @@ export function LogMaintenance() {
                 : `${logs.data?.count ?? 0} saved entries`}
           </p>
         </div>
-        {logs.data?.canClear&&<Button
-          variant="outline"
-          disabled={!logs.data?.count || clear.isPending}
-          onClick={() => {
-            clear.reset();
-            setOpen(true);
-          }}
-        >
-          <Trash2 /> Clear logs
-        </Button>}
+        {logs.data?.canClear && (
+          <Button
+            variant="outline"
+            disabled={!logs.data?.count || clear.isPending}
+            onClick={() => {
+              clear.reset();
+              setOpen(true);
+            }}
+          >
+            <Trash2 /> Clear logs
+          </Button>
+        )}
       </div>
       <p className="mt-3 text-sm text-muted-foreground">
-        Only a Super Admin can clear history. A record of the cleanup remains. Articles, staff, messages and analytics are kept.
+        Only a Super Admin can clear history. A record of the cleanup remains. Articles, staff,
+        messages and analytics are kept.
       </p>
       {message && (
         <p role="status" className="mt-3 text-sm">

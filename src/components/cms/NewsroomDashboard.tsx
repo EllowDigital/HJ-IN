@@ -1,5 +1,5 @@
-import type {getStaffAccess} from "@/lib/cms/access.functions";
-import {useQueryClient} from "@tanstack/react-query";
+import type { getStaffAccess } from "@/lib/cms/access.functions";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -22,17 +22,36 @@ import { ArticleStatusBadge, CMSPanel, CMSEmptyState } from "./WorkspaceUI";
 
 export default function NewsroomDashboard() {
   const fetch = useServerFn(dashboardData);
-const access=useQueryClient().getQueryData<Awaited<ReturnType<typeof getStaffAccess>>>(["staff-access"]);
+  const access = useQueryClient().getQueryData<Awaited<ReturnType<typeof getStaffAccess>>>([
+    "staff-access",
+  ]);
   const dashboard = useQuery({ queryKey: ["cms-dashboard"], queryFn: () => fetch(), retry: false });
   const data = dashboard.data;
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <div>
-          {access&&<Link to="/admin/profile" className="mb-2 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary">
-{access.profile.photo&&<img alt="" width={32} height={32} className="size-8 rounded-full object-cover" src={access.profile.photo}/>}
-<span className="break-words">{access.profile.full_name} · {access.profile.designation||access.role.replaceAll("_"," ")}</span></Link>}
-<h1 className="text-3xl font-semibold">Newsroom overview</h1>
+          {access && (
+            <Link
+              to="/admin/profile"
+              className="mb-2 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary"
+            >
+              {access.profile.photo && (
+                <img
+                  alt=""
+                  width={32}
+                  height={32}
+                  className="size-8 rounded-full object-cover"
+                  src={access.profile.photo}
+                />
+              )}
+              <span className="break-words">
+                {access.profile.full_name} ·{" "}
+                {access.profile.designation || access.role.replaceAll("_", " ")}
+              </span>
+            </Link>
+          )}
+          <h1 className="text-3xl font-semibold">Newsroom overview</h1>
           <p className="mt-1.5 text-sm text-muted-foreground">
             {new Intl.DateTimeFormat("en-IN", {
               weekday: "long",
@@ -108,7 +127,7 @@ const access=useQueryClient().getQueryData<Awaited<ReturnType<typeof getStaffAcc
             </section>
             <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.8fr)_minmax(275px,1fr)]">
               <CMSPanel
-                title={data.role==="journalist"?"My recent stories":"Recently updated"}
+                title={data.role === "journalist" ? "My recent stories" : "Recently updated"}
                 actions={
                   <Link
                     to="/admin/articles"
@@ -220,10 +239,16 @@ const access=useQueryClient().getQueryData<Awaited<ReturnType<typeof getStaffAcc
                       {data.activity.map((a) => (
                         <div key={a.id} className="py-3 first:pt-0 last:pb-0">
                           <p className="text-xs font-medium capitalize">
-                            {a.profiles?.full_name||"System"} · {a.action.replaceAll("_", " ")} · {a.entity_type.replaceAll("_", " ")}
+                            {a.profiles?.full_name || "System"} · {a.action.replaceAll("_", " ")} ·{" "}
+                            {a.entity_type.replaceAll("_", " ")}
                           </p>
                           <p className="mt-1 text-[11px] text-muted-foreground">
-                            {a.changed_fields?.length? a.changed_fields.map(name=>name.replaceAll("_"," ")).join(", ")+" · ":""}{new Date(a.created_at).toLocaleString("en-IN")}
+                            {a.changed_fields?.length
+                              ? a.changed_fields
+                                  .map((name) => name.replaceAll("_", " "))
+                                  .join(", ") + " · "
+                              : ""}
+                            {new Date(a.created_at).toLocaleString("en-IN")}
                           </p>
                         </div>
                       ))}

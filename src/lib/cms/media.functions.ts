@@ -12,8 +12,8 @@ import {
   verifyUploadPreset,
   mediaDeliveryUrl,
 } from "./cloudinary.server";
-import {removeFile} from "./cleanup.server";
-import { canAdminister,validateMedia } from "./permissions";
+import { removeFile } from "./cleanup.server";
+import { canAdminister, validateMedia } from "./permissions";
 import { uploadPresets } from "./media";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import type { Json } from "@/integrations/supabase/types";
@@ -272,20 +272,31 @@ export const updateMediaMetadata = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-
-export const pendingMedia=createServerFn({method:"GET"}).middleware([requireSupabaseAuth])
-.handler(async({context})=>{
- await requireStaff(context.supabase,context.userId,true);
- setResponseHeader("Cache-Control","private, no-store");
- const {data,error}=await context.supabase.from("media_assets").select("id,status,cloudinary_public_id,format").in("status",["deleting","deleted"]).order("status",{ascending:false}).order("updated_at",{ascending:false}).limit(100);
- if(error)throw new Error("Unable to check incomplete deletions.");
- return data.map(row=>({id:row.id,legacy:row.status==="deleted",name:row.cloudinary_public_id.split("/").pop()+"."+row.format}));
-});
-export const deleteMedia=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
-.validator(z.object({id:z.string().uuid(),confirmed:z.literal(true)}))
-.handler(async({context,data})=>{
- await requireStaff(context.supabase,context.userId,true);
- const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
- await removeFile(supabaseAdmin,context.userId,data.id);
- return {ok:true};
-});
+export const pendingMedia = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireStaff(context.supabase, context.userId, true);
+    setResponseHeader("Cache-Control", "private, no-store");
+    const { data, error } = await context.supabase
+      .from("media_assets")
+      .select("id,status,cloudinary_public_id,format")
+      .in("status", ["deleting", "deleted"])
+      .order("status", { ascending: false })
+      .order("updated_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error("Unable to check incomplete deletions.");
+    return data.map((row) => ({
+      id: row.id,
+      legacy: row.status === "deleted",
+      name: row.cloudinary_public_id.split("/").pop() + "." + row.format,
+    }));
+  });
+export const deleteMedia = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ id: z.string().uuid(), confirmed: z.literal(true) }))
+  .handler(async ({ context, data }) => {
+    await requireStaff(context.supabase, context.userId, true);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    await removeFile(supabaseAdmin, context.userId, data.id);
+    return { ok: true };
+  });

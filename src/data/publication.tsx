@@ -16,7 +16,7 @@ export const publishedListOptions = (data: Parameters<typeof listPublished>[0]["
     queryKey: ["published-list", data],
     queryFn: () => listPublished({ data }),
     staleTime: 10_000,
-    gcTime: typeof window==="undefined"?Infinity:180_000,
+    gcTime: typeof window === "undefined" ? Infinity : 180_000,
     retry: false,
     refetchOnWindowFocus: true,
   });

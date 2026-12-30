@@ -1,4 +1,4 @@
-import {publicPageHeaders} from "@/lib/public-cache";
+import { publicPageHeaders } from "@/lib/public-cache";
 import { searchFilters } from "@/data/public-filters";
 import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { useEffect, useState, type FormEvent } from "react";
@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { absoluteSiteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/search")({
-  headers:()=>publicPageHeaders,
+  headers: () => publicPageHeaders,
   validateSearch: searchFilters,
   loaderDeps: ({ search }) => ({
     q: String(search.q ?? ""),
@@ -69,7 +69,7 @@ function SearchPage() {
     coverage = "",
     category = "",
   } = Route.useSearch();
-  const q=String(rawTerm);
+  const q = String(rawTerm);
   const { categories } = usePublication();
   const result = Route.useLoaderData();
   const record = useServerFn(recordSearch);

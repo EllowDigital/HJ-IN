@@ -18,7 +18,7 @@ export const Route = createFileRoute("/category/$slug")({
   validateSearch: publicFilters,
   loaderDeps: ({ search }) => ({ page: search.page ?? 1, ...cleanGeographicFilter(search) }),
   loader: async ({ params, context, deps }) => {
-    if(params.slug.length>300)throw notFound();
+    if (params.slug.length > 300) throw notFound();
     const [publication, result] = await Promise.all([
       context.queryClient.fetchQuery(publicationOptions()),
       context.queryClient.fetchQuery(

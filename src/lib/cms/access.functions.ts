@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import {profileColumns,withPhotos,type StaffProfile} from "./profiles.server";
+import { profileColumns, withPhotos, type StaffProfile } from "./profiles.server";
 import { staffRoles, type StaffRole } from "./permissions";
 
 export const getStaffAccess = createServerFn({ method: "GET" })
@@ -12,7 +12,8 @@ export const getStaffAccess = createServerFn({ method: "GET" })
       context.supabase
         .from("profiles")
         .select(profileColumns)
-        .eq("id", context.userId).returns<StaffProfile[]>()
+        .eq("id", context.userId)
+        .returns<StaffProfile[]>()
         .maybeSingle(),
       context.supabase
         .from("user_roles")
@@ -24,5 +25,8 @@ export const getStaffAccess = createServerFn({ method: "GET" })
       throw new Error(
         "Your account does not have active staff access. Contact the publication administrator.",
       );
-    return { profile: (await withPhotos(context.supabase,[profile]))[0]!, role: assignment.role as StaffRole };
+    return {
+      profile: (await withPhotos(context.supabase, [profile]))[0]!,
+      role: assignment.role as StaffRole,
+    };
   });
