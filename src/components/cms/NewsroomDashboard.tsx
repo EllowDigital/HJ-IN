@@ -53,7 +53,9 @@ export default function NewsroomDashboard() {
         actions={
           <Button
             variant="outline"
-            className="cms-refresh" title="Refresh overview" aria-label="Refresh"
+            className="cms-refresh"
+            title="Refresh overview"
+            aria-label="Refresh"
             disabled={dashboard.isFetching}
             onClick={() => dashboard.refetch()}
           >
@@ -70,9 +72,7 @@ export default function NewsroomDashboard() {
           className="rounded-sm border border-destructive/30 bg-background p-4 text-sm text-destructive"
         >
           The overview could not be refreshed.{" "}
-          {data
-            ? "Your last loaded overview is still shown below."
-            : "Use Refresh to try again."}
+          {data ? "Your last loaded overview is still shown below." : "Use Refresh to try again."}
         </div>
       )}
       {dashboard.isPending ? (

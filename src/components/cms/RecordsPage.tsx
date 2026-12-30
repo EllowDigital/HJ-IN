@@ -340,8 +340,15 @@ export function RecordsPage({
   }
   const advancedActive = Boolean(extra.from || extra.to || Object.keys(geography).length);
   const [showAdvanced, setShowAdvanced] = useState(advancedActive);
-  const selectedFilterCount = [status, categoryFilter, extra.author, extra.from, extra.to,
-    extra.sort && extra.sort !== "updated", Object.keys(geography).length].filter(Boolean).length;
+  const selectedFilterCount = [
+    status,
+    categoryFilter,
+    extra.author,
+    extra.from,
+    extra.to,
+    extra.sort && extra.sort !== "updated",
+    Object.keys(geography).length,
+  ].filter(Boolean).length;
   const filtered = Boolean(
     q || status || Object.keys(extra).length || categoryFilter || Object.keys(geography).length,
   );
@@ -414,7 +421,11 @@ export function RecordsPage({
               type="button"
               variant="outline"
               title="Filters and sorting"
-              aria-label={selectedFilterCount ? `Filters and sorting, ${selectedFilterCount} active` : "Filters and sorting"}
+              aria-label={
+                selectedFilterCount
+                  ? `Filters and sorting, ${selectedFilterCount} active`
+                  : "Filters and sorting"
+              }
               aria-controls="record-selects record-coverage"
               aria-expanded={showAdvanced}
               onClick={() => setShowAdvanced(!showAdvanced)}
@@ -486,21 +497,21 @@ export function RecordsPage({
                 </select>
               </>
             )}
-</div>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Refresh records"
-              title="Refresh records"
-              disabled={rows.isFetching}
-              onClick={() => rows.refetch()}
-            >
-              {rows.isFetching ? (
-                <Loader2 className="animate-spin motion-reduce:animate-none" />
-              ) : (
-                <RefreshCw />
-              )}
-            </Button>
+          </div>
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Refresh records"
+            title="Refresh records"
+            disabled={rows.isFetching}
+            onClick={() => rows.refetch()}
+          >
+            {rows.isFetching ? (
+              <Loader2 className="animate-spin motion-reduce:animate-none" />
+            ) : (
+              <RefreshCw />
+            )}
+          </Button>
         </div>
         <div className="record-summary">
           {canEdit && table === "articles" && (
@@ -788,7 +799,12 @@ export function RecordsPage({
                                 {label}
                               </Link>
                             ) : (
-                              <p className="record-name font-semibold" lang={table === "contact_messages" ? undefined : "hi"}>{label}</p>
+                              <p
+                                className="record-name font-semibold"
+                                lang={table === "contact_messages" ? undefined : "hi"}
+                              >
+                                {label}
+                              </p>
                             )}
                             {table === "categories" && Boolean(row["parent_id"]) && (
                               <p className="mt-1 text-xs text-muted-foreground">Subcategory</p>
@@ -872,7 +888,7 @@ export function RecordsPage({
                         <div className="record-actions">
                           {table === "articles" && (
                             <>
-                              {canEdit && !inTrash && (
+                              {canEdit && (
                                 <Button
                                   variant="ghost"
                                   className="px-2 text-primary text-xs"
@@ -1050,7 +1066,9 @@ export function RecordsPage({
               {record?.["id"] ? "Edit" : "Add"} {editable && recordNames[editable]}
             </DialogTitle>
             <DialogDescription>
-              {editable === "breaking_news" ? "Write the alert in Hindi. Start and expiry times use your local time zone." : "Write public names and descriptions in Hindi. Use lowercase Roman letters and hyphens for slugs."}
+              {editable === "breaking_news"
+                ? "Write the alert in Hindi. Start and expiry times use your local time zone."
+                : "Write public names and descriptions in Hindi. Use lowercase Roman letters and hyphens for slugs."}
             </DialogDescription>
           </DialogHeader>
           <form

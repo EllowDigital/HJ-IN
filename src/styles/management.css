@@ -228,6 +228,16 @@
     grid-column: 1/-1;
   }
 }
+@container library (23rem <= width < 30rem) {
+  .asset-card .asset-actions {
+    display: flex;
+    gap: 0;
+  }
+  .asset-card .asset-actions button[aria-label] {
+    flex: 1;
+    min-width: 2.5rem;
+  }
+}
 @container library (width < 19rem) {
   .asset-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -250,7 +260,8 @@
   justify-content: space-between;
 }
 .report-note {
-  max-width: 17rem;
+  max-width: 12rem;
+  line-height: 1.45;
 }
 .report-ranges {
   background: #f1f4f8;
@@ -356,8 +367,19 @@
   right: 0;
   transform: none;
 }
+@container chart (width < 28rem) {
+  .chart-dates:is([data-count="6"], [data-count="7"]) span:nth-child(even):not(:last-child),
+  .chart-dates[data-count="6"] span:nth-child(5) {
+    display: none;
+  }
+}
 @container chart (width < 22rem) {
   .chart-dates span:nth-child(even):not(:last-child) {
+    display: none;
+  }
+}
+@container chart (width < 17rem) {
+  .chart-dates span:not(:first-child, :last-child) {
     display: none;
   }
 }

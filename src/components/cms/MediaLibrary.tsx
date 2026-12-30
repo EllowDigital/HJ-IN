@@ -466,7 +466,12 @@ export function MediaLibrary({
     (key) => filters[key as keyof typeof filters] !== defaults[key as keyof typeof defaults],
   ).length;
   const uploadAction = (
-    <Button className="media-upload" type="button" disabled={pending} onClick={() => input.current?.click()}>
+    <Button
+      className="media-upload"
+      type="button"
+      disabled={pending}
+      onClick={() => input.current?.click()}
+    >
       <Upload />
       <span>Upload files</span>
     </Button>

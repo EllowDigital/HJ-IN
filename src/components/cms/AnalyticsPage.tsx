@@ -34,7 +34,9 @@ export function AnalyticsPage() {
         actions={
           <Button
             variant="outline"
-            className="cms-refresh" aria-label="Refresh report" title="Refresh report"
+            className="cms-refresh"
+            aria-label="Refresh report"
+            title="Refresh report"
             disabled={!validRange || stats.isFetching}
             onClick={() => stats.refetch()}
           >
