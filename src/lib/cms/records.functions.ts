@@ -302,7 +302,7 @@ export const dashboardData = createServerFn({ method: "GET" })
         const { count, error } = await context.supabase
           .from("articles")
           .select("id", { count: "exact", head: true })
-          .eq("status", status)
+          .eq("status",status).is("trashed_at",null)
           .eq("language", "hi");
         if (error) throw new Error("Dashboard unavailable.");
         return { status, count: count ?? 0 };
@@ -333,7 +333,7 @@ export const dashboardData = createServerFn({ method: "GET" })
         .from("articles")
         .select("id,title,article_number,published_at")
         .eq("language", "hi")
-        .eq("status", "published")
+        .eq("status", "published").is("trashed_at",null)
         .order("published_at", { ascending: false })
         .limit(8),
       role === "admin" || role === "super_admin"

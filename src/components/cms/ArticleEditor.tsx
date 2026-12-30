@@ -7,7 +7,7 @@ import { ShareStory } from "./ShareStory";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,7 +18,6 @@ import {
   getEditorialArticle,
   articleHistory,
   changeArticleTrash,
-  editorialMedia,
 } from "@/lib/cms/articles.functions";
 import { MediaPicker } from "./MediaPicker";
 import { getStaffAccess } from "@/lib/cms/access.functions";
@@ -56,7 +55,6 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
   const [seoPending, setSeoPending] = useState(false),
     [seoError, setSeoError] = useState(""),
     [suggestions, setSuggestions] = useState<Awaited<ReturnType<typeof suggestSeo>> | null>(null);
-  const mediaFn = useServerFn(editorialMedia);
   const optionsFn = useServerFn(articleOptions),
     saveFn = useServerFn(saveArticle),
     getFn = useServerFn(getEditorialArticle),
@@ -166,7 +164,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     setSocialMedia(a.social_media_id);
     setDirty(false);
     setSchedule("");
-    setFeaturedUrl("");
+    setFeaturedUrl(loaded.data.featuredUrl??"");
+    setVideoUrl(loaded.data.videoUrl??"");
     setTags(loaded.data.tags);
     const body = a.content as { blocks?: JSONContent[] };
     setContent({ type: "doc", content: body.blocks ?? [] });
@@ -175,34 +174,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
       setSchedule(date.toISOString().slice(0, 16));
     }
-    const mediaIds = validateImageIds(body.blocks ?? []);
-    if (a.featured_media_id) mediaIds.push(a.featured_media_id);
-    const movie = loaded.data.videoId;
-    if (movie) mediaIds.push(movie);
-    if (mediaIds.length)
-      void mediaFn({ data: { ids: [...new Set(mediaIds)] } })
-        .then((assets) => {
-          if (editCount.current) return;
-          setVideoUrl(assets.find((x) => x.id === movie)?.url ?? "");
-          setFeaturedUrl(assets.find((x) => x.id === a.featured_media_id)?.url ?? "");
-          const replace = (node: JSONContent): JSONContent => ({
-            ...node,
-            ...(node.type === "image"
-              ? {
-                  attrs: {
-                    ...node.attrs,
-                    src:
-                      assets.find((x) => x.id === node.attrs?.["mediaId"])?.url ??
-                      node.attrs?.["src"],
-                  },
-                }
-              : {}),
-            ...(node.content ? { content: node.content.map(replace) } : {}),
-          });
-          setContent({ type: "doc", content: (body.blocks ?? []).map(replace) });
-        })
-        .catch(() => setMessage("Some images could not be loaded."));
-  }, [loaded.data,loaded.isFetching,loaded.error,initialized, mediaFn]);
+  }, [loaded.data, loaded.isFetching, loaded.error, initialized]);
 
   const saving = useRef(false);
   async function save(next: Status, automatic = false) {
@@ -328,6 +300,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         /* optional */
       }
   }, [articleId, access.data]);
+  const plain=useMemo(()=>bodyText(content.content??[]),[content]);
   const mayPublish = access.data && access.data.role !== "journalist";
   if (removed)
     return (
@@ -349,7 +322,6 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     return <p role="alert">Article unavailable. Check your permissions.</p>;
   const data = options.data;
   const context = { title, number };
-  const plain = bodyText(content.content ?? []);
   const box = "cms-panel editor-section grid min-w-0 gap-5 p-4 sm:p-6";
   const suggestedTitle = title.slice(0, 60);
   const suggestedDescription = (excerpt || summary || plain).trim().slice(0, 155);
@@ -396,6 +368,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
   }
   return (
     <div className="story-editor">
+      {loaded.data?.mediaUnavailable&&<p role="alert">Some media could not be previewed. Check the linked files before publishing.</p>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link to="/admin/articles" className="text-sm text-primary">
@@ -719,13 +692,13 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
               Scheduled articles publish on the first hourly run after the selected time.
             </p>
             <div className="flex flex-wrap gap-2">
-              <Button
+              {status!=="scheduled"&&<Button
                 variant="outline"
                 disabled={pending || !schedule}
                 onClick={() => save("scheduled")}
               >
                 Schedule
-              </Button>
+              </Button>}
               {id && status !== "archived" && (
                 <Button variant="outline" disabled={pending} onClick={() => save("archived")}>
                   Archive
@@ -806,7 +779,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                 void save("draft");
             }}
           >
-            {status === "published" ? "Unpublish" : "Save Draft"}
+            {status==="draft"?"Save Draft":status==="published"?"Unpublish":"Return to draft"}
           </Button>
           <Button variant="outline" onClick={() => setPreview(true)}>
             Preview
@@ -816,6 +789,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
               Submit for review
             </Button>
           )}
+          {status==="in_review"&&<Button disabled={pending} variant="outline" onClick={()=>save("in_review")}>Save in review</Button>}
+          {status==="scheduled"&&mayPublish&&<Button disabled={pending||!schedule} variant="outline" onClick={()=>save("scheduled")}>Save schedule</Button>}
           {mayPublish && (
             <Button disabled={pending} onClick={() => save("published")}>
               {status === "published" ? "Update" : "Publish"}
@@ -831,18 +806,17 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           <DialogTitle lang="hi" className="pr-8 text-3xl">
             {title || "Preview"}
           </DialogTitle>
-          <p lang="hi">{subtitle}</p>
-          <p lang="hi">{excerpt}</p>
+          {subtitle&&<p lang="hi" className="text-xl">{subtitle}</p>}
+          {excerpt&&excerpt!==subtitle&&<p lang="hi">{excerpt}</p>}
           {summary && (
             <p lang="hi" className="border-l-4 border-primary bg-secondary p-4">
               {summary}
             </p>
           )}
-          {featuredUrl && <img src={featuredUrl} alt={title} />}
-          {videoUrl && <video controls src={videoUrl} className="w-full" />}
-          <ArticleBody
+          {videoUrl?<video controls preload="metadata" poster={featuredUrl||undefined} src={videoUrl} className="aspect-video w-full" />:featuredUrl&&<img src={featuredUrl} alt={title} className="aspect-video w-full object-cover"/>}
+          <div lang="hi" className="story-body space-y-5"><ArticleBody
             blocks={(content.content ?? []) as import("@/lib/cms/content").ArticleNode[]}
-          />
+          /></div>
         </DialogContent>
       </Dialog>
     </div>
@@ -865,8 +839,8 @@ function History({ id }: { id: string }) {
     queryFn: () => history({ data: { id, page } }),
     retry: false,
   });
-  if (query.error) return <p>Revision history unavailable.</p>;
-  if (!query.data) return <p>Loading revisions…</p>;
+  if (query.error) return <p role="alert">Revision history unavailable.</p>;
+  if (!query.data) return <FormSkeleton fields={2} />;
   return (
     <div className="space-y-2 py-3">
       {!query.data.rows.length && <p>No previous versions yet.</p>}
@@ -889,12 +863,4 @@ function bodyText(nodes: JSONContent[]): string {
     .map((n) => n.text ?? bodyText(n.content ?? []))
     .join(" ")
     .trim();
-}
-function validateImageIds(nodes: JSONContent[]): string[] {
-  return nodes.flatMap((node) => [
-    ...(node.type === "image" && typeof node.attrs?.["mediaId"] === "string"
-      ? [node.attrs["mediaId"]]
-      : []),
-    ...validateImageIds(node.content ?? []),
-  ]);
 }

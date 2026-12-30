@@ -67,6 +67,7 @@ export function MediaLibrary({
   const client = useQueryClient(),
     input = useRef<HTMLInputElement>(null),
     lock = useRef(false);
+  const [filtersOpen,setFiltersOpen]=useState(false);
   const [mode, setMode] = useState<Mode>("grid"),
     [page, setPage] = useState(0),
     [q, setQ] = useState(""),
@@ -101,6 +102,7 @@ export function MediaLibrary({
   });
   const info = useQuery({
     queryKey: ["media-options"],
+    enabled:filtersOpen,
     queryFn: () => options(),
     staleTime: 60000,
     retry: false,
@@ -409,7 +411,7 @@ export function MediaLibrary({
           description="Find images and videos, upload files and check where they appear."
         />
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3 border border-dashed border-primary/60 bg-secondary/30 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-primary/50 bg-background p-5">
         <div>
           <strong>Drop files here</strong>
           <p className="text-xs">Images up to 10 MB · Videos up to 50 MB and 120 seconds</p>
@@ -432,7 +434,7 @@ export function MediaLibrary({
           <Upload />
           Upload files
         </Button>
-        {pending && (
+        {pending&&!editing && (
           <progress
             className="w-full"
             aria-label="Upload progress"
@@ -491,8 +493,10 @@ export function MediaLibrary({
           </Button>
         ))}
       </div>
-      <details>
-        <summary className="cursor-pointer py-2 font-semibold">Filters</summary>
+      <details className="cms-panel px-4" onToggle={event=>setFiltersOpen(event.currentTarget.open)}>
+        <summary className="cursor-pointer py-3 font-semibold">Filters{Object.keys(defaults).some(key=>filters[key as keyof typeof filters]!==defaults[key as keyof typeof defaults])?" · Active":""}</summary>
+        {info.isFetching&&<p role="status">Loading filter options…</p>}
+        {info.error&&<p role="alert">Filter options are unavailable. <Button type="button" variant="link" onClick={()=>info.refetch()}>Retry</Button></p>}
         <div className="grid gap-3 py-3 sm:grid-cols-2 lg:grid-cols-3 [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1 [&_label]:text-sm">
           <label>
             Article ID
@@ -795,7 +799,7 @@ export function MediaLibrary({
                 Close
               </Button>
               <Button disabled={pending} type="button" onClick={saveMetadata}>
-                Save details
+                {pending?"Saving…":"Save details"}
               </Button>
             </>
           )}

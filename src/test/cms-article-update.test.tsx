@@ -23,7 +23,6 @@ vi.mock("@/lib/cms/articles.functions", () => ({
   articleOptions: calls.options,
   articleHistory: vi.fn(),
   changeArticleTrash: calls.trash,
-  editorialMedia: vi.fn(),
 }));
 vi.mock("@/lib/cms/access.functions", () => ({ getStaffAccess: calls.access }));
 vi.mock("@/lib/cms/seo-ai.functions", () => ({ suggestSeo: vi.fn() }));

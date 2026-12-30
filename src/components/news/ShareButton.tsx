@@ -71,7 +71,7 @@ export function ShareButton({
     );
 
   const item =
-    "inline-flex min-h-10 items-center gap-1.5 border border-border px-3 text-sm font-semibold transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-primary";
+    "inline-flex min-h-11 rounded-lg items-center gap-1.5 border border-border px-3 text-sm font-semibold transition-colors hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-primary";
   return (
     <div
       role="group"

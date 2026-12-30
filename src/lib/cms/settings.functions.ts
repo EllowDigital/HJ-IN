@@ -81,15 +81,12 @@ export const analyticsData = createServerFn({ method: "GET" })
       data.to < data.from
     )
       throw new Error("Choose a date range of up to 90 days.");
-    const { data: report, error } = await context.supabase.rpc("editorial_analytics", {
-      _from: data.from,
-      _to: data.to,
-    });
-    if (error) throw new Error("Analytics could not be loaded.");
-    const { data: activity, error: activityError } = await context.supabase.rpc(
-      "editorial_activity",
-      { _from: data.from, _to: data.to },
-    );
+    const range={_from:data.from,_to:data.to};
+    const [{data:report,error},{data:activity,error:activityError}]=await Promise.all([
+       context.supabase.rpc("editorial_analytics",range),
+       context.supabase.rpc("editorial_activity",range)
+    ]);
+    if(error)throw new Error("Analytics could not be loaded.");
     if (activityError) throw new Error("Activity analytics could not be loaded.");
     const totals = z.array(z.object({ activity: z.string(), count: z.number() })).parse(activity);
     const parsed = z

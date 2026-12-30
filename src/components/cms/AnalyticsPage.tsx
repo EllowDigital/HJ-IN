@@ -12,19 +12,23 @@ export function AnalyticsPage() {
   const fetch = useServerFn(analyticsData);
   const [from, setFrom] = useState(new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10)),
     [to, setTo] = useState(new Date().toISOString().slice(0, 10));
+  const days=(Date.parse(to)-Date.parse(from))/86400000;
+  const validRange=days>=0&&days<=90;
   const stats = useQuery({
+    enabled:validRange,
     queryKey: ["cms-analytics", from, to],
     queryFn: () => fetch({ data: { from, to } }),
     placeholderData: keepPreviousData,
     retry: false,
   });
+  const peak=Math.max(1,...(stats.data?.daily.map(d=>d.views)??[]));
   return (
-    <div className="max-w-5xl mx-auto w-full min-w-0 md:py-2">
+    <div className="analytics-report mx-auto w-full min-w-0 md:py-2">
       <CMSPageHeader
         title="Readership analytics"
         description="Aggregate newsroom and reader activity. No individual visitor records or search terms are stored."
         actions={
-          <Button variant="outline" disabled={stats.isFetching} onClick={() => stats.refetch()}>
+          <Button variant="outline" disabled={!validRange||stats.isFetching} onClick={() => stats.refetch()}>
             <RefreshCw
               className={stats.isFetching ? "animate-spin motion-reduce:animate-none" : ""}
             />{" "}
@@ -33,7 +37,7 @@ export function AnalyticsPage() {
         }
       />
       <div
-        className="mb-7 grid gap-4 rounded-sm border border-border bg-background p-4 sm:grid-cols-2"
+        className="cms-panel mb-6 grid gap-4 p-5 sm:grid-cols-2"
         aria-busy={stats.isFetching}
       >
         <div>
@@ -62,15 +66,15 @@ export function AnalyticsPage() {
           Choose a range of up to 90 days. Counts reflect recorded activity in this range.
         </p>
       </div>
-      {stats.error ? (
+      {!validRange?<p role="alert">Select a start and end date in order, up to 90 days apart.</p>:stats.error ? (
         <p role="alert">
           Analytics unavailable. Check permissions and choose a range of up to 90 days.
         </p>
       ) : stats.isPending ? (
         <TableSkeleton rows={5} />
       ) : (
-        <>
-          <section className="mb-7 rounded-sm border border-border bg-background p-5">
+        <div className="grid gap-5 lg:grid-cols-2 items-start" aria-busy={stats.isFetching}>
+          <section className="cms-panel p-5">
             <h2 className="mb-4 text-xl">Newsroom and reader activity</h2>
             {(
               [
@@ -87,20 +91,20 @@ export function AnalyticsPage() {
               </div>
             ))}
           </section>
-          <section className="rounded-sm border border-border bg-background p-5">
+          <section className="cms-panel p-5">
             <h2 className="text-xl mb-4">Daily article views</h2>
             {stats.data?.daily.length ? (
-              stats.data.daily.map((d) => (
-                <div className="flex justify-between py-2" key={d.date}>
+              <div className="max-h-72 overflow-y-auto pr-2" role="region" aria-label="Daily article views" tabIndex={0}>{stats.data.daily.map((d) => (
+                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-3 items-center py-2 text-sm tabular-nums" key={d.date}>
                   <span>{d.date}</span>
-                  <strong>{d.views}</strong>
+                  <span className="h-2 rounded-full bg-secondary" aria-hidden><span className="block h-full rounded-full bg-primary" style={{width:(100*d.views/peak)+"%"}}/></span><strong>{d.views}</strong>
                 </div>
-              ))
+              ))}</div>
             ) : (
               <p className="text-muted-foreground">No recorded views in this range.</p>
             )}
           </section>
-          <section className="mt-7 rounded-sm border border-border bg-background p-5">
+          <section className="cms-panel p-5">
             <h2 className="text-xl mb-4">Most-read articles</h2>
             {!stats.data?.top.length && (
               <p className="text-sm text-muted-foreground">
@@ -117,7 +121,7 @@ export function AnalyticsPage() {
               </div>
             ))}
           </section>
-          <section className="mt-7 rounded-sm border border-border bg-background p-5">
+          <section className="cms-panel p-5">
             <h2 className="mb-4 text-xl">Popular categories</h2>
             {!stats.data?.categories.length && (
               <p className="text-sm text-muted-foreground">
@@ -131,7 +135,7 @@ export function AnalyticsPage() {
               </div>
             ))}
           </section>
-          <section className="mt-7 rounded-sm border border-border bg-background p-5">
+          <section className="cms-panel p-5">
             <h2 className="mb-4 text-xl">Publication activity</h2>
             {!stats.data?.publication.length && (
               <p className="text-sm text-muted-foreground">
@@ -145,7 +149,7 @@ export function AnalyticsPage() {
               </div>
             ))}
           </section>
-        </>
+        </div>
       )}
     </div>
   );

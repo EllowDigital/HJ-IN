@@ -1,8 +1,8 @@
 import { useEditor, useEditorState, EditorContent, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
-import { useEffect } from "react";
-import { useState } from "react";
+import { useEffect,useRef,useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { MediaLibrary } from "./MediaLibrary";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ export function RichEditor({
   uploadContext?: import("@/lib/cms/media").UploadContext;
 }) {
   const [mediaOpen, setMediaOpen] = useState(false);
+  const outgoing=useRef<JSONContent | null>(null);
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -50,7 +51,7 @@ export function RichEditor({
     immediatelyRender: false,
     shouldRerenderOnTransaction: false,
     editable: !readOnly,
-    onUpdate: ({ editor }) => onChange(editor.getJSON()),
+    onUpdate: ({ editor }) => {const next=editor.getJSON();outgoing.current=next;onChange(next);},
     editorProps: {
       attributes: {
         class: "cms-prose min-h-80 p-4 sm:p-6 outline-none",
@@ -79,10 +80,12 @@ export function RichEditor({
     editor?.setEditable(!readOnly, false);
   }, [editor, readOnly]);
   useEffect(() => {
+    if (value===outgoing.current)return;
+    outgoing.current=null;
     if (editor && JSON.stringify(editor.getJSON()) !== JSON.stringify(value))
       editor.commands.setContent(value, { emitUpdate: false });
   }, [editor, value]);
-  if (!editor) return null;
+  if (!editor) return <Skeleton className="h-80 w-full" aria-label="Loading article editor" aria-busy="true"/>;
   const tools = [
     { label: "Bold", icon: Bold, run: () => editor.chain().focus().toggleBold().run() },
     { label: "Italic", icon: Italic, run: () => editor.chain().focus().toggleItalic().run() },
@@ -119,7 +122,7 @@ export function RichEditor({
   return (
     <div className="border border-border rounded bg-background">
       {!readOnly && (
-        <div className="sticky top-16 z-10 flex flex-wrap gap-1 border-b border-border bg-background p-2">
+        <div className="editor-toolbar sm:sticky top-16 z-10 flex flex-wrap gap-1 border-b border-border bg-background p-2">
           {tools.map((tool) => (
             <Button
               key={tool.label}
@@ -170,14 +173,7 @@ export function RichEditor({
       )}
       <div className="relative">
         <EditorContent editor={editor} />
-        {!readOnly && editor.isEmpty && (
-          <span
-            className="pointer-events-none absolute left-4 top-4 text-muted-foreground sm:left-6 sm:top-6"
-            lang="hi"
-          >
-            यहां पूरी खबर लिखें
-          </span>
-        )}
+
       </div>
       <Dialog open={mediaOpen} onOpenChange={setMediaOpen}>
         <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto">
