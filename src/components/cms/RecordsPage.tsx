@@ -685,7 +685,7 @@ export function RecordsPage({
                             {Boolean(row["updated_at"]) && (
                               <span>
                                 Updated{" "}
-                                {new Date(String(row["updated_at"])).toLocaleDateString("hi-IN", {
+                                {new Date(String(row["updated_at"])).toLocaleDateString("en-IN", {
                                   day: "numeric",
                                   month: "short",
                                   year: "numeric",
