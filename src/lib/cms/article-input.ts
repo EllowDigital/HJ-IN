@@ -76,8 +76,7 @@ export const articleInputSchema = z
     const body = read(data.content.blocks);
     if (
       (body && !/[ऄ-ह]/.test(body)) ||
-      (!data.id &&
-        !body &&
+      (!body &&
         !data.video_id &&
         ["scheduled", "published", "in_review"].includes(data.status))
     )
