@@ -186,7 +186,9 @@ export function RecordsPage({
   const search = routeTerm ?? debounced;
   const client = useQueryClient();
   const [record, setRecord] = useState<Record<string, unknown> | null>(null);
-  const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null);
+  const [deleting, setDeleting] = useState<{ id: string; label: string; version: string } | null>(
+    null,
+  );
   const [error, setError] = useState("");
   const categoryOptions = useQuery({
     queryKey: ["cms-category-options"],
@@ -233,7 +235,9 @@ export function RecordsPage({
   const saveMutation = useMutation({
     mutationFn: (input: Parameters<typeof save>[0]) => save(input),
     onSuccess: async (saved) => {
-      setRecord((previous) => (previous ? { ...previous, id: saved.id } : null));
+      setRecord((previous) =>
+        previous ? { ...previous, id: saved.id, updated_at: saved.updated_at } : null,
+      );
       toast.success("Record saved.");
       await refresh();
     },
@@ -871,7 +875,11 @@ export function RecordsPage({
                                   onClick={() => {
                                     setError("");
                                     contactMutation.mutate({
-                                      data: { id, status: next as "read" | "resolved" },
+                                      data: {
+                                        id,
+                                        version: String(row["updated_at"]),
+                                        status: next as "read" | "resolved",
+                                      },
                                     });
                                   }}
                                 >
@@ -894,7 +902,7 @@ export function RecordsPage({
                               disabled={busy || rows.isPlaceholderData}
                               onClick={() => {
                                 deleteMutation.reset();
-                                setDeleting({ id, label });
+                                setDeleting({ id, label, version: String(row["updated_at"]) });
                               }}
                             >
                               <Trash2 />
@@ -1121,7 +1129,9 @@ export function RecordsPage({
               disabled={deleteMutation.isPending}
               onClick={() => {
                 if (deleting && canDelete)
-                  deleteMutation.mutate({ data: { table: table as Deletable, id: deleting.id } });
+                  deleteMutation.mutate({
+                    data: { table: table as Deletable, id: deleting.id, version: deleting.version },
+                  });
               }}
             >
               {deleteMutation.isPending ? (

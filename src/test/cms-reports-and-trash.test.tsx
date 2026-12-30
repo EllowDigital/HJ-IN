@@ -67,7 +67,7 @@ describe("Analytics", () => {
     expect(screen.getAllByRole("img")).toHaveLength(2);
     fireEvent.click(screen.getByText("Last 30 days"));
     await waitFor(() => expect(api.report).toHaveBeenCalledTimes(2));
-    const { from, to } = api.report.mock.calls[1]?.[0].data;
+    const { from, to } = api.report.mock.calls[1]![0].data;
     expect(Date.parse(to) - Date.parse(from)).toBe(29 * 86400000);
     fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "" } });
     expect(screen.getByRole("alert")).toHaveTextContent("Select a start");

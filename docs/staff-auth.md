@@ -53,3 +53,7 @@ or a password. Supabase validates the password operation independently.
 Real email delivery, inbox acceptance, role-specific invitation and signed-in
 CMS readback still need an owner-driven check. Automated mock tests are not proof
 of those external provider workflows.
+
+## Directory and access changes
+
+[Newsroom controls](newsroom-controls-release.md) covers profile editing, protected roles, the three-account limit, suspension, staff removal and Super Admin audit maintenance.

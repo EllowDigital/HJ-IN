@@ -62,10 +62,13 @@ export const listRecords = createServerFn({ method: "GET" })
         ? `id,title,slug,article_number,status,updated_at,published_at,is_breaking,is_featured,article_categories${data.category ? "!inner" : ""}(category_id),article_locations${geo ? "!inner" : ""}(country,state,district,city)`
         : ((
             {
-              categories: "id,slug,name_hi,description_hi,parent_id,is_active,display_order",
-              tags: "id,name_hi,slug,is_active",
-              authors: "id,name_hi,bio_hi,slug,is_active,designation,profile_id,avatar_media_id",
-              breaking_news: "id,text_hi,starts_at,expires_at,link,display_order,is_active",
+              categories:
+                "id,updated_at,slug,name_hi,description_hi,parent_id,is_active,display_order",
+              tags: "id,updated_at,name_hi,slug,is_active",
+              authors:
+                "id,updated_at,name_hi,bio_hi,slug,is_active,designation,profile_id,avatar_media_id",
+              breaking_news:
+                "id,updated_at,text_hi,starts_at,expires_at,link,display_order,is_active",
               media_assets: "id,resource_type,status,created_at",
               site_settings: "id,setting_key,updated_at",
             } as Record<string, string>
@@ -226,36 +229,25 @@ export const saveRecord = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const role = await requireStaff(context.supabase, context.userId);
     if (role === "journalist") throw new Error("Editorial permission required.");
-    const result =
-      data.table === "categories"
-        ? await context.supabase
-            .from("categories")
-            .upsert(
-              category.parse(data.record) as Database["public"]["Tables"]["categories"]["Insert"],
-            )
-            .select("id")
-            .single()
-        : data.table === "tags"
-          ? await context.supabase
-              .from("tags")
-              .upsert(tag.parse(data.record) as Database["public"]["Tables"]["tags"]["Insert"])
-              .select("id")
-              .single()
-          : data.table === "authors"
-            ? await context.supabase
-                .from("authors")
-                .upsert(
-                  author.parse(data.record) as Database["public"]["Tables"]["authors"]["Insert"],
-                )
-                .select("id")
-                .single()
-            : await context.supabase
-                .from("breaking_news")
-                .upsert(breaking.parse(data.record))
-                .select("id")
-                .single();
+    // A stale form must never recreate a deleted row. The Hindi-name trigger
+    // fills name_en on inserts and the update leaves existing translations alone.
+    const parsed = { categories: category, tags: tag, authors: author, breaking_news: breaking }[
+      data.table
+    ].parse(data.record);
+    const table = context.supabase.from(data.table);
+    const existing = data.record["id"] !== undefined;
+    const { id, ...changes } = parsed;
+    const write = existing
+      ? table
+          .update(changes)
+          .eq("id", id)
+          .eq("updated_at", z.string().datetime({ offset: true }).parse(data.record["updated_at"]))
+      : table.insert(parsed as Database["public"]["Tables"][typeof data.table]["Insert"]);
+    const result = await write.select("id,updated_at").maybeSingle();
     if (result.error)
       throw new Error("Could not save. Check unique slugs, dates and linked records.");
+    if (!result.data)
+      throw new Error("The record changed or was removed. Reopen it before saving again.");
     return result.data;
   });
 export const deleteRecord = createServerFn({ method: "POST" })
@@ -264,31 +256,47 @@ export const deleteRecord = createServerFn({ method: "POST" })
     z.object({
       table: z.enum(["categories", "tags", "authors", "breaking_news", "contact_messages"]),
       id: z.string().uuid(),
+      version: z.string().datetime({ offset: true }),
     }),
   )
   .handler(async ({ data, context }) => {
-    await requireStaff(context.supabase, context.userId, data.table === "contact_messages");
+    const role = await requireStaff(
+      context.supabase,
+      context.userId,
+      data.table === "contact_messages",
+    );
+    if (role === "journalist") throw new Error("Editorial permission required.");
     const { error, data: deleted } = await context.supabase
       .from(data.table)
       .delete()
       .eq("id", data.id)
+      .eq("updated_at", data.version)
       .select("id");
     if (error || !deleted?.length)
       throw new Error(
-        "This record could not be deleted. Check permissions and remove its references first.",
+        "This record could not be deleted. Refresh the record and check permissions and linked references.",
       );
     return { ok: true };
   });
 export const updateContact = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ id: z.string().uuid(), status: z.enum(["read", "resolved", "spam"]) }))
+  .validator(
+    z.object({
+      id: z.string().uuid(),
+      version: z.string().datetime({ offset: true }),
+      status: z.enum(["read", "resolved", "spam"]),
+    }),
+  )
   .handler(async ({ data, context }) => {
     await requireStaff(context.supabase, context.userId, true);
-    const { error } = await context.supabase
+    const { data: updated, error } = await context.supabase
       .from("contact_messages")
       .update({ status: data.status })
-      .eq("id", data.id);
-    if (error) throw new Error("Could not update message.");
+      .eq("id", data.id)
+      .eq("updated_at", data.version)
+      .select("id")
+      .maybeSingle();
+    if (error || !updated) throw new Error("Message unavailable or changed. Refresh the inbox.");
     return { ok: true };
   });
 export const dashboardData = createServerFn({ method: "GET" })

@@ -1,3 +1,5 @@
+import { notifyPublicationChange } from "@/lib/public-cache";
+import { useBlocker } from "@tanstack/react-router";
 import { FormSkeleton } from "@/components/loading/Loaders";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -31,19 +33,21 @@ export function SettingsPage() {
     queryFn: () => get(),
     retry: false,
     refetchOnWindowFocus: false,
-    refetchOnMount: false,
+    refetchOnMount: "always",
   });
   const [value, setValue] = useState<Settings | null>(null),
     [message, setMessage] = useState("");
   useEffect(() => {
-    if (query.data) setValue((previous) => previous ?? query.data);
-  }, [query.data]);
+    if (query.data && !query.isFetching) setValue((previous) => previous ?? query.data);
+  }, [query.data, query.isFetching]);
   const mutation = useMutation({
     mutationFn: (input: Parameters<typeof save>[0]) => save(input),
-    onSuccess: async (_, variables) => {
-      client.setQueryData(["publication-settings"], variables.data);
+    onSuccess: async (saved) => {
+      setValue(saved);
+      client.setQueryData(["publication-settings"], saved);
+      notifyPublicationChange();
       await Promise.all(
-        ["published-news", "published-list", "story"].map((key) =>
+        ["published-news", "published-list", "story", "cms-media", "cms-dashboard"].map((key) =>
           client.invalidateQueries({ queryKey: [key] }),
         ),
       );
@@ -53,6 +57,10 @@ export function SettingsPage() {
   const dirty = Boolean(
     value && query.data && JSON.stringify(value) !== JSON.stringify(query.data),
   );
+  useBlocker({
+    shouldBlockFn: () => dirty && !window.confirm("Discard unsaved settings changes?"),
+    enableBeforeUnload: dirty,
+  });
   function field(
     key:
       | "name_hi"

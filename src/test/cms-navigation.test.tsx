@@ -73,7 +73,10 @@ describe("CMS list navigation", () => {
 
   it("keeps existing records while the next search is pending", async () => {
     const client = new QueryClient();
-    calls.list.mockResolvedValueOnce({ rows: [{ id: "one", name_hi: "Local desk" }], count: 1 });
+    calls.list.mockResolvedValueOnce({
+      rows: [{ id: "one", updated_at: "shown", name_hi: "Local desk" }],
+      count: 1,
+    });
     render(wrap(client));
     await screen.findByText("Local desk");
     calls.list.mockImplementation(() => new Promise(() => {}));
@@ -87,7 +90,10 @@ describe("CMS list navigation", () => {
 
   it("never reuses category records for the tags section", async () => {
     const client = new QueryClient();
-    calls.list.mockResolvedValueOnce({ rows: [{ id: "one", name_hi: "Local desk" }], count: 1 });
+    calls.list.mockResolvedValueOnce({
+      rows: [{ id: "one", updated_at: "shown", name_hi: "Local desk" }],
+      count: 1,
+    });
     const view = render(wrap(client));
     await screen.findByText("Local desk");
     calls.list.mockImplementation(() => new Promise(() => {}));
@@ -118,7 +124,9 @@ describe("CMS list navigation", () => {
 
   it("shows contact-update failures and allows a retry without losing the message", async () => {
     calls.list.mockResolvedValue({
-      rows: [{ id: "message-one", subject: "Reader enquiry", status: "new" }],
+      rows: [
+        { id: "message-one", subject: "Reader enquiry", updated_at: "current", status: "new" },
+      ],
       count: 1,
     });
     calls.update.mockRejectedValueOnce(new Error("Message update failed."));
@@ -134,13 +142,15 @@ describe("CMS list navigation", () => {
     calls.update.mockResolvedValueOnce({ ok: true });
     fireEvent.click(screen.getByRole("button", { name: "Mark read" }));
     await waitFor(() => expect(calls.update).toHaveBeenCalledTimes(2));
-    expect(calls.update).toHaveBeenLastCalledWith({ data: { id: "message-one", status: "read" } });
+    expect(calls.update).toHaveBeenLastCalledWith({
+      data: { id: "message-one", version: "current", status: "read" },
+    });
   });
 
   it("keeps the new tag open, reuses its saved ID and preserves a failed second edit", async () => {
     calls.list.mockResolvedValue({ rows: [], count: 0 });
     calls.save
-      .mockResolvedValueOnce({ id: "saved-tag" })
+      .mockResolvedValueOnce({ id: "saved-tag", updated_at: "returned" })
       .mockRejectedValueOnce(new Error("Tag is taken."));
     render(wrap(new QueryClient(), "tags"));
     fireEvent.click(await screen.findByRole("button", { name: "Add tags" }));
@@ -155,7 +165,10 @@ describe("CMS list navigation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save record" }));
     await screen.findByText("Tag is taken.");
     expect(field).toHaveValue("शहर");
-    expect(calls.save.mock.calls[1]?.[0].data.record.id).toBe("saved-tag");
+    expect(calls.save.mock.calls[1]?.[0].data.record).toMatchObject({
+      id: "saved-tag",
+      updated_at: "returned",
+    });
     expect(screen.getByRole("dialog")).toBeVisible();
   });
 
@@ -200,7 +213,10 @@ describe("CMS list navigation", () => {
   });
 
   it("does not delete a record until its confirmation is accepted", async () => {
-    calls.list.mockResolvedValue({ rows: [{ id: "one", name_hi: "Local desk" }], count: 1 });
+    calls.list.mockResolvedValue({
+      rows: [{ id: "one", updated_at: "shown", name_hi: "Local desk" }],
+      count: 1,
+    });
     calls.remove.mockResolvedValue({ ok: true });
     render(wrap(new QueryClient()));
     fireEvent.click(await screen.findByRole("button", { name: "Delete record" }));
@@ -211,7 +227,7 @@ describe("CMS list navigation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete permanently" }));
     await waitFor(() =>
       expect(calls.remove).toHaveBeenCalledExactlyOnceWith({
-        data: { table: "categories", id: "one" },
+        data: { table: "categories", id: "one", version: "shown" },
       }),
     );
   });

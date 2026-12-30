@@ -83,12 +83,16 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
           .in("id", ids)
       : { data: [], error: null };
     const urls = new Map<string, string>();
+    let unsigned = false;
     await Promise.all(
       (assets ?? []).map(async (asset) => {
         try {
           urls.set(asset.id, await mediaDeliveryUrl(asset));
         } catch {
-          /* Keep the article editable if a legacy resource is unavailable. */
+          // Keep a verified reference editable even when preview signing is unavailable.
+          unsigned = true;
+          if (asset.secure_url.startsWith("https://res.cloudinary.com/"))
+            urls.set(asset.id, asset.secure_url);
         }
       }),
     );
@@ -97,7 +101,7 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
       videoId,
       videoUrl: videoId ? (urls.get(videoId) ?? "") : "",
       featuredUrl: article.featured_media_id ? (urls.get(article.featured_media_id) ?? "") : "",
-      mediaUnavailable: Boolean(mediaError) || urls.size !== ids.length,
+      mediaUnavailable: unsigned || Boolean(mediaError) || urls.size !== ids.length,
       secondaryCategories: (assigned.data ?? [])
         .map((c) => c.category_id)
         .filter((id) => id !== article.category_id),

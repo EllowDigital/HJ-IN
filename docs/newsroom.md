@@ -6,6 +6,8 @@ The publication uses Hindi content and an English staff interface. The persisten
 
 The [Supabase release record](supabase-newsroom-release.md) lists the exact versioned changes. Check the target project’s applied versions before enabling this application. Keep generated types in sync. The project retains previous English rows, the original UUID relationships and compatibility columns. The public and editorial article policies restrict reads and writes to the Hindi edition. Existing settings retain the legacy address and tagline, with Hindi values available separately.
 
+See the [newsroom controls and recovery guide](newsroom-controls-release.md) for permanent deletion, permissions, media cleanup and recovery checks.
+
 The editor saves drafts after a Hindi title and primary category are available. Reopen the last saved draft in the same tab or find it in Articles. Updates require a matching version timestamp. The Delete action moves a saved story to Trash after confirmation. An active administrator can restore it as a draft from the Trash status filter. Verify it before publishing again. Restoring a draft does not reuse the story number for any other article. Scheduled publication runs hourly.
 
 If an application rollback is needed, keep the new tables, identifiers and alias mappings. Check the public edition and schedule before enabling older code. Do not roll back the database by removing rows or columns. Recover a database snapshot into a separate environment for comparison before any destructive repair.
