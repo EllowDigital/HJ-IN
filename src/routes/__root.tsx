@@ -22,8 +22,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { loadStaffClient } from "@/lib/cms/staff-client";
 import { Toaster } from "@/components/ui/sonner";
-import { RouteProgress, SplashScreen, WorkspaceSkeleton } from "@/components/loading/Loaders";
-import { trackPageView } from "@/lib/gtm";
+import { RouteProgress, WorkspaceSkeleton } from "@/components/loading/Loaders";
 
 const actionClass =
   "inline-flex min-h-11 items-center justify-center px-5 text-sm font-semibold transition-colors";
@@ -175,22 +174,8 @@ function RootShell({ children }: { children: ReactNode }) {
     <html lang={admin ? "en" : "hi"}>
       <head>
         <HeadContent />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `if(!window.__hjGtmInitialized){window.__hjGtmInitialized=true;(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!=='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','GTM-PFNQ8RV5');}`,
-          }}
-        />
       </head>
       <body>
-        <noscript>
-          <iframe
-            src="https://www.googletagmanager.com/ns.html?id=GTM-PFNQ8RV5"
-            height="0"
-            width="0"
-            style={{ display: "none", visibility: "hidden" }}
-            title="Google Tag Manager"
-          />
-        </noscript>
         {children}
         <Scripts />
       </body>
@@ -202,10 +187,6 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   const isAdmin = useAdminRoute();
-  const pageHref = useRouterState({ select: (state) => state.location.href });
-  useEffect(() => {
-    trackPageView(pageHref);
-  }, [pageHref]);
   useEffect(() => {
     if (!("BroadcastChannel" in window)) return;
     const updates = new BroadcastChannel("hj-publication");
@@ -251,7 +232,6 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SplashScreen />
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
 
       <RouteProgress admin={isAdmin} />
