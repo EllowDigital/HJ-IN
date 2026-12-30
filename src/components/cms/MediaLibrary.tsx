@@ -1,6 +1,6 @@
 import { notifyPublicationChange } from "@/lib/public-cache";
 import { GridSkeleton } from "@/components/loading/Loaders";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useWorkspaceLayout } from "@/hooks/useWorkspacePreference";
@@ -70,6 +70,14 @@ export function MediaLibrary({
 }) {
   // Keep the signed request for any file whose provider transfer already succeeded.
   // Retrying the same file completes the existing row without sending its bytes again.
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  const [editError, setEditError] = useState("");
   const pendingRequests = useRef(new Map<string, string>());
   const authorize = useServerFn(authorizeUpload),
     finalize = useServerFn(finalizeUpload),
@@ -148,13 +156,14 @@ export function MediaLibrary({
     );
   }
   async function upload(files: File[], original?: string) {
-    if (!files.length || lock.current) return;
+    if (!files.length || lock.current) return false;
     lock.current = true;
     setPending(true);
     setError("");
     setProgress(0);
     const errors: string[] = [];
     let done = 0;
+    let uploadedId: string | undefined;
     try {
       for (const [i, file] of files.entries()) {
         try {
@@ -172,7 +181,7 @@ export function MediaLibrary({
           ).join("");
           const retryId = pendingRequests.current.get(hash);
           if (retryId) {
-            await finalize({ data: { requestId: retryId } });
+            uploadedId = (await finalize({ data: { requestId: retryId } })).id;
             pendingRequests.current.delete(hash);
             done++;
             setProgress(Math.round((100 * (i + 1)) / files.length));
@@ -212,10 +221,10 @@ export function MediaLibrary({
           });
           pendingRequests.current.set(hash, auth.requestId);
           try {
-            await finalize({ data: { requestId: auth.requestId } });
+            uploadedId = (await finalize({ data: { requestId: auth.requestId } })).id;
           } catch {
             await new Promise((resolve) => setTimeout(resolve, 750));
-            await finalize({ data: { requestId: auth.requestId } });
+            uploadedId = (await finalize({ data: { requestId: auth.requestId } })).id;
           }
           pendingRequests.current.delete(hash);
           done++;
@@ -230,9 +239,28 @@ export function MediaLibrary({
         reset();
         if (!imagesOnly && !videosOnly) setType("all");
         await refresh();
-        toast.success(done + " files uploaded.");
+        toast.success(done === 1 ? "File uploaded." : done + " files uploaded.");
+        // Only a single successful upload has an unambiguous picker result.
+        if (active.current && files.length === 1 && onSelect && uploadedId) {
+          try {
+            const { url } = await preview({ data: { id: uploadedId } });
+            if (active.current)
+              onSelect({
+                id: uploadedId,
+                url,
+                resource_type: files[0]!.type.startsWith("video/") ? "video" : "image",
+                alt_text_hi: null,
+                caption_hi: null,
+                credit: null,
+              });
+          } catch {
+            setError("Uploaded successfully. Select the file from the library to continue.");
+            return true;
+          }
+        }
       }
       setError(errors.join(" · "));
+      return done === files.length;
     } finally {
       lock.current = false;
       setPending(false);
@@ -241,12 +269,13 @@ export function MediaLibrary({
   }
   async function saveMetadata() {
     if (!editing || pending) return;
+    setEditError("");
     if (
       [editing.title, editing.caption_hi, editing.alt_text_hi].some(
         (v) => v?.trim() && !/[ऀ-ॿ]/.test(v),
       )
     ) {
-      toast.error("Use Hindi for the image title, caption and alt text.");
+      setEditError("Use Hindi for the image title, caption and alt text.");
       return;
     }
     setPending(true);
@@ -262,16 +291,12 @@ export function MediaLibrary({
           credit: editing.credit ?? "",
         },
       });
-      setEditing((current) =>
-        current?.id === editing.id && current.filename === editing.filename
-          ? { ...current, filename }
-          : current,
-      );
+      setEditing(null);
       setSelected([]);
-      await refresh();
       toast.success("Media details saved.");
+      await refresh();
     } catch {
-      toast.error("Check the filename and your editing permissions.");
+      setEditError("Check the filename and your editing permissions.");
     } finally {
       setPending(false);
     }
@@ -310,14 +335,19 @@ export function MediaLibrary({
     }
   }
   async function open(a: Asset, action: "view" | "pick" | "crop") {
+    if (pending || lock.current) return;
+    lock.current = true;
     try {
       const { url } = await preview({ data: { id: a.id } });
+      if (!active.current) return;
       const asset = { ...a, url };
       if (action === "pick") onSelect?.(asset);
       else if (action === "crop") setCrop(asset);
       else setDetail(asset);
     } catch {
       toast.error("Could not open this file.");
+    } finally {
+      lock.current = false;
     }
   }
   function controls(a: Asset) {
@@ -346,7 +376,11 @@ export function MediaLibrary({
             size="icon"
             title="Edit details"
             aria-label="Edit details"
-            onClick={() => setEditing(a)}
+            disabled={busy}
+            onClick={() => {
+              setEditError("");
+              setEditing(a);
+            }}
           >
             <Pencil />
           </Button>
@@ -867,7 +901,12 @@ export function MediaLibrary({
         <DialogContent aria-describedby={undefined}>
           <DialogTitle>Edit media details</DialogTitle>
           {editing && (
-            <>
+            <fieldset className="grid min-w-0 gap-4" disabled={pending}>
+              {editError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {editError}
+                </p>
+              )}
               <Label className="grid gap-2">
                 File name (.{editing.format})
                 <Input
@@ -915,7 +954,7 @@ export function MediaLibrary({
               <Button disabled={pending} type="button" onClick={saveMetadata}>
                 {pending ? "Saving…" : "Save details"}
               </Button>
-            </>
+            </fieldset>
           )}
         </DialogContent>
       </Dialog>
@@ -924,10 +963,7 @@ export function MediaLibrary({
           url={crop.url}
           filename={crop.filename}
           onClose={() => setCrop(null)}
-          onSave={(file) => {
-            setCrop(null);
-            void upload([file], crop.original_name ?? crop.filename);
-          }}
+          onSave={(file) => upload([file], crop.original_name ?? crop.filename)}
         />
       )}
     </div>

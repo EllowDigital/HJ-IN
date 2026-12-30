@@ -883,6 +883,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                       onClick={() => {
                         setSeoTitle(suggestions.title);
                         setSeoDescription(suggestions.description);
+                        setSuggestions(null);
                         changed();
                       }}
                     >

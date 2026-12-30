@@ -10,9 +10,11 @@ export function ImageCrop({
 }: {
   url: string;
   filename: string;
-  onSave: (file: File) => void;
+  onSave: (file: File) => Promise<boolean>;
   onClose: () => void;
 }) {
+  const [saving, setSaving] = useState(false);
+  const [uploadFailed, setUploadFailed] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [image, setImage] = useState<HTMLImageElement>(),
     [error, setError] = useState(false);
@@ -60,79 +62,91 @@ export function ImageCrop({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !saving) onClose();
       }}
     >
       <DialogContent aria-describedby={undefined}>
         <DialogTitle>Crop and resize</DialogTitle>
-        <canvas
-          ref={canvas}
-          className="mx-auto max-h-[35dvh] max-w-full"
-          aria-label="Crop preview"
-        />
-        <label>
-          Aspect ratio{" "}
-          <select value={ratio} onChange={(e) => setRatio(Number(e.target.value))}>
-            <option value={0}>Original</option>
-            <option value={16 / 9}>16:9</option>
-            <option value={1}>1:1</option>
-            <option value={4 / 3}>4:3</option>
-          </select>
-        </label>
-        <label>
-          Zoom{" "}
-          <input
-            type="range"
-            min="1"
-            max="5"
-            step=".05"
-            value={zoom}
-            onChange={(e) => setZoom(Number(e.target.value))}
+        <fieldset className="grid gap-4 min-w-0" disabled={saving}>
+          <canvas
+            ref={canvas}
+            className="mx-auto max-h-[35dvh] max-w-full"
+            aria-label="Crop preview"
           />
-        </label>
-        <label>
-          Horizontal position{" "}
-          <input type="range" value={x} onChange={(e) => setX(Number(e.target.value))} />
-        </label>
-        <label>
-          Vertical position{" "}
-          <input type="range" value={y} onChange={(e) => setY(Number(e.target.value))} />
-        </label>
-        <label>
-          Maximum width in pixels{" "}
-          <input
-            type="number"
-            min="1"
-            max="1200"
-            value={width}
-            onChange={(e) => setWidth(Number(e.target.value))}
-          />
-        </label>
-        {error && (
-          <p role="alert">Could not prepare the image. Check the image delivery settings.</p>
-        )}
-        <Button
-          disabled={!image || error || width < 1 || width > 1200}
-          onClick={() =>
-            canvas.current?.toBlob(
-              (blob) => {
-                if (!blob) {
-                  setError(true);
-                  return;
-                }
-                onSave(
+          <label>
+            Aspect ratio{" "}
+            <select value={ratio} onChange={(e) => setRatio(Number(e.target.value))}>
+              <option value={0}>Original</option>
+              <option value={16 / 9}>16:9</option>
+              <option value={1}>1:1</option>
+              <option value={4 / 3}>4:3</option>
+            </select>
+          </label>
+          <label>
+            Zoom{" "}
+            <input
+              type="range"
+              min="1"
+              max="5"
+              step=".05"
+              value={zoom}
+              onChange={(e) => setZoom(Number(e.target.value))}
+            />
+          </label>
+          <label>
+            Horizontal position{" "}
+            <input type="range" value={x} onChange={(e) => setX(Number(e.target.value))} />
+          </label>
+          <label>
+            Vertical position{" "}
+            <input type="range" value={y} onChange={(e) => setY(Number(e.target.value))} />
+          </label>
+          <label>
+            Maximum width in pixels{" "}
+            <input
+              type="number"
+              min="1"
+              max="1200"
+              value={width}
+              onChange={(e) => setWidth(Number(e.target.value))}
+            />
+          </label>
+          {error && (
+            <p role="alert">Could not prepare the image. Check the image delivery settings.</p>
+          )}
+          {uploadFailed && (
+            <p role="alert">The new image could not be saved. Check the crop or retry.</p>
+          )}
+          <Button
+            type="button"
+            disabled={!image || error || width < 1 || width > 1200}
+            onClick={async () => {
+              const current = canvas.current;
+              if (!current || saving) return;
+              setSaving(true);
+              setUploadFailed(false);
+              try {
+                const blob = await new Promise<Blob | null>((resolve) =>
+                  current.toBlob(resolve, "image/webp", 0.92),
+                );
+                if (!blob) throw new Error("Could not export image.");
+                const ok = await onSave(
                   new File([blob], filename.replace(/\.[^.]+$/, "") + "-crop.webp", {
                     type: blob.type,
                   }),
                 );
-              },
-              "image/webp",
-              0.92,
-            )
-          }
-        >
-          Upload as a new image
-        </Button>
+                if (ok) onClose();
+                else setUploadFailed(true);
+              } catch {
+                setUploadFailed(true);
+              } finally {
+                setSaving(false);
+              }
+            }}
+          >
+            {saving ? "Saving image…" : "Upload as a new image"}
+          </Button>
+        </fieldset>
       </DialogContent>
     </Dialog>
   );
