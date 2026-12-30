@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireStaff } from "./staff.server";
-import { publicationSchema } from "../publication-settings";
+import { hindiPublicationFields, publicationSchema } from "../publication-settings";
 export { publicationSchema } from "../publication-settings";
 export const getSettings = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -18,7 +18,7 @@ export const getSettings = createServerFn({ method: "GET" })
     return publicationSchema.parse(
       data?.setting_value
         ? {
-            ...(data.setting_value as Record<string, unknown>),
+            ...hindiPublicationFields(data.setting_value),
             logo_media_id: data.logo_media_id,
             favicon_media_id: data.favicon_media_id,
           }
@@ -54,7 +54,14 @@ export const saveSettings = createServerFn({ method: "POST" })
     const { error } = await context.supabase.from("site_settings").upsert(
       {
         setting_key: "publication",
-        setting_value: { ...retained, ...settings },
+        setting_value: {
+          ...retained,
+          ...settings,
+          address_hi: settings.address,
+          address: retained["address"] ?? settings.address,
+          tagline_hi: settings.tagline,
+          tagline: retained["tagline"] ?? settings.tagline,
+        },
         logo_media_id,
         favicon_media_id,
       },

@@ -3,7 +3,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { placeLabel, placeKey } from "./locations";
 import { isArticleNumber } from "@/lib/share";
 import type { Article } from "./news";
-import { publicationSchema } from "@/lib/publication-settings";
+import { hindiPublicationFields, publicationSchema } from "@/lib/publication-settings";
 import { mediaDeliveryUrl } from "@/lib/cms/cloudinary.server";
 import {
   categoryDescendants,
@@ -181,7 +181,7 @@ export async function readPublication(
   if (references.error) throw new Error("मीडिया उपलब्ध नहीं है।");
   const configuration = settings.data
     ? publicationSchema.safeParse({
-        ...((settings.data.setting_value ?? {}) as Record<string, unknown>),
+        ...hindiPublicationFields(settings.data.setting_value),
         logo_media_id: settings.data.logo_media_id,
         favicon_media_id: settings.data.favicon_media_id,
       })
