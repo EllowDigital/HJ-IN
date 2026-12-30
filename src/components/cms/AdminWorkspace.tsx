@@ -120,7 +120,7 @@ export function AdminWorkspace({
   const { pathname } = useLocation();
   const client = useQueryClient();
   const { open, setOpen, compact, toggle } = useSidebar();
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => setOpen(false), [pathname, setOpen]);
   const access = useQuery({ queryKey: ["staff-access"], queryFn: () => accessFn(), retry: false });
   async function logout() {
     await client.cancelQueries();

@@ -84,6 +84,9 @@
   display: flex;
   flex-direction: column;
 }
+.asset-card > button:focus-visible {
+  outline-offset: -3px;
+}
 .asset-card > input[type="checkbox"] {
   position: absolute;
   z-index: 1;

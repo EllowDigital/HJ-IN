@@ -71,7 +71,7 @@ export default function NewsroomDashboard() {
           The overview could not be refreshed.{" "}
           {data
             ? "Your last loaded overview is still shown below."
-            : "Use Refresh overview to try again."}
+            : "Use Refresh to try again."}
         </div>
       )}
       {dashboard.isPending ? (
