@@ -2,9 +2,9 @@
 
 # Hindustan Janmat
 
-**Bilingual news publication & editorial workspace**
+**हिन्दुस्तान जनमत · Hindi news and English editorial workspace**
 
-Public news pages paired with an authenticated staff content-management system.
+आपकी खबर। आपकी आवाज़। आपका देश।
 
 ![React](https://img.shields.io/badge/React-61DAFB?style=flat-square)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square)
@@ -18,12 +18,14 @@ Public news pages paired with an authenticated staff content-management system.
 
 ## Overview
 
-- Bilingual public publication, news sections, search and location filters.
+- Hindi public news, permanent article numbers, section search and geographic filters.
 - Staff CMS for articles, media, editorial management and authorized SEO operations.
 - External Supabase for authentication and structured records; Cloudinary for media.
 - AI Gateway SEO suggestions through authorized server handlers.
 
 Only staff-published stories appear publicly. An empty database deliberately produces empty news pages, not sample reporting.
+
+See the [newsroom guide](docs/newsroom.md) for database versions, Cloudinary folder verification and recovery.
 
 ## Quick start
 
@@ -56,7 +58,7 @@ Lovable manages editor preview builds automatically. Review [package.json](packa
 | `src/routes/`, `src/router.tsx`                  | Public and protected routes, framework entry points         |
 | `src/components/news/`, `src/components/layout/` | Public article, search and navigation UI                    |
 | `src/components/cms/`, `src/components/ui/`      | Staff workspace and shared controls                         |
-| `src/data/`, `src/lib/`                          | Queries, translations, settings and submissions             |
+| `src/data/`, `src/lib/`                          | Queries, settings, sharing and submissions             |
 | `src/lib/cms/`                                   | Validation, authorization and server-side media/SEO         |
 | `src/integrations/supabase/`                     | Auth, clients and database types                            |
 | `src/generated/`, `src/routeTree.gen.ts`         | Generated declarations; do not hand-edit                    |
