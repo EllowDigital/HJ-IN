@@ -1,12 +1,12 @@
 <div align="center">
-  
-<img width="1000" height="1000" alt="image" src="https://github.com/user-attachments/assets/d364fddc-423a-4cf3-9d9c-7cb599879dae" />
 
-# Hindustan Janmat
+<img width="180" height="180" alt="Hindustan Janmat Logo" src="https://github.com/user-attachments/assets/d364fddc-423a-4cf3-9d9c-7cb599879dae" />
 
-**हिन्दुस्तान जनमत · Hindi news and English editorial workspace**
+<h1>Hindustan Janmat</h1>
 
-आपकी खबर। आपकी आवाज़। आपका देश।
+<strong>हिन्दुस्तान जनमत · Hindi news and English editorial workspace</strong>
+
+<p>आपकी खबर। आपकी आवाज़। आपका देश।</p>
 
 ![React](https://img.shields.io/badge/React-61DAFB?style=flat-square)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square)
@@ -15,7 +15,6 @@
 ![Cloudinary](https://img.shields.io/badge/Cloudinary-3448C5?style=flat-square)
 
 </div>
-
 ---
 
 ## Overview
