@@ -1,3 +1,4 @@
+import {reconcileFolder} from "./media-folder";
 import { validateMedia } from "./permissions";
 import { uploadGuard, uploadPresets } from "./media";
 export function cloudinaryConfig() {
@@ -30,6 +31,8 @@ export async function providerAsset(publicId: string, type: "image" | "video") {
   if (!response.ok) throw new Error("Cloudinary could not verify this upload.");
   const value = (await response.json()) as {
     asset_id: string;
+    asset_folder: string;
+    created_at: string;
     public_id: string;
     resource_type: string;
     type: string;
@@ -56,7 +59,13 @@ export async function providerAsset(publicId: string, type: "image" | "video") {
     value.height <= 0
   )
     throw new Error("Uploaded asset does not match the permitted format, size or duration.");
-  return value;
+  return reconcileFolder(value, (path,body)=>fetch(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(config.cloud)}${path}`,
+    {
+      headers: {Authorization: `Basic ${btoa(`${config.key}:${config.secret}`)}`},
+      ...(body ? {method:"PUT",body}:{}),
+    }
+  ));
 }
 
 export async function verifyUploadPreset(type: "image" | "video") {

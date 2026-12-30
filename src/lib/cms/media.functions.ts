@@ -1,3 +1,4 @@
+import {uploadDestination} from "./media-folder";
 import { mediaStem } from "./slug";
 import { placeKey } from "@/data/locations";
 import { createServerFn } from "@tanstack/react-start";
@@ -51,7 +52,6 @@ export const authorizeUpload = createServerFn({ method: "POST" })
       throw new Error("Choose an allowed media type and size.");
     const config = cloudinaryConfig();
     await verifyUploadPreset(data.type);
-    const folder = `hindustan-janmat/${data.purpose}`;
     const id = crypto.randomUUID();
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -66,21 +66,20 @@ export const authorizeUpload = createServerFn({ method: "POST" })
     if (existing) throw new Error("File already uploaded. Look for " + existing.filename);
     const { data: serial, error: serialError } = await supabaseAdmin.rpc("next_upload_serial");
     if (serialError || !serial) throw new Error("Could not assign a filename.");
-    const publicId = folder + "/" + mediaStem(data.title, data.number, data.kind, serial);
+    const destination = uploadDestination(mediaStem(data.title, data.number, data.kind, serial));
     const { error } = await supabaseAdmin.from("media_upload_requests").insert({
       id,
       requested_by: context.userId,
       original_name: data.original,
       content_hash: data.hash,
-      expected_public_id: publicId,
+      expected_public_id: destination.public_id,
       resource_type: data.type,
-      folder,
+      folder:destination.asset_folder,
       expires_at: new Date(Date.now() + 3600000).toISOString(),
     });
     if (error) throw new Error("Upload authorization could not be saved.");
     const params = {
-      timestamp: Math.floor(Date.now() / 1000),
-      public_id: publicId,
+      ...destination,
       type: "authenticated",
       overwrite: false,
       upload_preset: uploadPresets[data.type],
@@ -114,6 +113,11 @@ export const finalizeUpload = createServerFn({ method: "POST" })
     if (request.resource_type !== "image" && request.resource_type !== "video")
       throw new Error("Unsupported media type.");
     const asset = await providerAsset(request.expected_public_id, request.resource_type);
+    if (request.folder !== asset.asset_folder) {
+      const {error: folderError} = await supabaseAdmin.from("media_upload_requests")
+        .update({folder:asset.asset_folder}).eq("id",request.id).is("media_asset_id",null);
+      if (folderError) throw new Error("Could not record the verified upload folder. Retry finalization.");
+    }
     const { data: id, error } = await supabaseAdmin.rpc("finalize_news_upload", {
       _request: request.id,
       _actor: context.userId,
