@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireStaff } from "./staff.server";
-import { canAssignRole } from "./permissions";
+import { canAssignRole, canDeleteStaff } from "./permissions";
 import { authFailureMessage } from "./auth-recovery";
 import { privatePasswordDestination } from "./bootstrap";
 const role = z.enum(["journalist", "editor", "admin", "super_admin"]);
@@ -10,19 +10,60 @@ export const staffList = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await requireStaff(context.supabase, context.userId, true);
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("Cache-Control", "private, no-store");
     const [profiles, roles] = await Promise.all([
       context.supabase
         .from("profiles")
-        .select("*")
+        .select("id,email,full_name,is_active")
         .order("created_at", { ascending: false })
-        .limit(100),
-      context.supabase.from("user_roles").select("user_id,role").limit(100),
+        .limit(500),
+      context.supabase.from("user_roles").select("id,user_id,role,updated_at").limit(500),
     ]);
     if (profiles.error || roles.error) throw new Error("Staff could not be loaded.");
-    return profiles.data.map((p) => ({
-      ...p,
-      role: roles.data.find((r) => r.user_id === p.id)?.role ?? null,
-    }));
+    const membership = new Map(roles.data.map((row) => [row.user_id, row]));
+    return profiles.data.map((p) => {
+      const record = membership.get(p.id);
+      return {
+        ...p,
+        role: record?.role ?? null,
+        assignment: record?.id ?? null,
+        version: record?.updated_at ?? null,
+      };
+    });
+  });
+/** Delete only the workspace assignment. The profile owns historical editorial records. */
+export const deleteStaff = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      id: z.string().uuid(),
+      assignment: z.string().uuid(),
+      version: z.string().datetime({ offset: true }),
+      role,
+    }),
+  )
+  .handler(async ({ data, context }) => {
+    const actor = await requireStaff(context.supabase, context.userId, true);
+    if (!canDeleteStaff(actor, data.role, context.userId === data.id))
+      throw new Error("This staff account is protected.");
+    // Match the complete, immutable confirmation target in a single conditional DELETE.
+    // Switching IDs or submitting an older/lower role cannot delete another assignment.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: removed, error } = await supabaseAdmin
+      .from("user_roles")
+      .delete()
+      .eq("user_id", data.id)
+      .eq("id", data.assignment)
+      .eq("role", data.role)
+      .eq("updated_at", data.version)
+      .select("id")
+      .maybeSingle();
+    if (error || !removed)
+      throw new Error(
+        "Staff access changed or could not be removed. Refresh the list and try again.",
+      );
+    return { ok: true };
   });
 export const changeStaff = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

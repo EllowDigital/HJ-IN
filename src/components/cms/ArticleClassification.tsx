@@ -45,9 +45,11 @@ export function ArticleClassification({
       .includes(search.toLowerCase()),
   );
   return (
-    <section className="space-y-5 border border-border p-4 sm:p-5">
+    <section id="step-3" className="cms-panel editor-section min-w-0 space-y-5 p-4 sm:p-6">
       <div>
-        <h2 className="text-xl">3. Categories and coverage</h2>
+        <h2 className="editor-heading">
+          <span>3</span>Categories and coverage
+        </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Choose one primary category and any additional categories. Enter locations separately.
         </p>

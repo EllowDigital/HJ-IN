@@ -19,7 +19,7 @@ export function AnalyticsPage() {
     retry: false,
   });
   return (
-    <main className="max-w-5xl mx-auto w-full min-w-0 md:py-2">
+    <div className="max-w-5xl mx-auto w-full min-w-0 md:py-2">
       <CMSPageHeader
         title="Readership analytics"
         description="Aggregate newsroom and reader activity. No individual visitor records or search terms are stored."
@@ -147,6 +147,6 @@ export function AnalyticsPage() {
           </section>
         </>
       )}
-    </main>
+    </div>
   );
 }

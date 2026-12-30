@@ -29,3 +29,8 @@ export function validateMedia(type: "image" | "video", bytes: number, duration =
     (type !== "video" || duration <= mediaLimits.videoSeconds)
   );
 }
+
+/** Super admins must be demoted deliberately before their membership can be removed. */
+export function canDeleteStaff(actor: StaffRole, target: StaffRole | null, isSelf: boolean) {
+  return !!target && target !== "super_admin" && canAssignRole(actor, target, target, isSelf);
+}

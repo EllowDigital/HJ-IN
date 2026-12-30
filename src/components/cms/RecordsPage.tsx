@@ -5,7 +5,7 @@ import { getStaffAccess } from "@/lib/cms/access.functions";
 import { ShareStory } from "./ShareStory";
 import { Eye } from "lucide-react";
 import { TableSkeleton } from "@/components/loading/Loaders";
-import { useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -98,9 +98,22 @@ export function RecordsPage({
     save = useServerFn(saveRecord),
     remove = useServerFn(deleteRecord),
     update = useServerFn(updateContact);
-  const [localQ, setQ] = useState(""),
+  const [localQ, setQ] = useState(articleFilters?.q ?? ""),
     [localPage, setPage] = useState(0);
-  const q = articleFilters?.q ?? localQ;
+  const routeTerm = articleFilters?.q;
+  const q = localQ;
+  const changeFilter = useRef(onArticleFiltersChange);
+  useEffect(() => {
+    changeFilter.current = onArticleFiltersChange;
+  });
+  useEffect(() => {
+    if (routeTerm !== undefined) setQ(routeTerm);
+  }, [routeTerm]);
+  useEffect(() => {
+    if (routeTerm === undefined || q === routeTerm) return;
+    const timer = setTimeout(() => changeFilter.current?.({ q, page: 1 }), 250);
+    return () => clearTimeout(timer);
+  }, [q, routeTerm]);
   const page = articleFilters ? articleFilters.page - 1 : localPage;
   const status = articleStatuses.find((s) => s === articleFilters?.status) ?? "";
   const extra = {
@@ -145,16 +158,22 @@ export function RecordsPage({
   } | null>(null);
   const mutation = useMutation({
     mutationFn: (input: Parameters<typeof modify>[0]["data"]) => modify({ data: input }),
-    onSuccess: async (result) => {
-      setQuick(null);
+    onSuccess: async (result, input) => {
+      if (input.action === "edit" && result.version)
+        setQuick((previous) =>
+          previous?.id === input.id ? { ...previous, version: result.version! } : previous,
+        );
       setSelected([]);
-      toast.success(result.count + " articles updated.");
+      toast.success(
+        input.action === "edit" ? "Article updated." : result.count + " articles updated.",
+      );
       await refresh();
       await client.invalidateQueries({ queryKey: ["editorial-article"] });
     },
     onError: () => toast.error("Cannot save changes. Reload the page and check your permissions."),
   });
-  const search = useDebouncedValue(q);
+  const debounced = useDebouncedValue(q);
+  const search = routeTerm ?? debounced;
   const client = useQueryClient();
   const [record, setRecord] = useState<Record<string, unknown> | null>(null);
   const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null);
@@ -162,9 +181,7 @@ export function RecordsPage({
   const categoryOptions = useQuery({
     queryKey: ["cms-category-options"],
     queryFn: () => categoryFn(),
-    enabled:
-      (table === "articles" && Boolean(articleFilters)) ||
-      (table === "categories" && Boolean(record)),
+    enabled: table === "categories" && Boolean(record),
     retry: false,
   });
   const categoryFilter = articleFilters?.category ?? "";
@@ -194,21 +211,20 @@ export function RecordsPage({
     retry: false,
   });
   async function refresh() {
-    await Promise.all([
-      client.invalidateQueries({ queryKey: ["cms-records", table] }),
-      client.invalidateQueries({ queryKey: ["cms-dashboard"] }),
-      client.invalidateQueries({ queryKey: ["article-options"] }),
-      client.invalidateQueries({ queryKey: ["cms-category-options"] }),
-      client.invalidateQueries({ queryKey: ["published-news"] }),
-      client.invalidateQueries({ queryKey: ["published-list"] }),
-    ]);
+    const keys: string[][] = [["cms-records", table], ["cms-dashboard"]];
+    if (table !== "contact_messages")
+      keys.push(["published-news"], ["published-list"], ["search-suggestions"], ["story"]);
+    if (["tags", "authors", "categories"].includes(table)) keys.push(["article-options"]);
+    if (table === "categories") keys.push(["cms-category-options"], ["media-options"]);
+    if (table === "articles") keys.push(["cms-media"], ["article-history"]);
+    await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
   }
   const saveMutation = useMutation({
     mutationFn: (input: Parameters<typeof save>[0]) => save(input),
-    onSuccess: async () => {
-      setRecord(null);
-      await refresh();
+    onSuccess: async (saved) => {
+      setRecord((previous) => (previous ? { ...previous, id: saved.id } : null));
       toast.success("Record saved.");
+      await refresh();
     },
   });
   const deleteMutation = useMutation({
@@ -276,11 +292,8 @@ export function RecordsPage({
     else setPage(next);
   }
   function changeSearch(value: string) {
-    if (onArticleFiltersChange) onArticleFiltersChange({ q: value, page: 1 });
-    else {
-      setQ(value);
-      setPage(0);
-    }
+    setQ(value);
+    if (!onArticleFiltersChange) setPage(0);
   }
   const scope = JSON.stringify([page, q, status, extra, categoryFilter, geography]);
   const [lastScope, setLastScope] = useState(scope);
@@ -292,7 +305,7 @@ export function RecordsPage({
     q || status || Object.keys(extra).length || categoryFilter || Object.keys(geography).length,
   );
   return (
-    <div className="mx-auto w-full min-w-0 max-w-6xl md:py-2">
+    <div className="mx-auto w-full min-w-0">
       <CMSPageHeader
         title={title}
         description={descriptions[table] ?? "Manage your publication records."}
@@ -318,17 +331,17 @@ export function RecordsPage({
           ) : undefined
         }
       />
-      <section
-        className="overflow-hidden rounded-sm border border-border bg-background"
-        aria-label={`${title} list`}
-      >
+      <section className="cms-panel record-list" aria-label={`${title} list`}>
         <div className="grid gap-3 border-b border-border p-4 xl:grid-cols-[minmax(14rem,1fr)_2fr]">
           <div className="relative min-w-0 sm:max-w-md">
             <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" />
             <Input
               aria-label={`Search ${title}`}
-              placeholder={`Search ${title.toLowerCase()}…`}
+              placeholder={
+                articleFilters ? "Search by headline or ID…" : `Search ${title.toLowerCase()}…`
+              }
               value={q}
+              maxLength={120}
               onChange={(e) => changeSearch(e.target.value)}
               className="pl-9"
             />
@@ -343,9 +356,9 @@ export function RecordsPage({
                   onChange={(e) => onArticleFiltersChange({ category: e.target.value, page: 1 })}
                 >
                   <option value="">All categories</option>
-                  {categoryOptions.data?.map((c) => (
+                  {choices?.categories.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {categoryPath(categoryOptions.data ?? [], c.id)}
+                      {categoryPath(choices?.categories ?? [], c.id)}
                     </option>
                   ))}
                 </select>
@@ -529,7 +542,10 @@ export function RecordsPage({
         <Dialog
           open={Boolean(quick)}
           onOpenChange={(o) => {
-            if (!o) setQuick(null);
+            if (!o && !mutation.isPending) {
+              setQuick(null);
+              mutation.reset();
+            }
           }}
         >
           <DialogContent aria-describedby={undefined}>
@@ -562,12 +578,29 @@ export function RecordsPage({
                   />{" "}
                   Breaking news
                 </label>
-                <Button
-                  disabled={mutation.isPending || !/[ऀ-ॿ]/.test(quick.title)}
-                  onClick={() => mutation.mutate({ action: "edit", ...quick })}
-                >
-                  Save changes
-                </Button>
+                {mutation.isError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    Reload the latest version and check your permissions.
+                  </p>
+                )}
+                <DialogFooter>
+                  <Button
+                    variant="outline"
+                    disabled={mutation.isPending}
+                    onClick={() => {
+                      setQuick(null);
+                      mutation.reset();
+                    }}
+                  >
+                    Close
+                  </Button>
+                  <Button
+                    disabled={mutation.isPending || !/[ऄ-ह]/.test(quick.title)}
+                    onClick={() => mutation.mutate({ action: "edit", ...quick })}
+                  >
+                    {mutation.isPending ? "Saving…" : "Save changes"}
+                  </Button>
+                </DialogFooter>
               </>
             )}
           </DialogContent>
@@ -992,7 +1025,7 @@ export function RecordsPage({
                 disabled={saveMutation.isPending}
                 onClick={() => setRecord(null)}
               >
-                Cancel
+                {record?.["id"] ? "Close" : "Cancel"}
               </Button>
               <Button disabled={saveMutation.isPending}>
                 {saveMutation.isPending && (

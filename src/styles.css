@@ -4,6 +4,7 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "./styles/newsroom.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -61,18 +62,18 @@
 }
 
 :root {
-  --radius: 0.125rem;
+  --radius: 0.5rem;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.22 0.012 260);
+  --foreground: #142237;
   --paper: oklch(0.975 0.006 80);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.22 0.012 260);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.22 0.012 260);
-  --primary: oklch(0.5 0.19 27);
-  --primary-deep: oklch(0.4 0.16 26);
+  --primary: #bb182d;
+  --primary-deep: #971024;
   --primary-foreground: oklch(0.99 0 0);
-  --navy: oklch(0.25 0.05 262);
+  --navy: #102138;
   --navy-foreground: oklch(0.97 0.005 260);
   --secondary: oklch(0.965 0.004 260);
   --secondary-foreground: oklch(0.25 0.05 262);
@@ -80,7 +81,7 @@
   --muted-foreground: oklch(0.48 0.015 260);
   --accent: oklch(0.96 0.02 27);
   --accent-foreground: oklch(0.4 0.16 26);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: #b4182b;
   --destructive-foreground: oklch(0.99 0 0);
   --border: oklch(0.9 0.005 260);
   --rule: oklch(0.22 0.012 260);
@@ -226,95 +227,5 @@
   @media (prefers-reduced-motion: reduce) {
     animation: none;
     width: 100%;
-  }
-}
-/* Splash hides itself even if scripts never run. */
-@keyframes splash-out {
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-@utility splash-fallback {
-  animation: splash-out 0.3s ease 2.5s forwards;
-}
-
-/* Scoped newsroom ergonomics; publication styling stays unchanged. */
-.cms-workspace,
-.cms-controls {
-  overflow-wrap: anywhere;
-  & input:not([type="checkbox"]):not([type="file"]),
-  & select,
-  & textarea {
-    min-width: 0;
-    max-width: 100%;
-    min-height: 2.75rem;
-    font-size: 1rem;
-  }
-  & button,
-  & a.inline-flex {
-    min-height: 2.75rem;
-    white-space: normal;
-  }
-  & button.w-9,
-  & a.w-9 {
-    min-width: 2.75rem;
-  }
-  & h1,
-  & h2,
-  & h3 {
-    letter-spacing: 0;
-  }
-  & button,
-  & input,
-  & select,
-  & textarea {
-    touch-action: manipulation;
-  }
-}
-.cms-workspace a:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-.cms-drawer {
-  max-height: 100dvh;
-  animation: none;
-}
-.cms-savebar {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-  & button {
-    white-space: normal;
-    height: auto;
-  }
-}
-.cms-prose {
-  overflow-wrap: anywhere;
-  line-height: 1.8;
-  & > * + * {
-    margin-top: 0.85rem;
-  }
-  & h2 {
-    font-size: 1.5rem;
-  }
-  & ul {
-    list-style: disc;
-    padding-left: 1.5rem;
-  }
-  & ol {
-    list-style: decimal;
-    padding-left: 1.5rem;
-  }
-  & blockquote {
-    border-left: 3px solid var(--primary);
-    padding-left: 1rem;
-    color: var(--muted-foreground);
-  }
-  & a {
-    color: var(--primary);
-    text-decoration: underline;
-  }
-  & img {
-    max-width: 100%;
-    height: auto;
   }
 }

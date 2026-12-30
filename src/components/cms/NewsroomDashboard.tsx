@@ -1,12 +1,21 @@
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, FileText, Image, PenSquare, RefreshCw, Eye } from "lucide-react";
+import {
+  ArrowUpRight,
+  PenSquare,
+  FileText,
+  RefreshCw,
+  Eye,
+  Clock3,
+  ClipboardCheck,
+  CheckCircle2,
+} from "lucide-react";
 import { dashboardData } from "@/lib/cms/records.functions";
 import { articleStatusLabels } from "@/lib/cms/listing";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { DashboardSkeleton } from "@/components/loading/Loaders";
 import { ArticleStatusBadge, CMSPanel, CMSEmptyState } from "./WorkspaceUI";
 
 export default function NewsroomDashboard() {
@@ -17,12 +26,15 @@ export default function NewsroomDashboard() {
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
-            Your daily briefing
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold sm:text-3xl">Newsroom dashboard</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            A clear view of your stories, publication and recent work.
+          <h1 className="text-3xl font-semibold">Newsroom overview</h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">
+            {new Intl.DateTimeFormat("en-IN", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+              timeZone: "Asia/Kolkata",
+            }).format(new Date())}
           </p>
         </div>
         <Button
@@ -32,37 +44,9 @@ export default function NewsroomDashboard() {
         >
           <RefreshCw
             className={dashboard.isFetching ? "animate-spin motion-reduce:animate-none" : ""}
-          />{" "}
-          Refresh overview
+          />
+          Refresh
         </Button>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {(
-          [
-            ["/admin/articles/new", "Write a story", "Create a Hindi news draft", PenSquare],
-            [
-              "/admin/articles",
-              "Manage articles",
-              "Review, edit and find your reporting",
-              FileText,
-            ],
-            ["/admin/media", "Media library", "Choose assets for your next story", Image],
-          ] as const
-        ).map(([to, title, description, Icon]) => (
-          <Link
-            key={to}
-            to={to}
-            preload="intent"
-            className="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-sm border border-border bg-background p-4 transition-colors hover:border-primary/40 hover:bg-accent motion-reduce:transition-none"
-          >
-            <Icon className="size-5 text-primary" />
-            <div className="min-w-0">
-              <p className="text-sm font-semibold">{title}</p>
-              <p className="mt-1 text-xs text-muted-foreground">{description}</p>
-            </div>
-            <ArrowUpRight className="size-4 text-muted-foreground" />
-          </Link>
-        ))}
       </div>
       {dashboard.error && (
         <div
@@ -76,14 +60,7 @@ export default function NewsroomDashboard() {
         </div>
       )}
       {dashboard.isPending ? (
-        <div aria-label="Loading dashboard" aria-busy="true" className="space-y-6">
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-28" />
-            ))}
-          </div>
-          <Skeleton className="h-72 w-full" />
-        </div>
+        <DashboardSkeleton />
       ) : (
         data && (
           <>
@@ -92,44 +69,40 @@ export default function NewsroomDashboard() {
               aria-busy={dashboard.isFetching}
               className="grid grid-cols-2 gap-3 xl:grid-cols-4"
             >
-              {data.counts.map((item) => (
-                <Link
-                  key={item.status}
-                  to="/admin/articles"
-                  search={{ status: item.status }}
-                  preload="intent"
-                  className="rounded-sm border border-border border-t-2 border-t-primary bg-background p-4 transition-colors hover:bg-accent motion-reduce:transition-none"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-muted-foreground">
-                      {articleStatusLabels[item.status] ?? item.status}
+              {data.counts.map((item) => {
+                const Icon = {
+                  draft: FileText,
+                  in_review: ClipboardCheck,
+                  scheduled: Clock3,
+                  published: CheckCircle2,
+                }[item.status];
+                return (
+                  <Link
+                    key={item.status}
+                    to="/admin/articles"
+                    search={{ status: item.status }}
+                    className="cms-panel count-card"
+                    data-state={item.status}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="count-symbol">
+                        <Icon size={19} />
+                      </span>
+                      <ArrowUpRight size={16} className="text-muted-foreground" />
+                    </div>
+                    <div className="mt-4 text-3xl font-semibold tabular-nums leading-none">
+                      {item.count.toLocaleString("en-IN")}
+                    </div>
+                    <span className="mt-2 block text-sm font-medium text-muted-foreground">
+                      {articleStatusLabels[item.status]}
                     </span>
-                    <ArrowUpRight className="size-3.5 text-muted-foreground" />
-                  </div>
-                  <p className="mt-3 text-3xl font-semibold tabular-nums">
-                    {item.count.toLocaleString()}
-                  </p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">View articles</p>
-                </Link>
-              ))}
+                  </Link>
+                );
+              })}
             </section>
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-y border-border py-3 text-sm">
-              <span className="inline-flex items-center gap-2">
-                <Eye className="size-4 text-muted-foreground" />
-                <strong className="tabular-nums">{data.views.toLocaleString()}</strong> article
-                views
-              </span>
-              {data.totals.map((item) => (
-                <span key={item.table}>
-                  <strong className="tabular-nums">{item.count.toLocaleString()}</strong>{" "}
-                  {item.table === "media_assets" ? "media assets" : item.table}
-                </span>
-              ))}
-            </div>
-            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(260px,1fr)]">
+            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.8fr)_minmax(275px,1fr)]">
               <CMSPanel
                 title="Recently updated"
-                description="Pick up where your newsroom left off."
                 actions={
                   <Link
                     to="/admin/articles"
@@ -149,7 +122,9 @@ export default function NewsroomDashboard() {
                           className="-mx-2 grid gap-2 rounded-sm px-2 py-4 transition-colors hover:bg-secondary sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
                         >
                           <div className="min-w-0">
-                            <p className="line-clamp-2 text-sm font-semibold">{a.title}</p>
+                            <p lang="hi" className="line-clamp-2 text-base font-semibold">
+                              {a.title}
+                            </p>
                             <p className="mt-1 text-xs text-muted-foreground">
                               Updated{" "}
                               {new Date(a.updated_at).toLocaleDateString("en-IN", {
@@ -171,7 +146,7 @@ export default function NewsroomDashboard() {
                 ) : (
                   <CMSEmptyState
                     title="Your next story starts here"
-                    description="Saved drafts and published articles will appear here. No sample reporting is included."
+                    description="Saved drafts and published articles will appear here. "
                     icon={FileText}
                     action={
                       <Button asChild>
@@ -184,6 +159,30 @@ export default function NewsroomDashboard() {
                 )}
               </CMSPanel>
               <div className="space-y-6">
+                <CMSPanel title="Publication totals">
+                  <div className="space-y-3">
+                    <p className="flex justify-between items-center gap-2">
+                      <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
+                        <Eye size={16} />
+                        Article views
+                      </span>
+                      <b className="tabular-nums">{data.views.toLocaleString("en-IN")}</b>
+                    </p>
+                    {data.totals.map((item) => (
+                      <p
+                        className="border-t pt-3 flex justify-between gap-2 items-center"
+                        key={item.table}
+                      >
+                        <span className="text-sm text-muted-foreground capitalize">
+                          {item.table === "media_assets"
+                            ? "Media assets"
+                            : item.table.replaceAll("_", " ")}
+                        </span>
+                        <b className="tabular-nums">{item.count.toLocaleString("en-IN")}</b>
+                      </p>
+                    ))}
+                  </div>
+                </CMSPanel>
                 <CMSPanel title="Recently published">
                   {data.published.length ? (
                     <div className="divide-y divide-border">
@@ -194,7 +193,9 @@ export default function NewsroomDashboard() {
                           params={{ id: a.id }}
                           className="block py-3 first:pt-0 last:pb-0 hover:text-primary"
                         >
-                          <p className="line-clamp-2 text-sm font-medium">{a.title}</p>
+                          <p lang="hi" className="line-clamp-2 text-base font-medium">
+                            {a.title}
+                          </p>
                           <p className="mt-1 text-xs text-muted-foreground">
                             #{a.article_number} · Published
                           </p>

@@ -1,41 +1,5 @@
-import { publicationName, publicationTagline } from "@/lib/brand";
-import { useEffect, useState } from "react";
 import { useHydrated, useRouterState } from "@tanstack/react-router";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
-
-/** Brand splash shown on the first full page load; hidden after hydration, with a CSS fallback. */
-export function SplashScreen() {
-  const [phase, setPhase] = useState<"show" | "fade" | "gone">("show");
-  useEffect(() => {
-    const fade = window.setTimeout(() => setPhase("fade"), 450);
-    const gone = window.setTimeout(() => setPhase("gone"), 800);
-    return () => {
-      window.clearTimeout(fade);
-      window.clearTimeout(gone);
-    };
-  }, []);
-  if (phase === "gone") return null;
-  return (
-    <div
-      role="status"
-      aria-label="हिन्दुस्तान जनमत लोड हो रहा है"
-      className={cn(
-        "splash-fallback fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background transition-opacity duration-300 motion-reduce:transition-none",
-        phase === "fade" && "pointer-events-none opacity-0",
-      )}
-    >
-      <div className="h-1 w-16 bg-primary" />
-      <p className="mt-5 font-display text-4xl font-bold text-primary sm:text-5xl">
-        {publicationName}
-      </p>
-      <p className="mt-3 text-base text-muted-foreground">{publicationTagline}</p>
-      <div className="mt-8 h-0.5 w-40 overflow-hidden bg-border">
-        <div className="loading-bar h-full w-1/3 bg-primary" />
-      </div>
-    </div>
-  );
-}
 
 /** Thin top bar while a page is loading during navigation. */
 export function RouteProgress({ admin = false }: { admin?: boolean }) {
@@ -158,7 +122,7 @@ export function WorkspaceSkeleton() {
       aria-busy="true"
       aria-label="Loading newsroom"
     >
-      <aside className="hidden space-y-3 border-r border-border bg-background p-5 lg:block">
+      <aside className="hidden space-y-3 bg-navy p-5 lg:block [&>*]:bg-white/10">
         <Skeleton className="mb-6 h-8 w-36" />
         {Array.from({ length: 9 }, (_, i) => (
           <Skeleton key={i} className="h-8 w-full" />
@@ -171,14 +135,48 @@ export function WorkspaceSkeleton() {
         </div>
         <div className="p-4 md:p-8">
           <Skeleton className="mb-6 h-8 w-56" />
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            {Array.from({ length: 5 }, (_, i) => (
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {Array.from({ length: 4 }, (_, i) => (
               <Skeleton key={i} className="h-24" />
             ))}
           </div>
           <Skeleton className="mt-6 h-64 w-full" />
         </div>
       </div>
+    </div>
+  );
+}
+
+export function DashboardSkeleton() {
+  return (
+    <div aria-label="Loading dashboard" aria-busy="true" className="space-y-6">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-40 rounded-xl" />
+        ))}
+      </div>
+      <div className="grid xl:grid-cols-3 gap-6">
+        <Skeleton className="h-96 rounded-xl xl:col-span-2" />
+        <Skeleton className="h-60 rounded-xl" />
+      </div>
+    </div>
+  );
+}
+export function ArticleSkeleton() {
+  return (
+    <div
+      aria-label="ख़बर लोड हो रही है"
+      aria-busy="true"
+      className="container-news py-8 grid gap-8 lg:grid-cols-3"
+    >
+      <div className="space-y-5 lg:col-span-2">
+        <Skeleton className="h-6 w-24" />
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-10 w-3/4" />
+        <Skeleton className="h-5 w-1/2" />
+        <Skeleton className="aspect-video" />
+      </div>
+      <Skeleton className="hidden lg:block h-96" />
     </div>
   );
 }

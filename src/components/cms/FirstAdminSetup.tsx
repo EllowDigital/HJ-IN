@@ -34,7 +34,7 @@ export function FirstAdminSetup() {
           <span className="font-sans text-xs text-muted-foreground">EDITORIAL</span>
         </Link>
       </header>
-      <main className="mx-auto w-full max-w-md px-5 pt-16 md:pt-24">
+      <main className="staff-auth">
         <section className="border-t-4 border-primary bg-background p-7">
           <ShieldCheck className="mb-5 size-7 text-primary" />
           <h1 className="text-2xl">First administrator</h1>

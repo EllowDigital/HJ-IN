@@ -27,6 +27,7 @@ export type Article = ArticleContent & {
   coverageLocations?: CoverageLocation[];
   tags: string[];
   image: string;
+  imageSmall?: string;
   imageAlt: string;
   imageCaption?: string;
   imageCredit?: string;
@@ -76,14 +77,15 @@ export const searchArticles = (q: string, source?: Article[]) => {
   );
 };
 
+const publicationDate = new Intl.DateTimeFormat("hi-IN", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  hourCycle: "h23",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
 export function formatDate(iso: string) {
-  return new Intl.DateTimeFormat("hi-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    hourCycle: "h23",
-    minute: "2-digit",
-    timeZone: "Asia/Kolkata",
-  }).format(new Date(iso));
+  return publicationDate.format(new Date(iso));
 }

@@ -117,9 +117,14 @@ export function MediaLibrary({
   }
   async function refresh() {
     await Promise.all(
-      ["cms-media", "cms-dashboard", "published-news"].map((key) =>
-        client.invalidateQueries({ queryKey: [key] }),
-      ),
+      [
+        "cms-media",
+        "cms-dashboard",
+        "published-news",
+        "published-list",
+        "story",
+        "search-suggestions",
+      ].map((key) => client.invalidateQueries({ queryKey: [key] })),
     );
   }
   async function upload(files: File[], original?: string) {
@@ -226,17 +231,22 @@ export function MediaLibrary({
     }
     setPending(true);
     try {
+      const filename = storySlug(editing.filename.replace(/\.[^.]+$/, "")) + "." + editing.format;
       await update({
         data: {
           id: editing.id,
-          filename: storySlug(editing.filename.replace(/\.[^.]+$/, "")) + "." + editing.format,
+          filename,
           title: editing.title,
           alt_text_hi: editing.alt_text_hi ?? "",
           caption_hi: editing.caption_hi ?? "",
           credit: editing.credit ?? "",
         },
       });
-      setEditing(null);
+      setEditing((current) =>
+        current?.id === editing.id && current.filename === editing.filename
+          ? { ...current, filename }
+          : current,
+      );
       setSelected([]);
       await refresh();
       toast.success("Media details saved.");
@@ -738,7 +748,7 @@ export function MediaLibrary({
       <Dialog
         open={Boolean(editing)}
         onOpenChange={(o) => {
-          if (!o) setEditing(null);
+          if (!o && !pending) setEditing(null);
         }}
       >
         <DialogContent aria-describedby={undefined}>
@@ -781,6 +791,14 @@ export function MediaLibrary({
                   />
                 </Label>
               ))}
+              <Button
+                variant="outline"
+                disabled={pending}
+                type="button"
+                onClick={() => setEditing(null)}
+              >
+                Close
+              </Button>
               <Button disabled={pending} type="button" onClick={saveMetadata}>
                 Save details
               </Button>

@@ -74,6 +74,7 @@ export async function readPublication(
   } = {},
 ) {
   const db = publicDb();
+  const home = !filter.pageSize && !filter.number;
   const pageSize = filter.pageSize ?? 100;
   const from = ((filter.page ?? 1) - 1) * pageSize;
   const categories = await db
@@ -148,18 +149,22 @@ export async function readPublication(
   const [initialArticles, authors, breaking, settings] = await Promise.all([
     articleQuery.returns<PublicationRow[]>(),
     db.from("authors").select("id,name_hi").eq("is_active", true).limit(200),
-    db
-      .from("breaking_news")
-      .select("id,text_hi,link,starts_at,expires_at,display_order")
-      .eq("is_active", true)
-      .lte("starts_at", new Date().toISOString())
-      .order("display_order")
-      .limit(20),
-    db
-      .from("site_settings")
-      .select("setting_value,logo_media_id,favicon_media_id")
-      .eq("setting_key", "publication")
-      .maybeSingle(),
+    home
+      ? db
+          .from("breaking_news")
+          .select("id,text_hi,link,starts_at,expires_at,display_order")
+          .eq("is_active", true)
+          .lte("starts_at", new Date().toISOString())
+          .order("display_order")
+          .limit(20)
+      : { data: [], error: null },
+    home
+      ? db
+          .from("site_settings")
+          .select("setting_value,logo_media_id,favicon_media_id")
+          .eq("setting_key", "publication")
+          .maybeSingle()
+      : { data: null, error: null },
   ]);
   let articles = initialArticles;
   if (initialArticles.error?.code === "PGRST103") {
@@ -208,12 +213,28 @@ export async function readPublication(
         .limit(1000)
     : { data: [], error: null };
   if (media.error) throw new Error("समाचार का मीडिया उपलब्ध नहीं है।");
-  const delivery = new Map(
-    await Promise.all(
-      (media.data ?? []).map(
-        async (a) => [a.id, await mediaDeliveryUrl(a, filter.number ? 1200 : 780)] as const,
-      ),
-    ),
+  const categoriesById = new Map(categories.data.map((c) => [c.id, c]));
+  const authorsById = new Map(authors.data.map((a) => [a.id, a.name_hi]));
+  const assets = new Map(media.data.map((a) => [a.id, a]));
+  const videos = new Map(
+    references.data
+      .filter((v) => v.purpose === "video")
+      .map((v) => [v.article_id, v.media_asset_id]),
+  );
+  const featured = new Set(articles.data.map((a) => a.featured_media_id));
+  const delivery = new Map<string, string>();
+  const thumbnails = new Map<string, string>();
+  await Promise.all(
+    media.data.map(async (asset) => {
+      const [full, small] = await Promise.all([
+        mediaDeliveryUrl(asset, filter.number ? 1200 : 780),
+        featured.has(asset.id) && asset.resource_type === "image"
+          ? mediaDeliveryUrl(asset, 400)
+          : undefined,
+      ]);
+      delivery.set(asset.id, full);
+      if (small) thumbnails.set(asset.id, small);
+    }),
   );
   function normalized(node: unknown): ArticleNode {
     if (!node || typeof node !== "object") return { type: "paragraph" };
@@ -251,15 +272,13 @@ export async function readPublication(
         : "";
   }
   const rows: Article[] = articles.data.flatMap((a) => {
-    const category = categories.data.find((c) => c.id === a.category_id);
+    const category = categoriesById.get(a.category_id ?? "");
     if (!category || !a.published_at) return [];
-    const author = authors.data.find((x) => x.id === a.author_id);
-    const image = media.data?.find((x) => x.id === a.featured_media_id);
+    const author = authorsById.get(a.author_id ?? "");
+    const image = assets.get(a.featured_media_id ?? "");
     const content = a.content as { blocks?: unknown[]; summary?: unknown };
-    const videoRef = references.data?.find((m) => m.article_id === a.id && m.purpose === "video");
-    const video = media.data?.find(
-      (m) => m.id === videoRef?.media_asset_id && m.resource_type === "video",
-    );
+    const linked = assets.get(videos.get(a.id) ?? "");
+    const video = linked?.resource_type === "video" ? linked : undefined;
     const body = (content?.blocks ?? []).map(text).filter(Boolean);
     const row: Article = {
       id: a.id,
@@ -284,7 +303,7 @@ export async function readPublication(
         ...new Set([
           category.slug,
           ...(a.article_categories ?? [])
-            .map((link) => categories.data.find((c) => c.id === link.category_id)?.slug)
+            .map((link) => categoriesById.get(link.category_id)?.slug)
             .filter((slug): slug is string => Boolean(slug)),
         ]),
       ],
@@ -292,7 +311,7 @@ export async function readPublication(
         categories.data,
         (a.article_categories ?? [{ category_id: a.category_id }]).map((link) => link.category_id),
       )
-        .map((id) => categories.data.find((c) => c.id === id)?.slug)
+        .map((id) => categoriesById.get(id)?.slug)
         .filter((slug): slug is string => Boolean(slug)),
       coverageLevel: effectiveCoverage(a.coverage_level, a.location_scope),
       coverageLocations: (a.article_locations ?? []).map((l) => ({
@@ -303,11 +322,12 @@ export async function readPublication(
       })),
       tags: [category.slug],
       image: image ? (delivery.get(image.id) ?? "") : "",
+      ...(image && thumbnails.has(image.id) ? { imageSmall: thumbnails.get(image.id)! } : {}),
       structuredBody: (content?.blocks ?? []).map(normalized),
       imageCaption: image?.caption_hi ?? "",
       imageCredit: image?.credit ?? "",
       imageAlt: image?.alt_text_hi ?? "",
-      author: author?.name_hi ?? "",
+      author: author ?? "",
       location: a.article_locations?.length
         ? coverageSummary(
             a.article_locations.map((l) => ({

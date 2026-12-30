@@ -1,4 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { CMSPageHeader, CMSPanel } from "@/components/cms/WorkspaceUI";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { updateProfile } from "@/lib/cms/staff.functions";
@@ -13,34 +15,57 @@ function Profile() {
   const { staff } = Route.useRouteContext();
   const [name, setName] = useState(staff.profile.full_name),
     [message, setMessage] = useState("");
+  const client = useQueryClient();
+  const [pending, setPending] = useState(false);
   const save = useServerFn(updateProfile);
   return (
-    <main className="max-w-xl mx-auto w-full min-w-0 md:py-2">
-      <h1 className="mb-6 text-2xl sm:text-3xl">My profile</h1>
-      <p className="mb-5 text-muted-foreground">
-        {staff.profile.email} · {staff.role}
-      </p>
-      <form
-        className="space-y-4"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          try {
-            await save({ data: { name } });
-            setMessage("Profile saved.");
-          } catch (e) {
-            setMessage(e instanceof Error ? e.message : "Save failed.");
-          }
-        }}
-      >
-        <Input
-          aria-label="Full name"
-          required
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <Button>Save profile</Button>
-        {message && <p role="status">{message}</p>}
-      </form>
-    </main>
+    <div className="max-w-2xl w-full min-w-0">
+      <CMSPageHeader title="My profile" description="Manage the name shown in the newsroom." />
+      <CMSPanel title="Account details">
+        <p className="mb-5 text-muted-foreground">
+          {staff.profile.email} · {staff.role}
+        </p>
+        <form
+          className="space-y-4"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (pending || !name.trim()) return;
+            setPending(true);
+            setMessage("");
+            try {
+              await save({ data: { name: name.trim() } });
+              client.setQueryData(["staff-access"], {
+                ...staff,
+                profile: { ...staff.profile, full_name: name.trim() },
+              });
+              void client.invalidateQueries({ queryKey: ["cms-staff"] });
+              setMessage("Profile saved.");
+            } catch (e) {
+              setMessage(e instanceof Error ? e.message : "Save failed.");
+            } finally {
+              setPending(false);
+            }
+          }}
+        >
+          <label htmlFor="profile-name" className="text-sm font-semibold">
+            Full name
+          </label>
+          <Input
+            id="profile-name"
+            maxLength={200}
+            disabled={pending}
+            aria-label="Full name"
+            required
+            value={name}
+            onChange={(e) => {
+              setMessage("");
+              setName(e.target.value);
+            }}
+          />
+          <Button disabled={pending || !name.trim()}>{pending ? "Saving…" : "Save profile"}</Button>
+          {message && <p role="status">{message}</p>}
+        </form>
+      </CMSPanel>
+    </div>
   );
 }

@@ -20,7 +20,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { supabase } from "@/integrations/supabase/public-client";
 import { Toaster } from "@/components/ui/sonner";
-import { RouteProgress, SplashScreen, WorkspaceSkeleton } from "@/components/loading/Loaders";
+import { RouteProgress, WorkspaceSkeleton } from "@/components/loading/Loaders";
 
 const actionClass =
   "inline-flex min-h-11 items-center justify-center px-5 text-sm font-semibold transition-colors";
@@ -134,7 +134,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: publicationName },
       { name: "description", content: publicationTagline },
       { name: "author", content: publicationName },
-      { name: "theme-color", content: "#af1e25" },
+      { name: "theme-color", content: "#bb182d" },
       { property: "og:site_name", content: publicationName },
       { property: "og:locale", content: "hi_IN" },
       { property: "og:type", content: "website" },
@@ -183,12 +183,17 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   useEffect(() => {
-    const { data } = supabase.auth.onAuthStateChange((event) => {
+    let previousUser: string | null | undefined;
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      const nextUser = session?.user.id ?? null;
+      const sameUser = previousUser === nextUser;
+      previousUser = nextUser;
+      if (event === "SIGNED_IN" && sameUser) return;
       if (event === "PASSWORD_RECOVERY") rememberPasswordEmail();
       if (event === "SIGNED_OUT") forgetPasswordEmail();
       if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
-      if (event === "SIGNED_OUT") queryClient.clear();
-      else queryClient.invalidateQueries();
+      if (event === "SIGNED_OUT" || !sameUser) queryClient.clear();
+      else void queryClient.invalidateQueries({ queryKey: ["staff-access"] });
       router.invalidate();
     });
     return () => data.subscription.unsubscribe();
@@ -199,18 +204,24 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
 
-      {!isAdmin && <SplashScreen />}
       <RouteProgress admin={isAdmin} />
-      {!isAdmin && <Header />}
-      <main>
-        {isAdmin ? (
-          <ClientOnly fallback={<WorkspaceSkeleton />}>
-            <Outlet />
-          </ClientOnly>
-        ) : (
+      {!isAdmin && (
+        <>
+          <a href="#news-content" className="skip-to-news">
+            मुख्य समाचार पर जाएँ
+          </a>
+          <Header />
+        </>
+      )}
+      {isAdmin ? (
+        <ClientOnly fallback={<WorkspaceSkeleton />}>
           <Outlet />
-        )}
-      </main>
+        </ClientOnly>
+      ) : (
+        <main id="news-content" tabIndex={-1}>
+          <Outlet />
+        </main>
+      )}
       {!isAdmin && <Footer />}
       <Toaster />
     </QueryClientProvider>

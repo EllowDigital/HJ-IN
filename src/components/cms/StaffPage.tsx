@@ -6,16 +6,32 @@ import {
   staffList,
   inviteStaff,
   changeStaff,
+  deleteStaff,
   sendStaffPasswordReset,
 } from "@/lib/cms/staff.functions";
 import { getStaffAccess } from "@/lib/cms/access.functions";
-import { canAssignRole, staffRoles, type StaffRole } from "@/lib/cms/permissions";
+import { canDeleteStaff, canAssignRole, staffRoles, type StaffRole } from "@/lib/cms/permissions";
 import { emailCooldownSeconds } from "@/lib/cms/auth-recovery";
-import { LoaderCircle, Mail } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { toast } from "sonner";
+import { LoaderCircle, Mail, Trash2, Search, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CMSPageHeader } from "./WorkspaceUI";
 export function StaffPage() {
+  const remove = useServerFn(deleteStaff);
+  const [deleting, setDeleting] = useState<Awaited<ReturnType<typeof staffList>>[number] | null>(
+    null,
+  );
+  const [removeError, setRemoveError] = useState("");
+  const [query, setQuery] = useState("");
   const list = useServerFn(staffList),
     invite = useServerFn(inviteStaff),
     change = useServerFn(changeStaff),
@@ -57,13 +73,44 @@ export function StaffPage() {
       queryClient.invalidateQueries({ queryKey: ["cms-dashboard"] }),
     ]);
   }
+  async function confirmDeletion() {
+    if (!deleting?.assignment || !deleting.version || !deleting.role || busyId) return;
+    setBusyId(deleting.id);
+    setRemoveError("");
+    try {
+      await remove({
+        data: {
+          id: deleting.id,
+          role: deleting.role,
+          assignment: deleting.assignment,
+          version: deleting.version,
+        },
+      });
+      setDeleting(null);
+      setMessage("");
+      toast.success("Staff access removed.");
+      await refresh();
+    } catch (error) {
+      setRemoveError(error instanceof Error ? error.message : "Could not remove staff access.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+  const team = (staff.data ?? []).filter((member) => member.role);
+  const matches = team.filter((member) =>
+    [member.full_name, member.email, member.role]
+      .join(" ")
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  const unassigned = (staff.data ?? []).filter((member) => !member.role);
   return (
-    <main className="max-w-5xl mx-auto w-full min-w-0 md:py-2">
+    <div className="max-w-5xl mx-auto w-full min-w-0 md:py-2">
       <CMSPageHeader
         title="Staff management"
         description="Invite your team, manage trusted roles and send private password reset emails."
       />
-      <div className="mb-6 rounded-sm border border-border bg-background p-4 sm:p-5">
+      <div className="cms-panel mb-6 p-4 sm:p-6">
         <h2 className="mb-1 text-lg font-semibold">Invite a team member</h2>
         <p className="mb-4 text-xs text-muted-foreground">
           Your available roles follow your administrator permissions. Passwords are set privately by
@@ -152,17 +199,38 @@ export function StaffPage() {
           <TableSkeleton rows={4} />
         </div>
       ) : (
-        <div className="mt-8 rounded-sm border border-border bg-background px-4 sm:px-5">
-          {staff.data?.map((p) => (
+        <div className="cms-panel mt-6 px-4 sm:px-6">
+          <div className="flex flex-wrap gap-4 items-center justify-between py-5 border-b">
+            <h2 className="font-semibold text-lg">Team members ({team.length})</h2>
+            <label className="relative min-w-0 w-full sm:max-w-xs">
+              <Search aria-hidden className="absolute left-3 top-3 size-4 text-muted-foreground" />
+              <Input
+                type="search"
+                aria-label="Search staff"
+                placeholder="Find a name, email or role"
+                className="pl-10"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+          </div>
+          {!matches.length && (
+            <p className="py-6 text-muted-foreground" role="status">
+              No team members found.
+            </p>
+          )}
+          {matches.map((p) => (
             <div
               key={p.id}
-              className="grid grid-cols-2 items-center gap-3 border-b border-border py-5 last:border-b-0 2xl:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto]"
+              className="grid gap-3 items-center border-b py-5 last:border-b-0 sm:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_auto_auto_auto_auto_auto]"
             >
-              <div className="col-span-2 min-w-0 2xl:col-span-1">
+              <div className="min-w-0 sm:col-span-2 2xl:col-span-1">
                 <strong className="break-words">{p.full_name || p.email}</strong>
                 <p className="truncate text-sm text-muted-foreground">{p.email}</p>
               </div>
-              <span>{p.is_active ? "Active" : "Inactive"}</span>
+              <span className="staff-state" data-active={p.is_active}>
+                {p.is_active ? "Active" : "Inactive"}
+              </span>
               <select
                 aria-label={`Role for ${p.full_name}`}
                 value={p.role ?? "journalist"}
@@ -181,6 +249,7 @@ export function StaffPage() {
                     await change({
                       data: { id: p.id, role: nextRole, active: p.is_active },
                     });
+                    toast.success("Staff role updated.");
                     await refresh();
                   } catch (e) {
                     setMessage(e instanceof Error ? e.message : "Update failed.");
@@ -218,6 +287,7 @@ export function StaffPage() {
                     await change({
                       data: { id: p.id, role: p.role ?? "journalist", active: !p.is_active },
                     });
+                    toast.success("Staff access updated.");
                     await refresh();
                   } catch (e) {
                     setMessage(e instanceof Error ? e.message : "Update failed.");
@@ -261,10 +331,97 @@ export function StaffPage() {
                 <Mail className="size-4" />
                 Send password reset
               </Button>
+              {actor &&
+                p.assignment &&
+                p.version &&
+                canDeleteStaff(actor, p.role, p.id === access.data?.profile.id) && (
+                  <Button
+                    variant="ghost"
+                    className="text-destructive hover:bg-red-50"
+                    disabled={!!busyId}
+                    aria-label={"Delete staff member " + (p.full_name || p.email)}
+                    onClick={() => {
+                      setRemoveError("");
+                      setDeleting(p);
+                    }}
+                  >
+                    <Trash2 aria-hidden />
+                    Delete staff
+                  </Button>
+                )}
             </div>
           ))}
         </div>
       )}
-    </main>
+      {actor === "super_admin" && !!unassigned.length && (
+        <details className="cms-panel mt-5 p-5">
+          <summary className="cursor-pointer font-semibold">
+            Accounts without staff access ({unassigned.length})
+          </summary>
+          {unassigned.map((p) => (
+            <div
+              className="flex flex-wrap items-center justify-between gap-3 pt-4 text-sm"
+              key={p.id}
+            >
+              <span>
+                {p.full_name} · {p.email}
+              </span>
+              <Button
+                variant="outline"
+                disabled={!!busyId || p.id === access.data?.profile.id}
+                onClick={async () => {
+                  if (!window.confirm("Grant journalist access to " + p.email + "?")) return;
+                  setBusyId(p.id);
+                  try {
+                    await change({ data: { id: p.id, role: "journalist", active: true } });
+                    await refresh();
+                    toast.success("Journalist access granted.");
+                  } catch {
+                    toast.error("Could not grant access.");
+                  } finally {
+                    setBusyId(null);
+                  }
+                }}
+              >
+                Add as journalist
+              </Button>
+            </div>
+          ))}
+        </details>
+      )}
+      <Dialog
+        open={!!deleting}
+        onOpenChange={(open) => {
+          if (!open && !busyId) setDeleting(null);
+        }}
+      >
+        <DialogContent className="cms-controls">
+          <DialogHeader>
+            <ShieldAlert className="mb-2 size-8 text-destructive" aria-hidden />
+            <DialogTitle>Delete staff member?</DialogTitle>
+            <DialogDescription>
+              This removes newsroom access for{" "}
+              <strong className="break-all">
+                {deleting?.full_name} ({deleting?.email})
+              </strong>
+              . Their account, published articles, media and activity history will be preserved.
+            </DialogDescription>
+          </DialogHeader>
+          {removeError && (
+            <p role="alert" className="text-sm text-destructive">
+              {removeError}
+            </p>
+          )}
+          <DialogFooter>
+            <Button variant="outline" disabled={!!busyId} onClick={() => setDeleting(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" disabled={!!busyId} onClick={confirmDeletion}>
+              {busyId ? "Removing…" : "Delete staff"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 }

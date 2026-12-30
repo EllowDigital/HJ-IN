@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Inbox, type LucideIcon } from "lucide-react";
+import { Inbox, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { articleStatusLabels } from "@/lib/cms/listing";
 
@@ -14,18 +13,9 @@ export function CMSPageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6">
-      <Link
-        to="/admin"
-        className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-primary"
-      >
-        <ArrowLeft className="size-3.5" /> Newsroom
-      </Link>
+    <div className="cms-page-heading mb-6">
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <div className="min-w-0">
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-primary">
-            Editorial workspace
-          </p>
           <h1 className="text-2xl font-semibold sm:text-3xl">{title}</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">{description}</p>
         </div>
@@ -47,7 +37,7 @@ export function CMSPanel({
   children: ReactNode;
 }) {
   return (
-    <section className="min-w-0 rounded-sm border border-border bg-background">
+    <section className="cms-panel">
       <div className="grid gap-2 border-b border-border px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold">{title}</h2>
@@ -73,7 +63,7 @@ export function CMSEmptyState({
 }) {
   return (
     <div className="flex flex-col items-center px-4 py-12 text-center">
-      <span className="mb-4 flex size-11 items-center justify-center rounded-sm bg-secondary text-muted-foreground">
+      <span className="mb-4 grid size-12 place-items-center rounded-full bg-accent text-primary">
         <Icon className="size-5" />
       </span>
       <h3 className="text-lg font-semibold">{title}</h3>
@@ -87,7 +77,8 @@ export function ArticleStatusBadge({ status }: { status: string }) {
   return (
     <Badge
       variant={status === "published" ? "default" : status === "archived" ? "outline" : "secondary"}
-      className="whitespace-nowrap text-[11px]"
+      data-state={status}
+      className="story-status whitespace-nowrap text-xs"
     >
       {articleStatusLabels[status] ?? status}
     </Badge>

@@ -42,7 +42,11 @@ export function SettingsPage() {
     mutationFn: (input: Parameters<typeof save>[0]) => save(input),
     onSuccess: async (_, variables) => {
       client.setQueryData(["publication-settings"], variables.data);
-      await client.invalidateQueries({ queryKey: ["published-news"] });
+      await Promise.all(
+        ["published-news", "published-list", "story"].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
       setMessage("Settings saved.");
     },
   });

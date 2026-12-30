@@ -72,7 +72,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     queryFn: () => getFn({ data: { id: articleId ?? "" } }),
     enabled: Boolean(articleId),
     refetchOnWindowFocus: false,
-    refetchOnMount: false,
+    refetchOnMount: true,
     retry: false,
   });
   const [title, setTitle] = useState(""),
@@ -207,7 +207,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     if (saving.current) return;
     const at = editCount.current;
     if (
-      (next === "published" || next === "archived") &&
+      ((next === "published" && status !== "published") || next === "archived") &&
       !window.confirm(next === "published" ? "Publish these changes now?" : "Archive this article?")
     )
       return;
@@ -280,17 +280,21 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         setDirty(false);
         setMessage(automatic ? "Draft saved automatically." : "Article saved.");
       }
-      client.removeQueries({ queryKey: ["editorial-article", result.id], type: "inactive" });
+      // Leave the working editor mounted. A subsequent open must read the committed version.
+      void client.invalidateQueries({
+        queryKey: ["editorial-article", result.id],
+        refetchType: "none",
+      });
       void Promise.all(
         [
           "cms-records",
           "cms-dashboard",
           "cms-analytics",
-          "published-news",
+          ...(status === "published" || next === "published"
+            ? ["published-news", "published-list", "story", "search-suggestions"]
+            : []),
           "cms-media",
           "article-history",
-          "search-suggestions",
-          "editorial-article",
         ].map((key) => client.invalidateQueries({ queryKey: [key] })),
       );
     } catch (e) {
@@ -344,7 +348,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
   const data = options.data;
   const context = { title, number };
   const plain = bodyText(content.content ?? []);
-  const box = "grid min-w-0 gap-4 border border-border p-4 sm:p-5";
+  const box = "cms-panel editor-section grid min-w-0 gap-5 p-4 sm:p-6";
   const suggestedTitle = title.slice(0, 60);
   const suggestedDescription = (excerpt || summary || plain).trim().slice(0, 155);
   function field(
@@ -389,7 +393,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     );
   }
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
+    <div className="story-editor">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link to="/admin/articles" className="text-sm text-primary">
@@ -426,8 +430,29 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         * Required fields. Drafts save automatically once a Hindi title and primary category are
         set.
       </p>
-      <section className={box}>
-        <h2 className="text-xl">1. Title and basic information</h2>
+      <nav aria-label="Article sections" className="editor-sections">
+        {["Basics", "Story", "Coverage", "Media", "SEO", "Publishing"].map((label, index) => (
+          <button
+            key={label}
+            type="button"
+            aria-controls={"step-" + (index + 1)}
+            onClick={() => {
+              const target = document.getElementById("step-" + (index + 1));
+              if (!target) return;
+              if (target instanceof HTMLDetailsElement) target.open = true;
+              target.tabIndex = -1;
+              target.focus({ preventScroll: true });
+              target.scrollIntoView({ block: "start" });
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      <section className={box} id="step-1">
+        <h2 className="editor-heading">
+          <span>1</span>Title and basic information
+        </h2>
         {field(
           "Article Title",
           title,
@@ -486,8 +511,10 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           /news/{slug || "…"}-{number ?? "…"}
         </small>
       </section>
-      <section className={box}>
-        <h2 className="text-xl">2. Article content</h2>
+      <section className={box} id="step-2">
+        <h2 className="editor-heading">
+          <span>2</span>Article content
+        </h2>
         {field("Short Description", excerpt, setExcerpt, 3000, true)}
         {field("Article Summary", summary, setSummary, 3000, true)}
         <Label>Article Body *</Label>
@@ -540,8 +567,10 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           changed();
         }}
       />
-      <section className={box}>
-        <h2 className="text-xl">4. Featured image and media</h2>
+      <section className={box} id="step-4">
+        <h2 className="editor-heading">
+          <span>4</span>Featured image and media
+        </h2>
         <MediaPicker
           label="Featured image · optional"
           uploadContext={{ ...context, kind: "cover" }}
@@ -570,8 +599,10 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           <video src={videoUrl} controls preload="metadata" className="w-full max-h-72" />
         )}
       </section>
-      <details className={box}>
-        <summary className="cursor-pointer text-xl font-bold">5. SEO and social sharing</summary>
+      <details id="step-5" className={box}>
+        <summary className="editor-heading cursor-pointer">
+          <span>5</span>SEO and social sharing
+        </summary>
         <div className="mt-4 grid gap-4">
           {field("SEO Title", seoTitle, setSeoTitle, 200)}
           {field("SEO Description", seoDescription, setSeoDescription, 500, true)}
@@ -641,8 +672,10 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           />
         </div>
       </details>
-      <section className={box}>
-        <h2 className="text-xl">6. Preview and publication</h2>
+      <section className={box} id="step-6">
+        <h2 className="editor-heading">
+          <span>6</span>Preview and publication
+        </h2>
         {mayPublish && (
           <>
             <div className="flex flex-wrap gap-4">
@@ -743,7 +776,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         )}
         {id && <HistoryPanel id={id} />}
       </section>
-      <div className="sticky bottom-0 z-20 space-y-2 border-t-2 border-primary bg-background p-3 shadow-lg">
+      <div className="cms-savebar sticky bottom-0 z-20">
         {message ? (
           <p
             role={
@@ -797,10 +830,16 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           aria-describedby={undefined}
           className="max-h-[90dvh] max-w-3xl overflow-y-auto"
         >
-          <DialogTitle className="pr-8 text-3xl">{title || "Preview"}</DialogTitle>
+          <DialogTitle lang="hi" className="pr-8 text-3xl">
+            {title || "Preview"}
+          </DialogTitle>
           <p lang="hi">{subtitle}</p>
           <p lang="hi">{excerpt}</p>
-          <p lang="hi">{summary}</p>
+          {summary && (
+            <p lang="hi" className="border-l-4 border-primary bg-secondary p-4">
+              {summary}
+            </p>
+          )}
           {featuredUrl && <img src={featuredUrl} alt={title} />}
           {videoUrl && <video controls src={videoUrl} className="w-full" />}
           <ArticleBody

@@ -59,7 +59,7 @@ Lovable manages editor preview builds automatically. Review [package.json](packa
 | `src/routes/`, `src/router.tsx`                  | Public and protected routes, framework entry points         |
 | `src/components/news/`, `src/components/layout/` | Public article, search and navigation UI                    |
 | `src/components/cms/`, `src/components/ui/`      | Staff workspace and shared controls                         |
-| `src/data/`, `src/lib/`                          | Queries, settings, sharing and submissions             |
+| `src/data/`, `src/lib/`                          | Queries, settings, sharing and submissions                  |
 | `src/lib/cms/`                                   | Validation, authorization and server-side media/SEO         |
 | `src/integrations/supabase/`                     | Auth, clients and database types                            |
 | `src/generated/`, `src/routeTree.gen.ts`         | Generated declarations; do not hand-edit                    |

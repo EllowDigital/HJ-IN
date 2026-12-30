@@ -4,7 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Menu,
-  Newspaper,
+  ChevronRight,
   LogOut,
   LayoutDashboard,
   ArrowUpRight,
@@ -25,7 +25,7 @@ import {
 import { getStaffAccess } from "@/lib/cms/access.functions";
 import { supabase } from "@/integrations/supabase/public-client";
 import { Button } from "@/components/ui/button";
-import { TableSkeleton } from "@/components/loading/Loaders";
+import { DashboardSkeleton } from "@/components/loading/Loaders";
 import { WorkspaceSkeleton } from "@/components/loading/Loaders";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 
@@ -130,17 +130,19 @@ export function AdminWorkspace({
   const current = [...all].reverse().find((i) => isActive(i.to))?.label ?? "Editorial workspace";
 
   const sidebar = (
-    <div className="flex h-full min-h-0 flex-col">
-      <Link to="/" className="block border-b-2 border-primary px-5 pb-4 pt-5">
-        <span className="block font-serif text-xl font-bold text-primary">HINDUSTAN JANMAT</span>
-        <span className="mt-1 block text-[11px] font-semibold tracking-widest text-muted-foreground">
-          EDITORIAL WORKSPACE
+    <div className="desk-nav flex h-full min-h-0 flex-col">
+      <Link to="/admin" className="desk-brand">
+        <span className="brand-mark" aria-hidden>
+          HJ
+        </span>
+        <span>
+          HINDUSTAN JANMAT<small>Editorial desk</small>
         </span>
       </Link>
       <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="CMS">
         {groups.map((g) => (
-          <div key={g.title} className="mb-5">
-            <p className="mb-1 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <div key={g.title} className="mb-4">
+            <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[.15em] text-slate-400">
               {g.title}
             </p>
             {g.items.map((item) => {
@@ -150,55 +152,55 @@ export function AdminWorkspace({
                   key={item.to}
                   to={item.to}
                   aria-current={active ? "page" : undefined}
-                  preload="intent"
-                  className={`flex min-h-11 items-center gap-3 rounded-sm border-l-2 px-3 py-2 text-sm transition-colors motion-reduce:transition-none ${
-                    active
-                      ? "border-primary bg-accent font-semibold text-primary"
-                      : "border-transparent text-foreground hover:bg-secondary"
-                  }`}
+                  className="desk-nav-link"
                 >
-                  <item.icon className="size-4 shrink-0" />
+                  <item.icon className="size-[18px] shrink-0" aria-hidden />
                   {item.label}
                 </Link>
               );
             })}
           </div>
         ))}
-        <Link
-          to="/"
-          className="flex items-center gap-3 rounded-sm px-3 py-2 text-sm text-muted-foreground hover:bg-secondary"
-        >
-          <Newspaper className="size-4" /> Public website <ArrowUpRight className="size-3" />
-        </Link>
       </nav>
-      <div className="border-t border-border p-4">
-        <p className="truncate text-sm font-semibold">
-          {access.data?.profile.full_name || "Staff member"}
-        </p>
-        <p className="text-xs capitalize text-muted-foreground">{role.replace("_", " ")}</p>
-        <Button variant="outline" size="sm" onClick={logout} className="mt-3 w-full">
-          <LogOut /> Logout
-        </Button>
+      <div className="desk-account">
+        <Link to="/admin/profile" className="flex items-center gap-3 min-w-0">
+          <span className="desk-avatar">
+            {(access.data.profile.full_name || "S").trim().slice(0, 1).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold">
+              {access.data.profile.full_name || "Staff member"}
+            </p>
+            <p className="text-xs capitalize text-slate-300">{role.replace("_", " ")}</p>
+          </div>
+        </Link>
+        <button
+          type="button"
+          onClick={logout}
+          className="grid place-items-center size-11 hover:bg-white/10 rounded-lg"
+          aria-label="Sign out"
+          title="Sign out"
+        >
+          <LogOut size={17} />
+        </button>
       </div>
     </div>
   );
 
   return (
     <div className="cms-workspace min-h-dvh bg-secondary lg:grid lg:grid-cols-[232px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-dvh border-r border-border bg-background lg:block">
-        {sidebar}
-      </aside>
+      <aside className="sticky top-0 hidden h-dvh bg-navy lg:block">{sidebar}</aside>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           aria-describedby={undefined}
-          className="cms-drawer left-0 top-0 flex h-dvh w-80 max-w-[88vw] translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-y-0 border-l-0 p-0"
+          className="cms-drawer text-white left-0 top-0 flex h-dvh w-80 max-w-[88vw] translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-y-0 border-l-0 p-0"
         >
           <DialogTitle className="sr-only">Newsroom navigation</DialogTitle>
           {sidebar}
         </DialogContent>
       </Dialog>
       <div className="min-w-0">
-        <header className="sticky top-0 z-40 grid h-16 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-background px-3 sm:px-6 lg:px-8">
+        <header className="desk-toolbar sticky top-0 z-40 grid h-16 min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border bg-background px-3 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2">
             <Button
               variant="ghost"
@@ -210,20 +212,31 @@ export function AdminWorkspace({
             >
               <Menu />
             </Button>
-            <div className="min-w-0">
-              <p className="hidden text-[10px] uppercase tracking-widest text-muted-foreground sm:block">
-                HINDUSTAN JANMAT / Newsroom
-              </p>
+            <div className="flex min-w-0 items-center gap-2">
+              <Link
+                to="/admin"
+                className="hidden sm:inline text-sm font-medium text-muted-foreground hover:text-primary"
+              >
+                Newsroom
+              </Link>
+              <ChevronRight className="hidden sm:block size-4 text-muted-foreground" aria-hidden />
               <span className="block truncate text-sm font-semibold">{current}</span>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <span className="hidden max-w-56 truncate text-xs capitalize text-muted-foreground xl:inline">
-              {role.replaceAll("_", " ")}
-            </span>
+            <Link
+              to="/"
+              className="inline-flex items-center gap-1.5 min-h-11 text-sm font-medium text-muted-foreground hover:text-primary"
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="View website in a new tab"
+            >
+              <span className="hidden sm:inline">View website</span>
+              <ArrowUpRight size={17} />
+            </Link>
             {pathname !== "/admin/articles/new" && (
               <Button size="sm" asChild>
-                <Link to="/admin/articles/new" aria-label="Write news" preload="intent">
+                <Link to="/admin/articles/new" aria-label="Write news">
                   <PenSquare /> <span className="hidden sm:inline">Write news</span>
                 </Link>
               </Button>
@@ -239,10 +252,10 @@ export function AdminWorkspace({
         <main
           tabIndex={-1}
           id="cms-content"
-          className="mx-auto min-w-0 max-w-7xl px-4 py-5 sm:p-6 lg:p-8"
+          className="mx-auto min-w-0 max-w-[1440px] px-3 py-5 sm:p-6 xl:px-9 xl:py-8"
         >
           {showDashboard ? (
-            <Suspense fallback={<TableSkeleton />}>
+            <Suspense fallback={<DashboardSkeleton />}>
               <NewsroomDashboard />
             </Suspense>
           ) : (

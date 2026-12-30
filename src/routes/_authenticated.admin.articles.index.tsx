@@ -19,7 +19,11 @@ function ArticlesPage() {
       title="Articles"
       articleFilters={filters}
       onArticleFiltersChange={(next) => {
-        void navigate({ search: (previous) => ({ ...previous, ...next }), replace: true });
+        void navigate({
+          search: (previous) => ({ ...previous, ...next }),
+          replace: true,
+          resetScroll: false,
+        });
       }}
     />
   );

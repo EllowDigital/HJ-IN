@@ -396,8 +396,8 @@ export const changeStories = createServerFn({ method: "POST" })
     const { data: changed, error } = await request
       .eq("language", "hi")
       .is("trashed_at", null)
-      .select("id");
+      .select("id,updated_at");
     if (error || !changed?.length)
       throw new Error("Could not update this article. Reload the page.");
-    return { count: changed.length };
+    return { count: changed.length, version: changed[0]?.updated_at };
   });
