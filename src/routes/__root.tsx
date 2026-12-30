@@ -1,4 +1,4 @@
-import {publicationName,publicationTagline} from "@/lib/brand";
+import { publicationName, publicationTagline } from "@/lib/brand";
 import { forgetPasswordEmail, rememberPasswordEmail } from "@/lib/cms/auth-recovery";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -25,11 +25,19 @@ import { RouteProgress, SplashScreen, WorkspaceSkeleton } from "@/components/loa
 const actionClass =
   "inline-flex min-h-11 items-center justify-center px-5 text-sm font-semibold transition-colors";
 
-function useAdminRoute(){
-  return useRouterState({select:(s)=>/^\/admin(?:\/|$)/.test(s.location.pathname)});
+function useAdminRoute() {
+  return useRouterState({ select: (s) => /^\/admin(?:\/|$)/.test(s.location.pathname) });
 }
 function NotFoundComponent() {
-  if(useAdminRoute()) return <div className="container-news py-16 text-center"><h1 className="text-3xl">Page not found</h1><Link className={actionClass} to="/admin">Return to the newsroom</Link></div>;
+  if (useAdminRoute())
+    return (
+      <div className="container-news py-16 text-center">
+        <h1 className="text-3xl">Page not found</h1>
+        <Link className={actionClass} to="/admin">
+          Return to the newsroom
+        </Link>
+      </div>
+    );
   return (
     <div className="container-news py-16 sm:py-24">
       <div className="mx-auto max-w-xl border-y-[3px] border-rule px-4 py-12 text-center">
@@ -62,13 +70,28 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
-  const admin=useAdminRoute();
+  const admin = useAdminRoute();
   console.error(error);
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
-  if(admin) return <div className="container-news py-16 text-center"><h1 className="text-3xl">Could not load the newsroom</h1><button type="button" className={actionClass} onClick={()=>{void router.invalidate(); reset()}}>Try again</button></div>;
+  if (admin)
+    return (
+      <div className="container-news py-16 text-center">
+        <h1 className="text-3xl">Could not load the newsroom</h1>
+        <button
+          type="button"
+          className={actionClass}
+          onClick={() => {
+            void router.invalidate();
+            reset();
+          }}
+        >
+          Try again
+        </button>
+      </div>
+    );
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -142,9 +165,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
-  const admin=useAdminRoute();
+  const admin = useAdminRoute();
   return (
-    <html lang={admin?"en":"hi"}>
+    <html lang={admin ? "en" : "hi"}>
       <head>
         <HeadContent />
       </head>

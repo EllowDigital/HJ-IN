@@ -1,4 +1,4 @@
-import {publicationName,publicationTagline} from "@/lib/brand";
+import { publicationName, publicationTagline } from "@/lib/brand";
 import { createFileRoute } from "@tanstack/react-router";
 import { HomePage } from "@/components/news/HomePage";
 import { publicationOptions } from "@/data/publication";

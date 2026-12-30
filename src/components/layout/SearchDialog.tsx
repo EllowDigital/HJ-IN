@@ -48,7 +48,11 @@ export function SearchDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent closeLabel="बंद करें" aria-describedby={undefined} className="top-[15%] w-[calc(100%-2rem)] max-w-2xl translate-y-0 gap-0 p-0">
+      <DialogContent
+        closeLabel="बंद करें"
+        aria-describedby={undefined}
+        className="top-[15%] w-[calc(100%-2rem)] max-w-2xl translate-y-0 gap-0 p-0"
+      >
         <DialogTitle className="sr-only">{"खोजें"}</DialogTitle>
         <form
           onSubmit={submit}

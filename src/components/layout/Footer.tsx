@@ -1,4 +1,4 @@
-import {publicationName,publicationTagline} from "@/lib/brand";
+import { publicationName, publicationTagline } from "@/lib/brand";
 import { Link } from "@tanstack/react-router";
 import { getSectionLinks } from "@/data/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -16,9 +16,7 @@ export function Footer() {
             {settings?.name_hi ?? publicationName}
           </Link>
 
-          <p className="mt-4 font-serif italic">
-            {settings?.tagline ?? publicationTagline}
-          </p>
+          <p className="mt-4 font-serif italic">{settings?.tagline ?? publicationTagline}</p>
           <p className="mt-3 max-w-md text-sm text-navy-foreground/70">
             {settings?.footer ||
               "हिन्दुस्तान जनमत एक स्वतंत्र हिंदी समाचार मंच है। यहाँ पढ़ें देश, प्रदेश और अपने शहर की ख़बरें।"}

@@ -19,12 +19,12 @@ describe("Article list filters", () => {
     ).toEqual({ status: "in_review", page: 3, q: "Lucknow" });
   });
   it("bounds invalid pagination and ignores unsupported filters", () => {
-    expect(
-      normalizeArticleFilters({ status: "deleted", page: -5, q: "x".repeat(130) }),
-    ).toEqual({ status: "", page: 1, q: "x".repeat(120) });
-    expect(normalizeArticleFilters({ status: "", page: Infinity, q: "" }).page).toBe(
-      1,
-    );
+    expect(normalizeArticleFilters({ status: "deleted", page: -5, q: "x".repeat(130) })).toEqual({
+      status: "",
+      page: 1,
+      q: "x".repeat(120),
+    });
+    expect(normalizeArticleFilters({ status: "", page: Infinity, q: "" }).page).toBe(1);
   });
   it("applies status and language to the article query, not just visible rows", () => {
     const query = { eq: vi.fn().mockReturnThis() };

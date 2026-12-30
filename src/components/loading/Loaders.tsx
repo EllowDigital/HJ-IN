@@ -1,4 +1,4 @@
-import {publicationName,publicationTagline} from "@/lib/brand";
+import { publicationName, publicationTagline } from "@/lib/brand";
 import { useEffect, useState } from "react";
 import { useHydrated, useRouterState } from "@tanstack/react-router";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,7 +26,9 @@ export function SplashScreen() {
       )}
     >
       <div className="h-1 w-16 bg-primary" />
-      <p className="mt-5 font-display text-4xl font-bold text-primary sm:text-5xl">{publicationName}</p>
+      <p className="mt-5 font-display text-4xl font-bold text-primary sm:text-5xl">
+        {publicationName}
+      </p>
       <p className="mt-3 text-base text-muted-foreground">{publicationTagline}</p>
       <div className="mt-8 h-0.5 w-40 overflow-hidden bg-border">
         <div className="loading-bar h-full w-1/3 bg-primary" />
@@ -36,14 +38,14 @@ export function SplashScreen() {
 }
 
 /** Thin top bar while a page is loading during navigation. */
-export function RouteProgress({admin=false}:{admin?:boolean}) {
+export function RouteProgress({ admin = false }: { admin?: boolean }) {
   const hydrated = useHydrated();
   const loading = useRouterState({ select: (s) => s.isLoading });
   if (!hydrated || !loading) return null;
   return (
     <div
       role="progressbar"
-      aria-label={admin?"Page loading":"पन्ना लोड हो रहा है"}
+      aria-label={admin ? "Page loading" : "पन्ना लोड हो रहा है"}
       className="fixed inset-x-0 top-0 z-[90] h-0.5 overflow-hidden bg-primary/15"
     >
       <div className="loading-bar h-full w-1/3 bg-primary" />

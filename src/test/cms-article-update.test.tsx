@@ -44,7 +44,7 @@ const article = {
   featured_media_id: null,
   social_media_id: null,
   published_at: "2026-12-25T10:57:00.682+00:00",
-  content: { blocks: [{type:"paragraph",content:[{type:"text",text:"यह पूरी खबर है।"}]}] },
+  content: { blocks: [{ type: "paragraph", content: [{ type: "text", text: "यह पूरी खबर है।" }] }] },
 };
 let client: QueryClient;
 beforeEach(() => {

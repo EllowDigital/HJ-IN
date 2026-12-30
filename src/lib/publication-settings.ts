@@ -1,6 +1,6 @@
-import {publicationName,publicationTagline} from "@/lib/brand";
+import { publicationName, publicationTagline } from "@/lib/brand";
 import { z } from "zod";
-const normalizeName = (value:string)=>value.replaceAll("हिंदुस्तान जनमत",publicationName);
+const normalizeName = (value: string) => value.replaceAll("हिंदुस्तान जनमत", publicationName);
 export const publicationSchema = z.object({
   logo_media_id: z.string().uuid().nullable().default(null),
   favicon_media_id: z.string().uuid().nullable().default(null),
@@ -13,8 +13,15 @@ export const publicationSchema = z.object({
         .refine((value) => value.startsWith("https://")),
     )
     .default({}),
-  name_hi: z.string().min(1).max(200).transform(()=>publicationName),
-  tagline: z.string().max(300).transform(()=>publicationTagline),
+  name_hi: z
+    .string()
+    .min(1)
+    .max(200)
+    .transform(() => publicationName),
+  tagline: z
+    .string()
+    .max(300)
+    .transform(() => publicationTagline),
   contact_email: z.union([z.string().email(), z.literal("")]),
   contact_phone: z.string().max(50),
   address: z.string().max(1000),

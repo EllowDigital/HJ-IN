@@ -1,4 +1,4 @@
-import {uploadDestination} from "./media-folder";
+import { uploadDestination } from "./media-folder";
 import { mediaStem } from "./slug";
 import { placeKey } from "@/data/locations";
 import { createServerFn } from "@tanstack/react-start";
@@ -74,7 +74,7 @@ export const authorizeUpload = createServerFn({ method: "POST" })
       content_hash: data.hash,
       expected_public_id: destination.public_id,
       resource_type: data.type,
-      folder:destination.asset_folder,
+      folder: destination.asset_folder,
       expires_at: new Date(Date.now() + 3600000).toISOString(),
     });
     if (error) throw new Error("Upload authorization could not be saved.");
@@ -114,9 +114,13 @@ export const finalizeUpload = createServerFn({ method: "POST" })
       throw new Error("Unsupported media type.");
     const asset = await providerAsset(request.expected_public_id, request.resource_type);
     if (request.folder !== asset.asset_folder) {
-      const {error: folderError} = await supabaseAdmin.from("media_upload_requests")
-        .update({folder:asset.asset_folder}).eq("id",request.id).is("media_asset_id",null);
-      if (folderError) throw new Error("Could not record the verified upload folder. Retry finalization.");
+      const { error: folderError } = await supabaseAdmin
+        .from("media_upload_requests")
+        .update({ folder: asset.asset_folder })
+        .eq("id", request.id)
+        .is("media_asset_id", null);
+      if (folderError)
+        throw new Error("Could not record the verified upload folder. Retry finalization.");
     }
     const { data: id, error } = await supabaseAdmin.rpc("finalize_news_upload", {
       _request: request.id,

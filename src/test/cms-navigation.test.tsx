@@ -18,8 +18,12 @@ vi.mock("@/lib/cms/records.functions", () => ({
   updateContact: calls.update,
 }));
 
-vi.mock("@/lib/cms/articles.functions", () => ({articleOptions: vi.fn().mockResolvedValue({authors:[],categories:[],tags:[]})}));
-vi.mock("@/lib/cms/access.functions", () => ({getStaffAccess: vi.fn().mockResolvedValue({role:"editor"})}));
+vi.mock("@/lib/cms/articles.functions", () => ({
+  articleOptions: vi.fn().mockResolvedValue({ authors: [], categories: [], tags: [] }),
+}));
+vi.mock("@/lib/cms/access.functions", () => ({
+  getStaffAccess: vi.fn().mockResolvedValue({ role: "editor" }),
+}));
 function wrap(client: QueryClient, table: "categories" | "tags" = "categories") {
   return (
     <QueryClientProvider client={client}>

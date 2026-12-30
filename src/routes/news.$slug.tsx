@@ -47,8 +47,8 @@ export const Route = createFileRoute("/news/$slug")({
               },
             ]
           : []),
-        {name:"twitter:title",content:title},
-        {name:"twitter:description",content:a?.seoDescription || a?.excerpt || title},
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: a?.seoDescription || a?.excerpt || title },
         { name: "twitter:card", content: "summary_large_image" },
         ...(a && (a.socialImage || a.image).startsWith("https://")
           ? [
@@ -57,7 +57,10 @@ export const Route = createFileRoute("/news/$slug")({
             ]
           : []),
         ...(a
-          ? [{ property: "article:published_time", content: a.publishedAt },{property:"article:modified_time",content:a.updatedAt||a.publishedAt}]
+          ? [
+              { property: "article:published_time", content: a.publishedAt },
+              { property: "article:modified_time", content: a.updatedAt || a.publishedAt },
+            ]
           : [{ name: "robots", content: "noindex" }]),
       ],
       ...(a
@@ -133,8 +136,15 @@ function ArticlePage() {
             {a.title}
           </h1>
           {a.subtitle && <p className="mt-3 text-xl font-semibold">{a.subtitle}</p>}
-          {a.excerpt && a.excerpt !== a.subtitle && <p className="mt-4 font-serif text-xl text-muted-foreground">{a.excerpt}</p>}
-          {a.summary && a.summary!==a.excerpt && <aside className="mt-4 border-l-4 border-primary bg-secondary p-4"><h2 className="font-semibold">समाचार का सारांश</h2><p className="whitespace-pre-line">{a.summary}</p></aside>}
+          {a.excerpt && a.excerpt !== a.subtitle && (
+            <p className="mt-4 font-serif text-xl text-muted-foreground">{a.excerpt}</p>
+          )}
+          {a.summary && a.summary !== a.excerpt && (
+            <aside className="mt-4 border-l-4 border-primary bg-secondary p-4">
+              <h2 className="font-semibold">समाचार का सारांश</h2>
+              <p className="whitespace-pre-line">{a.summary}</p>
+            </aside>
+          )}
           <p className="mt-4 border-y border-border py-3 text-sm text-muted-foreground">
             {[a.author, a.location].filter(Boolean).map((part) => (
               <span key={part}>

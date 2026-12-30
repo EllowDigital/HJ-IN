@@ -6,10 +6,8 @@ describe("Real publication sections", () => {
     expect(getSectionLinks([])).toEqual([]);
   });
   it("uses only saved slugs including custom categories with Hindi labels", () => {
-    const sections = [
-      { id: "desk", slug: "public-interest", name_hi: "जनहित" },
-    ];
-    expect(getSectionLinks(sections)).toEqual([{slug:"public-interest", label:"जनहित"}]);
+    const sections = [{ id: "desk", slug: "public-interest", name_hi: "जनहित" }];
+    expect(getSectionLinks(sections)).toEqual([{ slug: "public-interest", label: "जनहित" }]);
   });
   it("preserves supplied section order without duplicating Latest or a section", () => {
     const sections = [
@@ -18,9 +16,6 @@ describe("Real publication sections", () => {
       { id: "three", slug: "city-desk", name_hi: "शहर" },
       { id: "four", slug: "rural-desk", name_hi: "गाँव" },
     ];
-    expect(getSectionLinks(sections).map((link) => link.slug)).toEqual([
-      "city-desk",
-      "rural-desk",
-    ]);
+    expect(getSectionLinks(sections).map((link) => link.slug)).toEqual(["city-desk", "rural-desk"]);
   });
 });

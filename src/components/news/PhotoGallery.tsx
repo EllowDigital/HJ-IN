@@ -71,7 +71,11 @@ export function PhotoGallery() {
         ))}
       </div>
       <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent closeLabel="बंद करें" aria-describedby={undefined} className="max-w-4xl border-0 bg-navy p-0 text-navy-foreground">
+        <DialogContent
+          closeLabel="बंद करें"
+          aria-describedby={undefined}
+          className="max-w-4xl border-0 bg-navy p-0 text-navy-foreground"
+        >
           {cur && (
             <figure>
               <img

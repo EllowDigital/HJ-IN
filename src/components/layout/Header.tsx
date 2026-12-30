@@ -1,4 +1,4 @@
-import {publicationName,publicationTagline} from "@/lib/brand";
+import { publicationName, publicationTagline } from "@/lib/brand";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Menu, Search } from "lucide-react";
@@ -123,7 +123,8 @@ export function Header() {
               <Menu className="size-5" />
             </Button>
           </SheetTrigger>
-          <SheetContent closeLabel="बंद करें"
+          <SheetContent
+            closeLabel="बंद करें"
             side="left"
             aria-describedby={undefined}
             className="w-80 max-w-[88vw] overflow-y-auto p-0"

@@ -255,7 +255,7 @@ export async function readPublication(
     if (!category || !a.published_at) return [];
     const author = authors.data.find((x) => x.id === a.author_id);
     const image = media.data?.find((x) => x.id === a.featured_media_id);
-    const content = a.content as { blocks?: unknown[]; summary?:unknown };
+    const content = a.content as { blocks?: unknown[]; summary?: unknown };
     const videoRef = references.data?.find((m) => m.article_id === a.id && m.purpose === "video");
     const video = media.data?.find(
       (m) => m.id === videoRef?.media_asset_id && m.resource_type === "video",
@@ -276,7 +276,7 @@ export async function readPublication(
       title: a.title,
       subtitle: a.subtitle ?? "",
       updatedAt: a.updated_at,
-      summary: typeof content?.summary==="string" ? content.summary:"",
+      summary: typeof content?.summary === "string" ? content.summary : "",
       excerpt: a.excerpt ?? "",
       body,
       category: category.slug,
