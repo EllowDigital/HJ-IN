@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { trashContents, purgeTrash } from "@/lib/cms/trash.functions";
+import { deleteMedia } from "@/lib/cms/media.functions";
 type Targets = Awaited<ReturnType<typeof trashContents>>;
 
 export function TrashActions({
@@ -28,6 +29,8 @@ export function TrashActions({
   const [plan, setPlan] = useState<{ items: Targets; empty: boolean } | null>(null);
   const [withMedia, setWithMedia] = useState(false);
   const [confirm, setConfirm] = useState("");
+  const [progress, setProgress] = useState("");
+  const removeFile = useServerFn(deleteMedia);
   const load = useServerFn(trashContents),
     erase = useServerFn(purgeTrash);
   const operation = useMutation({
@@ -43,10 +46,21 @@ export function TrashActions({
           " article(s)." +
           (result.kept ? " Kept " + result.kept + " shared files." : ""),
       );
-      if (result.pending)
+      let pending = result.pending;
+      // Do not scan or act on another administrator's pending or historical deletions.
+      for (let start = 0; withMedia && start < result.remaining.length; start += 4) {
+        setProgress("Verifying " + (result.remaining.length - start) + " remaining files…");
+        const attempts = await Promise.allSettled(
+          result.remaining
+            .slice(start, start + 4)
+            .map((id) => removeFile({ data: { id, confirmed: true } })),
+        );
+        pending += attempts.filter((r) => r.status === "rejected").length;
+      }
+      setProgress("");
+      if (pending)
         toast.warning(
-          result.pending +
-            " files still need verification. Open Incomplete deletions in Media library.",
+          pending + " files still need verification. Open Incomplete deletions in Media library.",
         );
       await onComplete();
     },
@@ -66,7 +80,9 @@ export function TrashActions({
   const disabled = busy || all.isPending || operation.isPending;
   return (
     <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3 text-sm">
-      <span className="mr-auto">{selection.length} selected</span>
+      <span className="mr-auto" role="status">
+        {progress || selection.length + " selected"}
+      </span>
       <Button
         variant="outline"
         disabled={disabled || !selection.length}

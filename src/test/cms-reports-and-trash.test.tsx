@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AnalyticsPage } from "@/components/cms/AnalyticsPage";
 import { DailyChart } from "@/components/cms/AnalyticsCharts";
 import { TrashActions } from "@/components/cms/TrashActions";
-const api = vi.hoisted(() => ({ report: vi.fn(), trash: vi.fn(), remove: vi.fn() }));
+const api = vi.hoisted(() => ({ report: vi.fn(), trash: vi.fn(), remove: vi.fn(), file: vi.fn() }));
+vi.mock("@/lib/cms/media.functions", () => ({ deleteMedia: api.file }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/cms/settings.functions", () => ({ analyticsData: api.report }));
 vi.mock("@/lib/cms/trash.functions", () => ({ trashContents: api.trash, purgeTrash: api.remove }));
@@ -83,7 +84,7 @@ describe("Trash confirmations", () => {
       </QueryClientProvider>,
     );
   it("requires a typed confirmation and keeps media by default", async () => {
-    api.remove.mockResolvedValue({ deleted: 1, kept: 0, pending: 0 });
+    api.remove.mockResolvedValue({ deleted: 1, kept: 0, pending: 0, remaining: [] });
     mount();
     fireEvent.click(screen.getByText("Delete selected forever"));
     const dialog = within(screen.getByRole("alertdialog"));
@@ -94,6 +95,21 @@ describe("Trash confirmations", () => {
       expect(api.remove).toHaveBeenCalledExactlyOnceWith({
         data: { items: selection, empty: false, withMedia: false, confirmation: "DELETE" },
       }),
+    );
+  });
+  it("continues only the explicitly approved media even after a provider failure", async () => {
+    const remaining = ["five", "six", "seven", "eight", "nine"];
+    api.remove.mockResolvedValue({ deleted: 1, kept: 1, pending: 0, remaining });
+    api.file.mockRejectedValueOnce(new Error("Timed out")).mockResolvedValue({ ok: true });
+    mount();
+    fireEvent.click(screen.getByText("Delete selected forever"));
+    const dialog = within(screen.getByRole("alertdialog"));
+    fireEvent.click(dialog.getByRole("checkbox"));
+    fireEvent.change(dialog.getByRole("textbox"), { target: { value: "DELETE" } });
+    fireEvent.click(dialog.getByText("Delete permanently"));
+    await waitFor(() => expect(api.file).toHaveBeenCalledTimes(5));
+    expect(api.file.mock.calls.map((args) => args[0].data)).toEqual(
+      remaining.map((id) => ({ id, confirmed: true })),
     );
   });
   it("confirms all pages separately and cancels without a write", async () => {

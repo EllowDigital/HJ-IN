@@ -16,6 +16,7 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }));
 vi.mock("@/lib/cms/trash.functions", () => ({ trashContents: vi.fn(), purgeTrash: vi.fn() }));
+vi.mock("@/lib/cms/media.functions", () => ({ deleteMedia: vi.fn() }));
 vi.mock("@/lib/cms/records.functions", () => ({
   changeStories: calls.modify,
   listRecords: calls.list,
