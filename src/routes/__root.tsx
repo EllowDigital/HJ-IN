@@ -1,3 +1,4 @@
+import {publicationName,publicationTagline} from "@/lib/brand";
 import { forgetPasswordEmail, rememberPasswordEmail } from "@/lib/cms/auth-recovery";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -24,7 +25,11 @@ import { RouteProgress, SplashScreen, WorkspaceSkeleton } from "@/components/loa
 const actionClass =
   "inline-flex min-h-11 items-center justify-center px-5 text-sm font-semibold transition-colors";
 
+function useAdminRoute(){
+  return useRouterState({select:(s)=>/^\/admin(?:\/|$)/.test(s.location.pathname)});
+}
 function NotFoundComponent() {
+  if(useAdminRoute()) return <div className="container-news py-16 text-center"><h1 className="text-3xl">Page not found</h1><Link className={actionClass} to="/admin">Return to the newsroom</Link></div>;
   return (
     <div className="container-news py-16 sm:py-24">
       <div className="mx-auto max-w-xl border-y-[3px] border-rule px-4 py-12 text-center">
@@ -57,16 +62,18 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
+  const admin=useAdminRoute();
   console.error(error);
   const router = useRouter();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
+  if(admin) return <div className="container-news py-16 text-center"><h1 className="text-3xl">Could not load the newsroom</h1><button type="button" className={actionClass} onClick={()=>{void router.invalidate(); reset()}}>Try again</button></div>;
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-xl border-y-[3px] border-rule px-4 py-12 text-center">
-        <p className="font-display text-3xl font-bold text-primary">हिन्दुस्तान जनमत</p>
+        <p className="font-display text-3xl font-bold text-primary">{publicationName}</p>
         <h1 lang="hi" className="mt-5 font-display text-2xl font-bold">
           यह पन्ना अभी नहीं खुल सका
         </h1>
@@ -101,11 +108,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "हिन्दुस्तान जनमत" },
-      { name: "description", content: "आपकी ख़बर। आपकी आवाज़। आपका राष्ट्र।" },
-      { name: "author", content: "हिन्दुस्तान जनमत" },
+      { title: publicationName },
+      { name: "description", content: publicationTagline },
+      { name: "author", content: publicationName },
       { name: "theme-color", content: "#af1e25" },
-      { property: "og:site_name", content: "हिन्दुस्तान जनमत" },
+      { property: "og:site_name", content: publicationName },
       { property: "og:locale", content: "hi_IN" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -135,8 +142,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const admin=useAdminRoute();
   return (
-    <html lang="hi">
+    <html lang={admin?"en":"hi"}>
       <head>
         <HeadContent />
       </head>
@@ -162,16 +170,14 @@ function RootComponent() {
     });
     return () => data.subscription.unsubscribe();
   }, [queryClient, router]);
-  const isAdmin = useRouterState({
-    select: (state) => state.location.pathname.startsWith("/admin"),
-  });
+  const isAdmin = useAdminRoute();
 
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
 
-      <SplashScreen />
-      <RouteProgress />
+      {!isAdmin && <SplashScreen />}
+      <RouteProgress admin={isAdmin} />
       {!isAdmin && <Header />}
       <main>
         {isAdmin ? (

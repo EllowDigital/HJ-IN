@@ -1,3 +1,4 @@
+import {publicationName,publicationTagline} from "@/lib/brand";
 import { createFileRoute } from "@tanstack/react-router";
 import { HomePage } from "@/components/news/HomePage";
 import { publicationOptions } from "@/data/publication";
@@ -9,13 +10,13 @@ export const Route = createFileRoute("/")({
     meta: [
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { title: "हिन्दुस्तान जनमत — आपकी ख़बर। आपकी आवाज़। आपका राष्ट्र।" },
+      { title: `${publicationName} — ${publicationTagline}` },
       {
         name: "description",
         content: "हिन्दुस्तान जनमत की प्रकाशित ख़बरें और समाचार खंड — हिंदी में।",
       },
-      { property: "og:title", content: "हिन्दुस्तान जनमत" },
-      { property: "og:description", content: "आपकी ख़बर। आपकी आवाज़। आपका राष्ट्र।" },
+      { property: "og:title", content: publicationName },
+      { property: "og:description", content: publicationTagline },
       { property: "og:url", content: absoluteSiteUrl("/") },
     ],
     links: [{ rel: "canonical", href: absoluteSiteUrl("/") }],

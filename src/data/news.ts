@@ -5,6 +5,9 @@ import type { ArticleNode } from "@/lib/cms/content";
 export type ArticleContent = {
   slug?: string;
   title: string;
+  subtitle?: string;
+  summary?: string;
+  updatedAt?: string;
   excerpt: string;
   body: string[];
   structuredBody?: ArticleNode[];

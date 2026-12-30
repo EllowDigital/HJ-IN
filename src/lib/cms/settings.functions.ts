@@ -1,3 +1,4 @@
+import {publicationName,publicationTagline} from "@/lib/brand";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -22,9 +23,9 @@ export const getSettings = createServerFn({ method: "GET" })
             favicon_media_id: data.favicon_media_id,
           }
         : {
-            name_hi: "हिन्दुस्तान जनमत",
+            name_hi: publicationName,
 
-            tagline: "आपकी खबर। आपकी आवाज़। आपका देश।",
+            tagline: publicationTagline,
             contact_email: "",
             contact_phone: "",
             address: "",

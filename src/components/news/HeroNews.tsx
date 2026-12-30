@@ -60,8 +60,7 @@ export function HeroNews({
                 <span className="font-semibold text-foreground">{part}</span> ·{" "}
               </span>
             ))}
-            <time dateTime={lead.publishedAt}>{formatDate(lead.publishedAt)}</time> ·{" "}
-            {lead.readMins} {"मिनट पढ़ें"}
+            <time dateTime={lead.publishedAt}>{formatDate(lead.publishedAt)}</time>
           </p>
           <ShareButton path={articleSharePath(lead.articleNumber)} title={c.title} />
         </div>

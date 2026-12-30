@@ -1,3 +1,4 @@
+import {publicationName,publicationTagline} from "@/lib/brand";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Menu, Search } from "lucide-react";
@@ -122,13 +123,13 @@ export function Header() {
               <Menu className="size-5" />
             </Button>
           </SheetTrigger>
-          <SheetContent
+          <SheetContent closeLabel="बंद करें"
             side="left"
             aria-describedby={undefined}
             className="w-80 max-w-[88vw] overflow-y-auto p-0"
           >
             <SheetTitle className="border-b-2 border-primary px-5 pb-5 pt-14 font-display text-2xl text-primary">
-              {settings?.name_hi ?? "हिन्दुस्तान जनमत"}
+              {settings?.name_hi ?? publicationName}
             </SheetTitle>
             <NavLinks
               onNavigate={() => setMenuOpen(false)}
@@ -147,11 +148,11 @@ export function Header() {
             />
           )}
           <span className="publication-brand max-w-full font-display text-3xl font-bold leading-tight text-primary sm:text-4xl md:text-5xl">
-            {settings?.name_hi ?? "हिन्दुस्तान जनमत"}
+            {settings?.name_hi ?? publicationName}
           </span>
 
           <span className="mt-2 hidden font-serif text-sm italic text-muted-foreground sm:block">
-            {settings?.tagline ?? "आपकी ख़बर। आपकी आवाज़। आपका राष्ट्र।"}
+            {settings?.tagline ?? publicationTagline}
           </span>
         </Link>
         <Button

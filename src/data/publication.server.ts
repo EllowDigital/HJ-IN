@@ -98,7 +98,7 @@ export async function readPublication(
     };
   const geo = Boolean(filter.country || filter.state || filter.district || filter.city);
   const columns =
-    "id,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,social_media_id,location_scope,location_state,location_city,coverage_level,published_at,is_featured,is_breaking,seo_title,seo_description,article_popularity(views),article_categories(category_id),article_locations(country,state,district,city)" +
+    "id,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,social_media_id,location_scope,location_state,location_city,coverage_level,published_at,updated_at,is_featured,is_breaking,seo_title,seo_description,article_popularity(views),article_categories(category_id),article_locations(country,state,district,city)" +
     (filter.number ? ",content" : "") +
     (category ? ",matches_categories:article_categories!inner(category_id)" : "") +
     (geo ? ",matches_locations:article_locations!inner(country,state,district,city)" : "");
@@ -207,7 +207,7 @@ export async function readPublication(
         .in("id", ids)
         .limit(1000)
     : { data: [], error: null };
-  if (media.error) throw new Error("Publication media unavailable.");
+  if (media.error) throw new Error("समाचार का मीडिया उपलब्ध नहीं है।");
   const delivery = new Map(
     await Promise.all(
       (media.data ?? []).map(
@@ -255,7 +255,7 @@ export async function readPublication(
     if (!category || !a.published_at) return [];
     const author = authors.data.find((x) => x.id === a.author_id);
     const image = media.data?.find((x) => x.id === a.featured_media_id);
-    const content = a.content as { blocks?: unknown[] };
+    const content = a.content as { blocks?: unknown[]; summary?:unknown };
     const videoRef = references.data?.find((m) => m.article_id === a.id && m.purpose === "video");
     const video = media.data?.find(
       (m) => m.id === videoRef?.media_asset_id && m.resource_type === "video",
@@ -274,6 +274,9 @@ export async function readPublication(
           }
         : {}),
       title: a.title,
+      subtitle: a.subtitle ?? "",
+      updatedAt: a.updated_at,
+      summary: typeof content?.summary==="string" ? content.summary:"",
       excerpt: a.excerpt ?? "",
       body,
       category: category.slug,

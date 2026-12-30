@@ -131,7 +131,7 @@ function CategoryPage() {
           </div>
         </div>
       )}
-      <nav aria-label="News pages" className="mt-8 flex items-center justify-between gap-4">
+      <nav aria-label="समाचार के पन्ने" className="mt-8 flex items-center justify-between gap-4">
         <Button
           variant="outline"
           disabled={page <= 1}

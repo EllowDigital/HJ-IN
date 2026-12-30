@@ -79,7 +79,7 @@ export function SettingsPage() {
           <Input
             {...props}
             type={key === "contact_email" ? "email" : key === "contact_phone" ? "tel" : "text"}
-            required={key === "name_hi"}
+            readOnly={key === "name_hi" || key === "tagline"}
           />
         )}
       </div>

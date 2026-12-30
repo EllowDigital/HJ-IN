@@ -21,9 +21,9 @@ export function ArticlePreview({ id }: { id: string }) {
   if (query.error) return <p role="alert">Article unavailable.</p>;
   if (!query.data) return <FormSkeleton fields={4} />;
   const a = query.data.article;
-  const body = a.content as { blocks?: JSONContent[] };
+  const body = a.content as { blocks?: JSONContent[];summary?:string };
   return (
-    <article className="mx-auto w-full min-w-0 max-w-4xl md:py-2">
+    <article lang="hi" className="mx-auto w-full min-w-0 max-w-4xl md:py-2">
       <Link to="/admin/articles/$id/edit" params={{ id }} className="text-primary">
         ← Edit article
       </Link>
@@ -35,7 +35,9 @@ export function ArticlePreview({ id }: { id: string }) {
         {coverageSummary(query.data.locations)}
       </p>
       <h1 className="text-2xl leading-tight sm:text-4xl">{a.title}</h1>
+          {a.subtitle && <p className="mt-3 text-xl font-semibold">{a.subtitle}</p>}
       <p className="my-5 text-xl text-muted-foreground">{a.excerpt}</p>
+          {typeof body.summary==="string" && <aside className="mb-5 whitespace-pre-line border-l-4 border-primary p-4">{body.summary}</aside>}
       <RichEditor
         value={{ type: "doc", content: body.blocks ?? [] }}
         onChange={() => {}}

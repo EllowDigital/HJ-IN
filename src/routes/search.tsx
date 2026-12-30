@@ -187,7 +187,7 @@ function SearchPage() {
         ))}
       </div>
       <nav
-        aria-label="Search result pages"
+        aria-label="खोज परिणाम के पन्ने"
         className="mt-8 flex items-center justify-between gap-4"
       >
         <Button

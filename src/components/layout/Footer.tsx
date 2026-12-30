@@ -1,3 +1,4 @@
+import {publicationName,publicationTagline} from "@/lib/brand";
 import { Link } from "@tanstack/react-router";
 import { getSectionLinks } from "@/data/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -12,11 +13,11 @@ export function Footer() {
       <div className="container-news grid gap-8 py-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-16">
         <div className="min-w-0">
           <Link to="/" className="font-display text-3xl font-bold">
-            {settings?.name_hi ?? "हिन्दुस्तान जनमत"}
+            {settings?.name_hi ?? publicationName}
           </Link>
 
           <p className="mt-4 font-serif italic">
-            {settings?.tagline ?? "आपकी ख़बर। आपकी आवाज़। आपका राष्ट्र।"}
+            {settings?.tagline ?? publicationTagline}
           </p>
           <p className="mt-3 max-w-md text-sm text-navy-foreground/70">
             {settings?.footer ||
@@ -88,7 +89,7 @@ export function Footer() {
       <div className="border-t border-navy-foreground/15">
         <div className="container-news flex flex-col gap-3 py-4 text-xs text-navy-foreground/70 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <span>
-            © 2026 {settings?.name_hi ?? "हिन्दुस्तान जनमत"}. {"सर्वाधिकार सुरक्षित।"}
+            © 2026 {settings?.name_hi ?? publicationName}. {"सर्वाधिकार सुरक्षित।"}
           </span>
           <div className="flex gap-5">
             <Link to="/contact" className="hover:underline">
