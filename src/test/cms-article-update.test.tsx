@@ -20,7 +20,7 @@ vi.mock("@/lib/cms/articles.functions", () => ({
   saveArticle: calls.save,
   getEditorialArticle: calls.get,
   articleOptions: calls.options,
-  createTranslation: vi.fn(),
+  articleHistory: vi.fn(),
   editorialMedia: vi.fn(),
 }));
 vi.mock("@/lib/cms/access.functions", () => ({ getStaffAccess: calls.access }));
@@ -32,9 +32,8 @@ const id = "d17160fe-4437-45c7-9a47-cc3f98affced";
 const article = {
   id,
   updated_at: "2026-12-25T10:57:01.969911+00:00",
-  translation_group_id: "11111111-1111-4111-8111-111111111111",
-  language: "hi",
-  title: "Existing headline",
+  article_number: 1001,
+  title: "मौजूदा शीर्षक",
   slug: "existing-headline",
   category_id: "22222222-2222-4222-8222-222222222222",
   location_scope: "none",
@@ -45,7 +44,7 @@ const article = {
   featured_media_id: null,
   social_media_id: null,
   published_at: "2026-12-25T10:57:00.682+00:00",
-  content: { blocks: [] },
+  content: { blocks: [{type:"paragraph",content:[{type:"text",text:"यह पूरी खबर है।"}]}] },
 };
 let client: QueryClient;
 beforeEach(() => {
@@ -55,12 +54,11 @@ beforeEach(() => {
   calls.get.mockResolvedValue({
     article,
     tags: [],
-    translations: [],
     secondaryCategories: [],
     locations: [],
   });
   calls.options.mockResolvedValue({
-    categories: [{ id: article.category_id, name_hi: "समाचार", name_en: "News" }],
+    categories: [{ id: article.category_id, name_hi: "समाचार" }],
     authors: [],
     tags: [],
   });
@@ -80,15 +78,15 @@ function openEditor() {
 }
 describe("Published article update", () => {
   it("saves an edited headline with the original publication instant and concurrency version", async () => {
-    calls.save.mockResolvedValue({ id });
+    calls.save.mockResolvedValue(article);
     openEditor();
-    fireEvent.change(await screen.findByRole("textbox", { name: "Headline" }), {
-      target: { value: "Updated headline" },
+    fireEvent.change(await screen.findByRole("textbox", { name: "Article Title" }), {
+      target: { value: "बदला हुआ शीर्षक" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Update published article" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update" }));
     await waitFor(() => expect(calls.save).toHaveBeenCalledTimes(1));
     expect(calls.save.mock.calls[0]?.[0].data).toMatchObject({
-      title: "Updated headline",
+      title: "बदला हुआ शीर्षक",
       published_at: "2026-12-25T10:57:00.682Z",
       expected_updated_at: article.updated_at,
     });
@@ -97,7 +95,7 @@ describe("Published article update", () => {
   it("prevents repeated submission while an update is in flight", async () => {
     calls.save.mockImplementation(() => new Promise(() => {}));
     openEditor();
-    const button = await screen.findByRole("button", { name: "Update published article" });
+    const button = await screen.findByRole("button", { name: "Update" });
     fireEvent.click(button);
     fireEvent.click(button);
     await waitFor(() => expect(calls.save).toHaveBeenCalledTimes(1));
