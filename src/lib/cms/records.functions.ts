@@ -365,7 +365,7 @@ export const changeStories = createServerFn({ method: "POST" })
         action: z.literal("edit"),
         id: z.string().uuid(),
         version: z.string().datetime({ offset: true }),
-        title: z.string().trim().min(1).max(500).regex(/[ऀ-ॿ]/),
+        title: z.string().trim().min(1).max(500).regex(/[ऄ-ह]/),
         is_featured: z.boolean(),
         is_breaking: z.boolean(),
       }),
