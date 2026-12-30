@@ -18,7 +18,7 @@ function staffClient(role: string, active = true) {
 }
 
 describe("Audit cleanup", () => {
-  for (const role of ["journalist", "editor"]) {
+  for (const role of ["journalist", "editor", "admin"]) {
     it(`rejects ${role} before privileged access`, async () => {
       const getAdmin = vi.fn();
       await expect(clearAuditHistory(staffClient(role), "staff", getAdmin)).rejects.toThrow(
@@ -34,23 +34,8 @@ describe("Audit cleanup", () => {
     );
     expect(getAdmin).not.toHaveBeenCalled();
   });
-  for (const role of ["admin", "super_admin"]) {
-    it(`lets ${role} delete only existing audit rows and returns the exact count`, async () => {
-      const lte = vi.fn().mockResolvedValue({ error: null, count: 5 });
-      const remove = vi.fn(() => ({ lte }));
-      const from = vi.fn(() => ({ delete: remove }));
-      const admin = { from } as unknown as SupabaseClient<Database>;
-      const before = Date.now();
-      expect(await clearAuditHistory(staffClient(role), "staff", async () => admin)).toEqual({
-        deleted: 5,
-      });
-      expect(from).toHaveBeenCalledExactlyOnceWith("audit_logs");
-      expect(remove).toHaveBeenCalledWith({ count: "exact" });
-      expect(lte).toHaveBeenCalledWith("created_at", expect.any(String));
-      const cutoff: unknown = lte.mock.calls[0]?.[1];
-      if (typeof cutoff !== "string") throw new Error("Missing cleanup cutoff");
-      expect(Date.parse(cutoff)).toBeGreaterThanOrEqual(before);
-      expect(Date.parse(cutoff)).toBeLessThanOrEqual(Date.now());
-    });
-  }
-});
+it("lets an active Super Admin invoke the atomic cleanup",async()=>{
+const rpc=vi.fn().mockResolvedValue({data:5,error:null});
+expect(await clearAuditHistory(staffClient("super_admin"),"staff",async()=>({rpc} as unknown as SupabaseClient<Database>))).toEqual({deleted:5});
+expect(rpc).toHaveBeenCalledExactlyOnceWith("hj_clear_audit",{_actor:"staff"});
+});});

@@ -3,9 +3,6 @@ import { deleteStaff } from "@/lib/cms/staff.functions";
 
 const api = vi.hoisted(() => ({
   check: vi.fn(),
-  from: vi.fn(),
-  remove: vi.fn(),
-  match: vi.fn(),
   result: vi.fn(),
   actor: "29c00cec-9d61-47a2-94e9-ccfb903ed84d",
 }));
@@ -27,7 +24,7 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/cms/staff.server", () => ({ requireStaff: api.check }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { from: api.from } }));
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { rpc: api.result } }));
 const data = {
   id: "c813bb08-f411-4254-b746-4fb117141850",
   role: "editor" as const,
@@ -39,26 +36,13 @@ describe("Staff deletion handler", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     api.check.mockResolvedValue("admin");
-    const op = {
-      delete: api.remove.mockReturnThis(),
-      eq: api.match.mockReturnThis(),
-      select: vi.fn().mockReturnThis(),
-      maybeSingle: api.result,
-    };
-    api.from.mockReturnValue(op);
+
   });
   it("deletes just the confirmed role after live administrator authorization", async () => {
     api.result.mockResolvedValue({ data: { id: data.assignment }, error: null });
     await expect(deleteStaff({ data })).resolves.toEqual({ ok: true });
     expect(api.check).toHaveBeenCalledWith({}, api.actor, true);
-    expect(api.from).toHaveBeenCalledExactlyOnceWith("user_roles");
-    expect(api.remove).toHaveBeenCalledOnce();
-    expect(api.match.mock.calls).toEqual([
-      ["user_id", data.id],
-      ["id", data.assignment],
-      ["role", data.role],
-      ["updated_at", data.version],
-    ]);
+    expect(api.result).toHaveBeenCalledExactlyOnceWith("hj_staff_action",{_actor:api.actor,_target:data.id,_assignment:data.assignment,_version:data.version,_role:data.role,_active:false,_action:"remove"});
   });
   it("fails closed for expired sessions, forged roles, self-deletion and missing IDs", async () => {
     api.check.mockRejectedValueOnce(new Error("Staff access denied."));
@@ -66,10 +50,10 @@ describe("Staff deletion handler", () => {
     await expect(deleteStaff({ data: { ...data, role: "admin" } })).rejects.toThrow("protected");
     await expect(deleteStaff({ data: { ...data, id: api.actor } })).rejects.toThrow("protected");
     await expect(deleteStaff({ data: { ...data, assignment: "" } })).rejects.toThrow();
-    expect(api.from).not.toHaveBeenCalled();
+    expect(api.result).not.toHaveBeenCalled();
   });
   it("cannot report success if a concurrent change invalidates the confirmation", async () => {
-    api.result.mockResolvedValue({ data: null, error: null });
+    api.result.mockResolvedValue({ data:null,error:{code:"40001"} });
     await expect(deleteStaff({ data })).rejects.toThrow("Refresh the list");
   });
 });

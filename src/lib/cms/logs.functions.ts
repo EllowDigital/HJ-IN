@@ -7,12 +7,12 @@ import { clearAuditHistory } from "./logs.server";
 export const getAuditLogCount = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await requireStaff(context.supabase, context.userId, true);
+    const role=await requireStaff(context.supabase, context.userId, true);
     const { count, error } = await context.supabase
       .from("audit_logs")
       .select("id", { count: "exact", head: true });
     if (error) throw new Error("Log count unavailable.");
-    return { count: count ?? 0 };
+    return {canClear:role==='super_admin', count: count ?? 0 };
   });
 
 export const clearAuditLogs = createServerFn({ method: "POST" })
