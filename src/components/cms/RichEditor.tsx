@@ -76,7 +76,7 @@ export function RichEditor({
     }),
   });
   useEffect(() => {
-    editor?.setEditable(!readOnly);
+    editor?.setEditable(!readOnly, false);
   }, [editor, readOnly]);
   useEffect(() => {
     if (editor && JSON.stringify(editor.getJSON()) !== JSON.stringify(value))
