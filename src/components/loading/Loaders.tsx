@@ -118,7 +118,7 @@ export function GridSkeleton({ items = 6 }: { items?: number }) {
 export function WorkspaceSkeleton() {
   return (
     <div className="cms-workspace desk-shell" aria-busy="true" aria-label="Loading newsroom">
-      <aside className="desk-sidebar space-y-3 bg-navy p-5 [&>*]:bg-white/10">
+      <aside className="desk-sidebar space-y-3 bg-white p-5">
         <Skeleton className="mb-6 h-8 w-36" />
         {Array.from({ length: 9 }, (_, i) => (
           <Skeleton key={i} className="h-8 w-full" />

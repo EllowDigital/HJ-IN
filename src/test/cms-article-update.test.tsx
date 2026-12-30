@@ -73,7 +73,7 @@ afterEach(() => {
 function openEditor(newStory = false) {
   render(
     <QueryClientProvider client={client}>
-      <ArticleEditor articleId={newStory ? undefined : id} />
+      {newStory ? <ArticleEditor /> : <ArticleEditor articleId={id} />}
     </QueryClientProvider>,
   );
 }
@@ -169,7 +169,8 @@ describe("Compact article workspace", () => {
   function click(name: string | RegExp) {
     fireEvent.click(screen.getByRole("button", { name }));
   }
-  it("opens the missing primary category on manual save and keeps draft edits across panels", async () => {
+
+  it("opens the missing category on save and keeps draft edits across panels", async () => {
     calls.save.mockResolvedValue({ ...article, published_at: null });
     openEditor(true);
     const title = await screen.findByRole("textbox", { name: "Article Title" });
@@ -206,7 +207,7 @@ describe("Compact article workspace", () => {
     expect(subtitle).toHaveValue("खबर का उपशीर्षक");
   });
 
-  it("brings back the hidden intro for a validation error without losing the article", async () => {
+  it("opens the hidden intro for a validation error without losing the article", async () => {
     openEditor();
     await screen.findByRole("button", { name: "Update" });
     click("Intro & summary");
@@ -244,7 +245,7 @@ describe("Compact article workspace", () => {
     expect(calls.save).toHaveBeenCalledTimes(1);
   });
 
-  it("does not expose publishing, scheduling or administrator actions to journalists", async () => {
+  it("hides publishing, scheduling and administrator actions from journalists", async () => {
     calls.access.mockResolvedValue({ role: "journalist" });
     openEditor(true);
     await screen.findByRole("button", { name: "Submit for review" });

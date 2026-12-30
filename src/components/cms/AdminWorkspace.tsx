@@ -1,3 +1,4 @@
+import * as Tooltip from "@radix-ui/react-tooltip";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -46,6 +47,29 @@ type To =
 type NavItem = { to: To; label: string; icon: LucideIcon };
 
 const NewsroomDashboard = lazy(() => import("./NewsroomDashboard"));
+
+function SidebarHint({
+  label,
+  children,
+  visible,
+}: {
+  label: string;
+  children: ReactNode;
+  visible: boolean;
+}) {
+  if (!visible) return children;
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content side="right" sideOffset={12} className="desk-hint">
+          {label}
+          <Tooltip.Arrow className="fill-slate-900" />
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
 
 const sidebarKey = "hj:sidebar";
 
@@ -168,108 +192,116 @@ export function AdminWorkspace({
   };
   const creating = isActive("/admin/articles/new");
   const editing = creating || /\/articles\/[^/]+\/edit\/?$/.test(pathname);
-  const current = creating
-    ? "New article"
-    : editing
-      ? "Edit article"
-      : isActive("/admin/profile")
-        ? "My profile"
-        : (all.find((i) => isActive(i.to))?.label ?? "Editorial workspace");
+  const previewing = pathname.endsWith("/preview");
+  const current = previewing
+    ? "Article preview"
+    : creating
+      ? "New article"
+      : editing
+        ? "Edit article"
+        : isActive("/admin/profile")
+          ? "My profile"
+          : (all.find((i) => isActive(i.to))?.label ?? "Editorial workspace");
   const toggleLabel = compact ? "Expand sidebar" : "Collapse sidebar";
 
   const sidebar = (
-    <div className="desk-nav flex h-full min-h-0 flex-col">
-      <Link
-        activeOptions={{ exact: true }}
-        to="/admin"
-        className="desk-brand"
-        aria-label="Hindustan Janmat dashboard"
-        onClick={() => setOpen(false)}
-      >
-        <span className="brand-mark" aria-hidden>
-          HJ
-        </span>
-        <span className="desk-label">
-          Hindustan Janmat<small>Editorial workspace</small>
-        </span>
-      </Link>
-      <Link
-        activeOptions={{ exact: true }}
-        to="/admin/articles/new"
-        className="desk-compose"
-        aria-label="New article"
-        title="New article"
-        aria-current={creating ? "page" : undefined}
-        onClick={() => setOpen(false)}
-      >
-        <PenSquare size={18} aria-hidden /> <span className="desk-label">New article</span>
-      </Link>
-      <nav className="desk-links" aria-label="CMS">
-        {groups.map((g) => (
-          <div key={g.title} className="desk-group">
-            <p className="desk-label">{g.title}</p>
-            {g.items.map((item) => {
-              const active = isActive(item.to);
-              return (
-                <Link
-                  activeOptions={{ exact: true }}
-                  key={item.to}
-                  to={item.to}
-                  aria-current={active ? "page" : undefined}
-                  className="desk-nav-link"
-                  onClick={() => setOpen(false)}
-                  aria-label={item.label}
-                  title={item.label}
-                >
-                  <item.icon className="size-[18px] shrink-0" aria-hidden />
-                  <span className="desk-label">{item.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
-      <div className="desk-account">
+    <Tooltip.Provider delayDuration={200}>
+      <div className="desk-nav flex h-full min-h-0 flex-col">
         <Link
           activeOptions={{ exact: true }}
-          to="/admin/profile"
-          title="My profile"
-          aria-label="My profile"
-          aria-current={isActive("/admin/profile") ? "page" : undefined}
+          to="/admin"
+          className="desk-brand"
+          aria-label="Hindustan Janmat dashboard"
           onClick={() => setOpen(false)}
-          className="desk-profile flex items-center gap-3 min-w-0"
         >
-          <span className="desk-avatar">
-            {access.data.profile.photo ? (
-              <img
-                alt=""
-                width={36}
-                height={36}
-                className="size-full rounded-full object-cover"
-                src={access.data.profile.photo}
-              />
-            ) : (
-              (access.data.profile.full_name || "S").trim().slice(0, 1).toUpperCase()
-            )}
+          <span className="brand-mark" aria-hidden>
+            HJ
           </span>
-          <div className="desk-label min-w-0">
-            <p className="truncate text-sm font-semibold">
-              {access.data.profile.full_name || "Staff member"}
-            </p>
-            <p className="text-xs capitalize text-slate-300">{role.replace("_", " ")}</p>
-          </div>
+          <span className="desk-label">
+            Hindustan Janmat<small>Editorial workspace</small>
+          </span>
         </Link>
-        <button
-          type="button"
-          onClick={logout}
-          className="grid shrink-0 place-items-center size-11 hover:bg-white/10 rounded-lg"
-          aria-label="Sign out"
-          title="Sign out"
-        >
-          <LogOut size={17} />
-        </button>
+        <SidebarHint label="New article" visible={compact && !open}>
+          <Link
+            activeOptions={{ exact: true }}
+            to="/admin/articles/new"
+            className="desk-compose"
+            aria-label="New article"
+            aria-current={creating ? "page" : undefined}
+            onClick={() => setOpen(false)}
+          >
+            <PenSquare size={18} aria-hidden /> <span className="desk-label">New article</span>
+          </Link>
+        </SidebarHint>
+        <nav className="desk-links" aria-label="CMS">
+          {groups.map((g) => (
+            <div key={g.title} className="desk-group">
+              <p className="desk-label">{g.title}</p>
+              {g.items.map((item) => {
+                const active = isActive(item.to);
+                return (
+                  <SidebarHint key={item.to} label={item.label} visible={compact && !open}>
+                    <Link
+                      activeOptions={{ exact: true }}
+                      to={item.to}
+                      aria-current={active ? "page" : undefined}
+                      className="desk-nav-link"
+                      onClick={() => setOpen(false)}
+                      aria-label={item.label}
+                    >
+                      <item.icon className="size-[18px] shrink-0" aria-hidden />
+                      <span className="desk-label">{item.label}</span>
+                    </Link>
+                  </SidebarHint>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+        <div className="desk-account">
+          <SidebarHint label="My profile" visible={compact && !open}>
+            <Link
+              activeOptions={{ exact: true }}
+              to="/admin/profile"
+              title="My profile"
+              aria-label="My profile"
+              aria-current={isActive("/admin/profile") ? "page" : undefined}
+              onClick={() => setOpen(false)}
+              className="desk-profile flex items-center gap-3 min-w-0"
+            >
+              <span className="desk-avatar">
+                {access.data.profile.photo ? (
+                  <img
+                    alt=""
+                    width={36}
+                    height={36}
+                    className="size-full rounded-full object-cover"
+                    src={access.data.profile.photo}
+                  />
+                ) : (
+                  (access.data.profile.full_name || "S").trim().slice(0, 1).toUpperCase()
+                )}
+              </span>
+              <div className="desk-label min-w-0">
+                <p className="truncate text-sm font-semibold">
+                  {access.data.profile.full_name || "Staff member"}
+                </p>
+                <p className="text-xs capitalize text-slate-500">{role.replace("_", " ")}</p>
+              </div>
+            </Link>
+          </SidebarHint>
+          <button
+            type="button"
+            onClick={logout}
+            className="grid shrink-0 place-items-center size-11 text-slate-500 hover:bg-slate-100 hover:text-primary rounded-lg"
+            aria-label="Sign out"
+            title="Sign out"
+          >
+            <LogOut size={17} />
+          </button>
+        </div>
       </div>
-    </div>
+    </Tooltip.Provider>
   );
 
   return (
@@ -299,7 +331,7 @@ export function AdminWorkspace({
               </DialogTrigger>
               <DialogContent
                 aria-describedby={undefined}
-                className="cms-drawer text-white left-0 top-0 flex h-dvh w-80 max-w-[88vw] translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-y-0 border-l-0 p-0"
+                className="cms-drawer left-0 top-0 flex h-dvh w-80 max-w-[88vw] translate-x-0 translate-y-0 flex-col gap-0 rounded-none border-y-0 border-l-0 p-0"
               >
                 <DialogTitle className="sr-only">Newsroom navigation</DialogTitle>
                 {sidebar}
@@ -320,10 +352,10 @@ export function AdminWorkspace({
             <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-sm">
               <Link
                 activeOptions={{ exact: true }}
-                to={editing ? "/admin/articles" : "/admin"}
+                to={editing || previewing ? "/admin/articles" : "/admin"}
                 className="hidden sm:inline font-medium text-muted-foreground hover:text-primary"
               >
-                {editing ? "Articles" : "Newsroom"}
+                {editing || previewing ? "Articles" : "Newsroom"}
               </Link>
               <ChevronRight className="hidden sm:block size-4 text-muted-foreground" aria-hidden />
               <span className="truncate font-semibold" aria-current="page">

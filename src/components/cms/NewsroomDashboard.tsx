@@ -1,8 +1,16 @@
+import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowUpRight,
+  LayoutDashboard,
+  History,
+  Radio,
+  Users,
+  FolderTree,
+  Image,
+  ChevronRight,
   PenSquare,
   FileText,
   RefreshCw,
@@ -14,17 +22,26 @@ import {
 import { dashboardData } from "@/lib/cms/records.functions";
 import { articleStatusLabels } from "@/lib/cms/listing";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { DashboardSkeleton } from "@/components/loading/Loaders";
-import { ArticleStatusBadge, CMSPageHeader, CMSPanel, CMSEmptyState } from "./WorkspaceUI";
+import {
+  ArticleStatusBadge,
+  CMSPageHeader,
+  CMSViewSwitch,
+  CMSPanel,
+  CMSEmptyState,
+} from "./WorkspaceUI";
 
 export default function NewsroomDashboard() {
+  const [view, setView] = useState<"updated" | "published">("updated");
   const fetch = useServerFn(dashboardData);
   const dashboard = useQuery({ queryKey: ["cms-dashboard"], queryFn: () => fetch(), retry: false });
   const data = dashboard.data;
+  const recent = view === "updated";
+  const items = recent ? data?.recent : data?.published;
   return (
     <div className="space-y-6">
       <CMSPageHeader
+        icon={LayoutDashboard}
         title="Newsroom overview"
         description={new Intl.DateTimeFormat("en-IN", {
           weekday: "long",
@@ -95,123 +112,128 @@ export default function NewsroomDashboard() {
               })}
             </section>
             <div className="dashboard-lists">
-              <CMSPanel
-                title={data.role === "journalist" ? "My recent stories" : "Recently updated"}
-                actions={
+              <section className="cms-panel dashboard-stories">
+                <div className="cms-heading-row cms-panel-title">
+                  <h2 className="sr-only">Article activity</h2>
+                  <CMSViewSwitch
+                    label="Story list"
+                    value={view}
+                    onChange={setView}
+                    options={[
+                      {
+                        value: "updated",
+                        label:
+                          data.role === "journalist" ? "My recent stories" : "Recently updated",
+                        icon: History,
+                      },
+                      { value: "published", label: "Recently published", icon: Radio },
+                    ]}
+                  />
                   <Link
                     to="/admin/articles"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                    className="inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline"
                   >
-                    All articles <ArrowUpRight className="size-3.5" />
+                    All articles <ArrowUpRight size={16} aria-hidden />
                   </Link>
-                }
-              >
-                {data.recent.length ? (
-                  <ul className="-my-2 divide-y divide-border">
-                    {data.recent.map((a) => (
-                      <li key={a.id}>
-                        <Link
-                          to="/admin/articles/$id/edit"
-                          params={{ id: a.id }}
-                          className="-mx-2 grid gap-2 rounded-lg px-2 py-3 transition-colors hover:bg-secondary sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-                        >
-                          <div className="min-w-0">
-                            <p lang="hi" className="line-clamp-2 text-base font-semibold">
+                </div>
+                {items?.length ? (
+                  <ul
+                    className="desk-story-list"
+                    aria-label={recent ? "Recently updated stories" : "Recently published stories"}
+                  >
+                    {items.map((a) => {
+                      const date = "updated_at" in a ? a.updated_at : a.published_at;
+                      return (
+                        <li key={a.id}>
+                          <Link
+                            to="/admin/articles/$id/edit"
+                            params={{ id: a.id }}
+                            className="desk-story"
+                          >
+                            <span className="story-id">#{a.article_number}</span>
+                            <span lang="hi" className="desk-story-title">
                               {a.title}
-                            </p>
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              Updated{" "}
-                              {new Date(a.updated_at).toLocaleDateString("en-IN", {
-                                day: "numeric",
-                                month: "short",
-                              })}
-                            </p>
-                          </div>
-                          <span className="flex flex-wrap items-center gap-2">
-                            <Badge variant="outline" className="text-[10px]">
-                              #{a.article_number}
-                            </Badge>
-                            <ArticleStatusBadge status={a.status} />
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
+                            </span>
+                            <ArticleStatusBadge status={"status" in a ? a.status : "published"} />
+                            {date && (
+                              <time dateTime={date} title={new Date(date).toLocaleString("en-IN")}>
+                                {new Date(date).toLocaleDateString("en-IN", {
+                                  day: "numeric",
+                                  month: "short",
+                                })}
+                              </time>
+                            )}
+                            <ChevronRight size={16} aria-hidden />
+                          </Link>
+                        </li>
+                      );
+                    })}
                   </ul>
                 ) : (
                   <CMSEmptyState
-                    title="Your next story starts here"
-                    description="Saved drafts and published articles will appear here. "
+                    title={recent ? "Your next story starts here" : "No published stories yet"}
+                    description={
+                      recent
+                        ? "Your latest drafts and edits will appear here."
+                        : "Stories will appear here when published."
+                    }
                     icon={FileText}
                     action={
-                      <Button asChild>
-                        <Link to="/admin/articles/new">
-                          <PenSquare /> Write the first story
-                        </Link>
-                      </Button>
+                      recent && (
+                        <Button asChild>
+                          <Link to="/admin/articles/new">
+                            <PenSquare />
+                            New article
+                          </Link>
+                        </Button>
+                      )
                     }
                   />
                 )}
-              </CMSPanel>
-              <div className="space-y-6">
+              </section>
+              <div className="dashboard-side">
                 <CMSPanel title="Publication totals">
-                  <div className="space-y-3">
-                    <p className="flex justify-between items-center gap-2">
-                      <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-                        <Eye size={16} />
+                  <dl className="desk-totals">
+                    <div>
+                      <dt>
+                        <Eye size={17} aria-hidden />
                         Article views
-                      </span>
-                      <b className="tabular-nums">{data.views.toLocaleString("en-IN")}</b>
-                    </p>
-                    {data.totals.map((item) => (
-                      <p
-                        className="border-t pt-3 flex justify-between gap-2 items-center"
-                        key={item.table}
-                      >
-                        <span className="text-sm text-muted-foreground capitalize">
-                          {item.table === "media_assets"
-                            ? "Media assets"
-                            : item.table.replaceAll("_", " ")}
-                        </span>
-                        <b className="tabular-nums">{item.count.toLocaleString("en-IN")}</b>
-                      </p>
-                    ))}
-                  </div>
-                </CMSPanel>
-                <CMSPanel title="Recently published">
-                  {data.published.length ? (
-                    <div className="divide-y divide-border">
-                      {data.published.map((a) => (
-                        <Link
-                          key={a.id}
-                          to="/admin/articles/$id/edit"
-                          params={{ id: a.id }}
-                          className="block py-3 first:pt-0 last:pb-0 hover:text-primary"
-                        >
-                          <p lang="hi" className="line-clamp-2 text-base font-medium">
-                            {a.title}
-                          </p>
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            #{a.article_number} · Published
-                          </p>
-                        </Link>
-                      ))}
+                      </dt>
+                      <dd>{data.views.toLocaleString("en-IN")}</dd>
                     </div>
-                  ) : (
-                    <p className="py-4 text-sm text-muted-foreground">
-                      Published stories will appear here when your team is ready.
-                    </p>
-                  )}
+                    {data.totals.map((item) => {
+                      const Icon =
+                        item.table === "media_assets"
+                          ? Image
+                          : item.table === "authors"
+                            ? Users
+                            : FolderTree;
+                      return (
+                        <div key={item.table}>
+                          <dt>
+                            <Icon size={17} aria-hidden />
+                            {item.table === "media_assets"
+                              ? "Media assets"
+                              : item.table === "authors"
+                                ? "Authors"
+                                : "Categories"}
+                          </dt>
+                          <dd>{item.count.toLocaleString("en-IN")}</dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
                 </CMSPanel>
                 {data.activity.length > 0 && (
                   <CMSPanel title="Staff activity">
-                    <div className="divide-y divide-border">
+                    <div className="activity-feed">
                       {data.activity.map((a) => (
-                        <div key={a.id} className="py-3 first:pt-0 last:pb-0">
-                          <p className="text-xs font-medium capitalize">
+                        <div key={a.id} className="activity-event">
+                          <p className="text-sm font-medium capitalize">
                             {a.profiles?.full_name || "System"} · {a.action.replaceAll("_", " ")} ·{" "}
                             {a.entity_type.replaceAll("_", " ")}
                           </p>
-                          <p className="mt-1 text-[11px] text-muted-foreground">
+                          <p className="mt-1 text-xs text-muted-foreground">
                             {a.changed_fields?.length
                               ? a.changed_fields
                                   .map((name) => name.replaceAll("_", " "))

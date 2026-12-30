@@ -52,15 +52,15 @@ describe("Newsroom navigation", () => {
     const sidebar = await openWorkspace("admin");
     expect(sidebar.getByRole("link", { name: "Staff" })).toBeInTheDocument();
     expect(sidebar.getByRole("link", { name: "Analytics" })).toBeInTheDocument();
-    expect(sidebar.getAllByRole("link", { current: "page" })).toEqual([
-      sidebar.getByRole("link", { name: "New article" }),
-    ]);
+    const current = sidebar.getByRole("link", { current: "page" });
+    expect(current).toHaveAccessibleName("New article");
     fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
     const toggle = screen.getByRole("button", { name: "Expand sidebar" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(localStorage.getItem("hj:sidebar")).toBe("compact");
     expect(sidebar.getByRole("link", { name: "Media library" })).toBeInTheDocument();
   });
+
   it("keeps the same role restrictions in the sidebar and drawer", async () => {
     const sidebar = await openWorkspace("journalist");
     expect(sidebar.queryByRole("link", { name: "Staff" })).not.toBeInTheDocument();
