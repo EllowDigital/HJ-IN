@@ -3,25 +3,22 @@ import { getSectionLinks } from "@/data/navigation";
 
 describe("Real publication sections", () => {
   it("never supplies template sections when the CMS has no categories", () => {
-    expect(getSectionLinks([], "hi")).toEqual([]);
-    expect(getSectionLinks([], "en")).toEqual([]);
+    expect(getSectionLinks([])).toEqual([]);
   });
-  it("uses only saved slugs including custom categories in both languages", () => {
+  it("uses only saved slugs including custom categories with Hindi labels", () => {
     const sections = [
-      { id: "desk", slug: "public-interest", name_hi: "जनहित", name_en: "Public interest" },
+      { id: "desk", slug: "public-interest", name_hi: "जनहित" },
     ];
-    for (const lang of ["hi", "en"] as const) {
-      expect(getSectionLinks(sections, lang).map((link) => link.slug)).toEqual(["public-interest"]);
-    }
+    expect(getSectionLinks(sections)).toEqual([{slug:"public-interest", label:"जनहित"}]);
   });
   it("preserves supplied section order without duplicating Latest or a section", () => {
     const sections = [
-      { id: "one", slug: "city-desk", name_hi: "शहर", name_en: "City" },
-      { id: "two", slug: "latest", name_hi: "ताज़ा", name_en: "Latest" },
-      { id: "three", slug: "city-desk", name_hi: "शहर", name_en: "City" },
-      { id: "four", slug: "rural-desk", name_hi: "गाँव", name_en: "Rural" },
+      { id: "one", slug: "city-desk", name_hi: "शहर" },
+      { id: "two", slug: "latest", name_hi: "ताज़ा" },
+      { id: "three", slug: "city-desk", name_hi: "शहर" },
+      { id: "four", slug: "rural-desk", name_hi: "गाँव" },
     ];
-    expect(getSectionLinks(sections, "hi").map((link) => link.slug)).toEqual([
+    expect(getSectionLinks(sections).map((link) => link.slug)).toEqual([
       "city-desk",
       "rural-desk",
     ]);
