@@ -584,3 +584,12 @@ details[open] > .editor-heading {
   .record-list tbody tr{padding-inline:.25rem}
   .cms-workspace .cms-savebar{font-size:.9rem}
 }
+
+.report-chart {--plot:var(--primary);align-self:stretch}
+.report-chart[data-style=bars]{--plot:#24579c}
+.chart-readout{background:color-mix(in srgb,var(--plot) 8%,white);color:var(--plot);padding:.4rem .7rem;border-radius:.55rem;font-weight:600;font-size:.86rem}
+.trend-chart{margin-block:1rem .4rem;color:var(--plot);cursor:crosshair;touch-action:pan-y;border-bottom:1px solid var(--border)}
+.trend-chart svg{width:100%;height:clamp(9rem,16vw,13rem)}
+.cms-workspace .report-chart input[type=range]{box-shadow:none;accent-color:var(--plot);cursor:pointer;border:0;min-height:2rem}
+.report-chart details summary{padding-block:.5rem}
+.report-chart td,.report-chart th{padding:.55rem .1rem}

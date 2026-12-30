@@ -1,3 +1,4 @@
+import {DailyChart,RankedBars} from "./AnalyticsCharts";
 import { TableSkeleton } from "@/components/loading/Loaders";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -10,18 +11,17 @@ import { RefreshCw } from "lucide-react";
 import { CMSPageHeader } from "./WorkspaceUI";
 export function AnalyticsPage() {
   const fetch = useServerFn(analyticsData);
-  const [from, setFrom] = useState(new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10)),
+  const [from, setFrom] = useState(new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10)),
     [to, setTo] = useState(new Date().toISOString().slice(0, 10));
   const days=(Date.parse(to)-Date.parse(from))/86400000;
   const validRange=days>=0&&days<=90;
   const stats = useQuery({
     enabled:validRange,
     queryKey: ["cms-analytics", from, to],
-    queryFn: () => fetch({ data: { from, to } }),
+    queryFn:async()=>({...(await fetch({data:{from,to}})),from,to}),
     placeholderData: keepPreviousData,
     retry: false,
   });
-  const peak=Math.max(1,...(stats.data?.daily.map(d=>d.views)??[]));
   return (
     <div className="analytics-report mx-auto w-full min-w-0 md:py-2">
       <CMSPageHeader
@@ -63,7 +63,8 @@ export function AnalyticsPage() {
           />
         </div>
         <p className="text-xs text-muted-foreground sm:col-span-2">
-          Choose a range of up to 90 days. Counts reflect recorded activity in this range.
+          Choose a range of up to 90 days. Reporting dates use UTC.
+          {stats.isPlaceholderData&&<span role="status"> Updating the report. The previous range remains visible.</span>}
         </p>
       </div>
       {!validRange?<p role="alert">Select a start and end date in order, up to 90 days apart.</p>:stats.error ? (
@@ -74,80 +75,22 @@ export function AnalyticsPage() {
         <TableSkeleton rows={5} />
       ) : (
         <div className="grid gap-5 lg:grid-cols-2 items-start" aria-busy={stats.isFetching}>
+
+          <DailyChart key={"v"+stats.data.from+stats.data.to} from={stats.data.from} to={stats.data.to} title="Daily article views" unit="views" events={stats.data.daily.map(d=>({date:d.date,value:d.views}))}/>
+          <DailyChart key={"p"+stats.data.from+stats.data.to} from={stats.data.from} to={stats.data.to} title="Publication activity" unit="articles" bars events={stats.data.publication.map(d=>({date:d.date,value:d.articles}))}/>
           <section className="cms-panel p-5">
-            <h2 className="mb-4 text-xl">Newsroom and reader activity</h2>
-            {(
-              [
-                ["article_created", "Articles created"],
-                ["article_submitted", "Submitted for review"],
-                ["article_published", "Articles published"],
-                ["contact_submitted", "Contact submissions"],
-                ["reader_search", "Reader searches"],
-              ] as const
-            ).map(([key, label]) => (
-              <div key={key} className="flex justify-between gap-4 py-2">
-                <span>{label}</span>
-                <strong>{stats.data?.activity.find((a) => a.activity === key)?.count ?? 0}</strong>
-              </div>
-            ))}
+            <h2 className="mb-4 text-lg">Newsroom and reader activity</h2>
+            <RankedBars rows={[["article_created", "Articles created"],["article_submitted", "Submitted for review"],["article_published","Articles published"],["contact_submitted","Contact submissions"],["reader_search","Reader searches"]].map(([id,label])=>({id:id!,label:label!,value:stats.data.activity.find(a=>a.activity===id)?.count??0}))}/>
           </section>
           <section className="cms-panel p-5">
-            <h2 className="text-xl mb-4">Daily article views</h2>
-            {stats.data?.daily.length ? (
-              <div className="max-h-72 overflow-y-auto pr-2" role="region" aria-label="Daily article views" tabIndex={0}>{stats.data.daily.map((d) => (
-                <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-3 items-center py-2 text-sm tabular-nums" key={d.date}>
-                  <span>{d.date}</span>
-                  <span className="h-2 rounded-full bg-secondary" aria-hidden><span className="block h-full rounded-full bg-primary" style={{width:(100*d.views/peak)+"%"}}/></span><strong>{d.views}</strong>
-                </div>
-              ))}</div>
-            ) : (
-              <p className="text-muted-foreground">No recorded views in this range.</p>
-            )}
+            <h2 className="mb-4 text-lg">Popular categories · views</h2>
+            {!stats.data.categories.length && <p className="text-sm text-muted-foreground">No category views recorded in this range.</p>}
+            <RankedBars rows={stats.data.categories.map(row=>({id:row.id,label:row.name_hi,value:row.views}))}/>
           </section>
-          <section className="cms-panel p-5">
-            <h2 className="text-xl mb-4">Most-read articles</h2>
-            {!stats.data?.top.length && (
-              <p className="text-sm text-muted-foreground">
-                No article readership recorded in this range.
-              </p>
-            )}
-            {stats.data?.top.map((a) => (
-              <div
-                key={a.id}
-                className="border-b border-border grid grid-cols-[minmax(0,1fr)_auto] py-3 gap-5"
-              >
-                <span className="min-w-0 break-words">{a.title}</span>
-                <strong className="tabular-nums">{a.views}</strong>
-              </div>
-            ))}
-          </section>
-          <section className="cms-panel p-5">
-            <h2 className="mb-4 text-xl">Popular categories</h2>
-            {!stats.data?.categories.length && (
-              <p className="text-sm text-muted-foreground">
-                Category readership will appear here as stories are read.
-              </p>
-            )}
-            {stats.data?.categories.map((c) => (
-              <div key={c.id} className="flex justify-between gap-4 border-b border-border py-3">
-                <span>{c.name_hi}</span>
-                <strong>{c.views}</strong>
-              </div>
-            ))}
-          </section>
-          <section className="cms-panel p-5">
-            <h2 className="mb-4 text-xl">Publication activity</h2>
-            {!stats.data?.publication.length && (
-              <p className="text-sm text-muted-foreground">
-                No publication activity recorded in this range.
-              </p>
-            )}
-            {stats.data?.publication.map((p) => (
-              <div key={p.date} className="flex justify-between gap-4 border-b border-border py-3">
-                <span>{p.date}</span>
-                <strong>{p.articles} articles</strong>
-              </div>
-            ))}
+          <section className="cms-panel p-5 lg:col-span-2">
+            <h2 className="mb-4 text-lg">Most-read articles · views</h2>
+            {!stats.data.top.length&&<p className="text-sm text-muted-foreground">No article readership recorded in this range.</p>}
+            <RankedBars rows={stats.data.top.map(row=>({id:row.id,label:row.title,value:row.views}))}/>
           </section>
         </div>
       )}
