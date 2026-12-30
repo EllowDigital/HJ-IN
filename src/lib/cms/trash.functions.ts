@@ -55,13 +55,14 @@ export const purgeTrash = createServerFn({ method: "POST" })
     const { deleted, media, kept } = z
       .object({ deleted: z.number(), media: z.array(z.string().uuid()), kept: z.number() })
       .parse(result.data);
-    // Bound work per serverless request. The rest stay durably queued for an explicit retry.
+    // Keep each request bounded. Only IDs claimed by this transaction can be continued.
     const attempts = await Promise.allSettled(
       media.slice(0, 4).map((id) => removeFile(supabaseAdmin, context.userId, id)),
     );
     return {
       deleted,
       kept,
-      pending: media.length - attempts.filter((r) => r.status === "fulfilled").length,
+      pending: attempts.filter((r) => r.status === "rejected").length,
+      remaining: media.slice(4),
     };
   });

@@ -231,18 +231,36 @@ export const saveRecord = createServerFn({ method: "POST" })
     if (role === "journalist") throw new Error("Editorial permission required.");
     // A stale form must never recreate a deleted row. The Hindi-name trigger
     // fills name_en on inserts and the update leaves existing translations alone.
-    const parsed = { categories: category, tags: tag, authors: author, breaking_news: breaking }[
-      data.table
-    ].parse(data.record);
-    const table = context.supabase.from(data.table);
-    const existing = data.record["id"] !== undefined;
-    const { id, ...changes } = parsed;
-    const write = existing
-      ? table
-          .update(changes)
-          .eq("id", id)
-          .eq("updated_at", z.string().datetime({ offset: true }).parse(data.record["updated_at"]))
-      : table.insert(parsed as Database["public"]["Tables"][typeof data.table]["Insert"]);
+    const db = context.supabase;
+    function writeRecord() {
+      if (data.record["id"] !== undefined) {
+        const schema = {
+          categories: category,
+          tags: tag,
+          authors: author,
+          breaking_news: breaking,
+        };
+        const { id, ...changes } = schema[data.table].parse(data.record);
+        const version = z.string().datetime({ offset: true }).parse(data.record["updated_at"]);
+        return db.from(data.table).update(changes).eq("id", id).eq("updated_at", version);
+      }
+      type Tables = Database["public"]["Tables"];
+      switch (data.table) {
+        case "authors":
+          return db
+            .from("authors")
+            .insert(author.parse(data.record) as Tables["authors"]["Insert"]);
+        case "categories":
+          return db
+            .from("categories")
+            .insert(category.parse(data.record) as Tables["categories"]["Insert"]);
+        case "tags":
+          return db.from("tags").insert(tag.parse(data.record) as Tables["tags"]["Insert"]);
+        case "breaking_news":
+          return db.from("breaking_news").insert(breaking.parse(data.record));
+      }
+    }
+    const write = writeRecord();
     const result = await write.select("id,updated_at").maybeSingle();
     if (result.error)
       throw new Error("Could not save. Check unique slugs, dates and linked records.");
