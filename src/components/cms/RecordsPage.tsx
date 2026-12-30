@@ -102,16 +102,23 @@ export function RecordsPage({
     [localPage, setPage] = useState(0);
   const routeTerm = articleFilters?.q;
   const q = localQ;
+  const requestedQuery = useRef<string | null>(null);
   const changeFilter = useRef(onArticleFiltersChange);
   useEffect(() => {
     changeFilter.current = onArticleFiltersChange;
   });
   useEffect(() => {
-    if (routeTerm !== undefined) setQ(routeTerm);
+    if (routeTerm === undefined) return;
+    // An earlier navigation may resolve after the user has continued typing.
+    if (requestedQuery.current !== routeTerm) setQ(routeTerm);
+    requestedQuery.current = null;
   }, [routeTerm]);
   useEffect(() => {
     if (routeTerm === undefined || q === routeTerm) return;
-    const timer = setTimeout(() => changeFilter.current?.({ q, page: 1 }), 250);
+    const timer = setTimeout(() => {
+      requestedQuery.current = q;
+      changeFilter.current?.({ q, page: 1 });
+    }, 250);
     return () => clearTimeout(timer);
   }, [q, routeTerm]);
   const page = articleFilters ? articleFilters.page - 1 : localPage;
@@ -212,8 +219,7 @@ export function RecordsPage({
   });
   async function refresh() {
     const keys: string[][] = [["cms-records", table], ["cms-dashboard"]];
-    if (table !== "contact_messages")
-      keys.push(["published-news"], ["published-list"], ["story"]);
+    if (table !== "contact_messages") keys.push(["published-news"], ["published-list"], ["story"]);
     if (["tags", "authors", "categories"].includes(table)) keys.push(["article-options"]);
     if (table === "categories") keys.push(["cms-category-options"], ["media-options"]);
     if (table === "articles") keys.push(["cms-media"], ["article-history"]);
@@ -425,7 +431,14 @@ export function RecordsPage({
           </div>
         </div>
         {articleFilters && onArticleFiltersChange && (
-          <div className="px-4">
+          <details
+            className="px-4 border-b border-border"
+            open={Boolean(extra.from || extra.to || Object.keys(geography).length)}
+          >
+            <summary className="py-3 text-sm font-semibold">
+              Date and coverage filters
+              {Boolean(extra.from || extra.to || Object.keys(geography).length) && " · Active"}
+            </summary>
             <div className="mb-4 grid gap-3 sm:grid-cols-2">
               {(["from", "to"] as const).map((key) => (
                 <label className="grid min-w-0 gap-1 text-sm" key={key}>
@@ -453,7 +466,7 @@ export function RecordsPage({
                 })
               }
             />
-          </div>
+          </details>
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground">
           <span role="status">
@@ -924,7 +937,7 @@ export function RecordsPage({
               void persist();
             }}
           >
-            <fieldset disabled={saveMutation.isPending} className="space-y-4">
+            <fieldset disabled={saveMutation.isPending} className="min-w-0 space-y-4">
               {editable &&
                 fields[editable].map((field) => (
                   <div key={field} className="space-y-1.5">

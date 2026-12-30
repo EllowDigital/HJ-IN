@@ -225,13 +225,16 @@ export async function readPublication(
       const identity = [branding?.logo_media_id, branding?.favicon_media_id].includes(asset.id);
       const isFeatured = featured.has(asset.id);
       const main = filter.number ? 1200 : identity && !isFeatured ? 240 : 780;
-      const mainUrl=await mediaDeliveryUrl(asset,main);
-      delivery.set(asset.id,mainUrl);
+      const mainUrl = await mediaDeliveryUrl(asset, main);
+      delivery.set(asset.id, mainUrl);
       if (!isFeatured || asset.resource_type !== "image") return;
       const widths =
         filter.number || asset.id === lead?.featured_media_id ? [400, 780, 1200] : [400, 780];
       const set = await Promise.all(
-        widths.map(async (width) => `${width===main?mainUrl:await mediaDeliveryUrl(asset, width)} ${width}w`),
+        widths.map(
+          async (width) =>
+            `${width === main ? mainUrl : await mediaDeliveryUrl(asset, width)} ${width}w`,
+        ),
       );
       imageSets.set(asset.id, set.join(", "));
     }),

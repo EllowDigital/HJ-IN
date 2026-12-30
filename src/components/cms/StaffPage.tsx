@@ -193,7 +193,12 @@ export function StaffPage() {
         </p>
       )}
       {staff.error ? (
-        <p role="alert">Administrator permission required.</p>
+        <div role="alert" className="flex flex-wrap items-center gap-3">
+          Staff could not be loaded. Check your administrator access.
+          <Button variant="outline" onClick={() => staff.refetch()}>
+            Retry
+          </Button>
+        </div>
       ) : staff.isPending ? (
         <div className="mt-8">
           <TableSkeleton rows={4} />
@@ -395,7 +400,14 @@ export function StaffPage() {
           if (!open && !busyId) setDeleting(null);
         }}
       >
-        <DialogContent className="cms-controls">
+        <DialogContent
+          role="alertdialog"
+          className="cms-controls"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            document.getElementById("cancel-staff-delete")?.focus();
+          }}
+        >
           <DialogHeader>
             <ShieldAlert className="mb-2 size-8 text-destructive" aria-hidden />
             <DialogTitle>Delete staff member?</DialogTitle>
@@ -413,7 +425,12 @@ export function StaffPage() {
             </p>
           )}
           <DialogFooter>
-            <Button variant="outline" disabled={!!busyId} onClick={() => setDeleting(null)}>
+            <Button
+              id="cancel-staff-delete"
+              variant="outline"
+              disabled={!!busyId}
+              onClick={() => setDeleting(null)}
+            >
               Cancel
             </Button>
             <Button variant="destructive" disabled={!!busyId} onClick={confirmDeletion}>

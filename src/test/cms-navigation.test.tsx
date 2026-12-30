@@ -4,16 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { RecordsPage } from "@/components/cms/RecordsPage";
 
-const calls = vi.hoisted(() => ({ list: vi.fn(), update: vi.fn(), remove: vi.fn() }));
+const calls = vi.hoisted(() => ({
+  list: vi.fn(),
+  update: vi.fn(),
+  remove: vi.fn(),
+  save: vi.fn(),
+  modify: vi.fn(),
+}));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }));
 vi.mock("@/lib/cms/records.functions", () => ({
-  changeStories: vi.fn(),
+  changeStories: calls.modify,
   listRecords: calls.list,
   listCategoryOptions: vi.fn().mockResolvedValue([]),
-  saveRecord: vi.fn(),
+  saveRecord: calls.save,
   deleteRecord: calls.remove,
   updateContact: calls.update,
 }));
@@ -38,6 +44,8 @@ describe("CMS list navigation", () => {
     calls.list.mockReset();
     calls.update.mockReset();
     calls.remove.mockReset();
+    calls.modify.mockReset();
+    calls.save.mockReset();
   });
   afterEach(() => {
     cleanup();
@@ -126,6 +134,68 @@ describe("CMS list navigation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mark read" }));
     await waitFor(() => expect(calls.update).toHaveBeenCalledTimes(2));
     expect(calls.update).toHaveBeenLastCalledWith({ data: { id: "message-one", status: "read" } });
+  });
+
+  it("keeps the new tag open, reuses its saved ID and preserves a failed second edit", async () => {
+    calls.list.mockResolvedValue({ rows: [], count: 0 });
+    calls.save
+      .mockResolvedValueOnce({ id: "saved-tag" })
+      .mockRejectedValueOnce(new Error("Tag is taken."));
+    render(wrap(new QueryClient(), "tags"));
+    fireEvent.click(await screen.findByRole("button", { name: "Add tags" }));
+    const field = screen.getByLabelText("Name · Hindi");
+    fireEvent.change(field, { target: { value: "नगर" } });
+    fireEvent.change(screen.getByLabelText("URL slug"), { target: { value: "nagar" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save record" }));
+    await screen.findByRole("heading", { name: "Edit tags" });
+    await waitFor(() => expect(field).toBeEnabled());
+    expect(field).toHaveValue("नगर");
+    fireEvent.change(field, { target: { value: "शहर" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save record" }));
+    await screen.findByText("Tag is taken.");
+    expect(field).toHaveValue("शहर");
+    expect(calls.save.mock.calls[1]?.[0].data.record.id).toBe("saved-tag");
+    expect(screen.getByRole("dialog")).toBeVisible();
+  });
+
+  it("keeps quick edit open and uses the returned concurrency version on a second save", async () => {
+    calls.list.mockResolvedValue({
+      rows: [
+        {
+          id: "one",
+          status: "draft",
+          title: "नगर समाचार",
+          article_number: 1000,
+          updated_at: "first",
+        },
+      ],
+      count: 1,
+    });
+    calls.modify.mockResolvedValue({ count: 1, version: "second" });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RecordsPage
+          table="articles"
+          title="Articles"
+          articleFilters={{ q: "", page: 1, status: "" }}
+          onArticleFiltersChange={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Quick edit" }));
+    const save = screen.getByRole("button", { name: "Save changes" });
+    fireEvent.click(save);
+    await waitFor(() => expect(calls.modify).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(screen.getByRole("dialog")).toBeVisible();
+    fireEvent.click(screen.getByLabelText("Featured"));
+    fireEvent.click(save);
+    await waitFor(() => expect(calls.modify).toHaveBeenCalledTimes(2));
+    expect(calls.modify.mock.calls[1]?.[0].data).toMatchObject({
+      id: "one",
+      version: "second",
+      is_featured: true,
+    });
   });
 
   it("does not delete a record until its confirmation is accepted", async () => {

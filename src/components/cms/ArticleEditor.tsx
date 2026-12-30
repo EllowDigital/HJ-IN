@@ -109,8 +109,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     [socialMedia, setSocialMedia] = useState<string | null>(null),
     [featuredUrl, setFeaturedUrl] = useState(""),
     [dirty, setDirty] = useState(false);
-  const initialized = useRef(false),
-    editCount = useRef(0);
+  const [initialized,setInitialized]=useState(!articleId);
+  const editCount = useRef(0);
   const [change, setChange] = useState(0);
   function changed() {
     editCount.current++;
@@ -123,8 +123,10 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     enableBeforeUnload: dirty,
   });
   useEffect(() => {
-    if (!loaded.data || initialized.current) return;
-    initialized.current = true;
+    // Wait for an invalidated record to refresh before accepting its version.
+    // Once editing starts, no background response may replace the working copy.
+    if (!loaded.data || initialized || loaded.isFetching || loaded.error) return;
+    setInitialized(true);
     const a = loaded.data.article;
     setId(a.id);
     setVersion(a.updated_at);
@@ -200,7 +202,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           setContent({ type: "doc", content: (body.blocks ?? []).map(replace) });
         })
         .catch(() => setMessage("Some images could not be loaded."));
-  }, [loaded.data, mediaFn]);
+  }, [loaded.data,loaded.isFetching,loaded.error,initialized, mediaFn]);
 
   const saving = useRef(false);
   async function save(next: Status, automatic = false) {
@@ -341,9 +343,9 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         </Link>
       </section>
     );
-  if (options.isPending || access.isPending || (articleId && loaded.isPending))
+  if (options.isPending || access.isPending || (articleId && !initialized && !loaded.error))
     return <FormSkeleton fields={7} />;
-  if (options.error || access.error || loaded.error || !options.data)
+  if (options.error || access.error || (loaded.error&&!initialized) || !options.data)
     return <p role="alert">Article unavailable. Check your permissions.</p>;
   const data = options.data;
   const context = { title, number };
@@ -753,12 +755,9 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                         /* Browser storage is optional. */
                       }
                       await Promise.all(
-                        [
-                          "cms-records",
-                          "cms-dashboard",
-                          "published-news",
-                          "cms-media",
-                        ].map((key) => client.invalidateQueries({ queryKey: [key] })),
+                        ["cms-records", "cms-dashboard", "published-news", "cms-media"].map((key) =>
+                          client.invalidateQueries({ queryKey: [key] }),
+                        ),
                       );
                     } catch {
                       setMessage("Could not move the article to Trash. Reload and try again.");

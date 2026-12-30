@@ -17,10 +17,7 @@ export function SectionHeader({
 }) {
   return (
     <div className="section-rule mb-5 flex flex-wrap justify-between items-center gap-3">
-      <h2 className="min-w-0 text-2xl font-extrabold leading-normal">
-
-        {title}
-      </h2>
+      <h2 className="min-w-0 text-2xl font-extrabold leading-normal">{title}</h2>
       {slug && (
         <div className="flex shrink-0 items-center gap-1">
           {share && <ShareButton path={sectionSharePath(slug)} title={title} />}

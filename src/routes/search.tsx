@@ -1,3 +1,4 @@
+import { searchFilters } from "@/data/public-filters";
 import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -14,34 +15,9 @@ import { Button } from "@/components/ui/button";
 import { absoluteSiteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/search")({
-  validateSearch: (
-    s: Record<string, unknown>,
-  ): {
-    q?: string;
-    page?: number;
-    country?: string | undefined;
-    district?: string | undefined;
-    coverage?: string | undefined;
-    category?: string | undefined;
-    state?: string | undefined;
-    city?: string | undefined;
-  } => ({
-    ...cleanGeographicFilter(s),
-    ...(typeof s["category"] === "string" && s["category"]
-      ? { category: s["category"].slice(0, 300) }
-      : {}),
-    ...(typeof s["state"] === "string" && s["state"] ? { state: s["state"].slice(0, 80) } : {}),
-    ...(typeof s["city"] === "string" && s["city"] ? { city: s["city"].slice(0, 80) } : {}),
-    q:
-      typeof s["q"] === "string"
-        ? s["q"].slice(0, 120)
-        : Number.isSafeInteger(s["q"])
-          ? String(s["q"])
-          : "",
-    page: Math.max(1, Math.min(10001, Math.floor(Number(s["page"]) || 1))),
-  }),
+  validateSearch: searchFilters,
   loaderDeps: ({ search }) => ({
-    q: search.q ?? "",
+    q: String(search.q ?? ""),
     page: search.page ?? 1,
     country: search.country,
     district: search.district,
@@ -51,14 +27,16 @@ export const Route = createFileRoute("/search")({
     city: search.city,
   }),
   loader: async ({ context, deps }) => {
-    const [,results]=await Promise.all([
+    const [, results] = await Promise.all([
       context.queryClient.ensureQueryData(publicationOptions()),
-      context.queryClient.fetchQuery(publishedListOptions({
-        q:deps.q.trim().slice(0,120),
-        page:Math.max(1,Math.floor(deps.page)),
-        ...cleanGeographicFilter(deps),
-        ...(deps.category?{category:deps.category}:{})
-      }))
+      context.queryClient.fetchQuery(
+        publishedListOptions({
+          q: deps.q.trim().slice(0, 120),
+          page: Math.max(1, Math.floor(deps.page)),
+          ...cleanGeographicFilter(deps),
+          ...(deps.category ? { category: deps.category } : {}),
+        }),
+      ),
     ]);
     return results;
   },
@@ -80,7 +58,7 @@ export const Route = createFileRoute("/search")({
 
 function SearchPage() {
   const {
-    q = "",
+    q: rawTerm = "",
     page = 1,
     state = "",
     city = "",
@@ -89,6 +67,7 @@ function SearchPage() {
     coverage = "",
     category = "",
   } = Route.useSearch();
+  const q=String(rawTerm);
   const { categories } = usePublication();
   const result = Route.useLoaderData();
   const record = useServerFn(recordSearch);
@@ -189,8 +168,8 @@ function SearchPage() {
         </p>
       )}
       <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-        {results.map((a,i) => (
-          <NewsCard key={a.id} article={a} priority={i===0} variant="compact" showExcerpt />
+        {results.map((a, i) => (
+          <NewsCard key={a.id} article={a} priority={i === 0} variant="compact" showExcerpt />
         ))}
       </div>
       <nav aria-label="खोज परिणाम के पन्ने" className="mt-8 flex items-center justify-between gap-4">

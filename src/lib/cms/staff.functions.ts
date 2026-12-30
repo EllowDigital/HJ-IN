@@ -9,28 +9,50 @@ const role = z.enum(["journalist", "editor", "admin", "super_admin"]);
 export const staffList = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    await requireStaff(context.supabase, context.userId, true);
+    const actor = await requireStaff(context.supabase, context.userId, true);
     const { setResponseHeader } = await import("@tanstack/react-start/server");
     setResponseHeader("Cache-Control", "private, no-store");
-    const [profiles, roles] = await Promise.all([
-      context.supabase
+    // Page the same set of IDs on both sides. Independent limits could mislabel
+    // a member as unassigned and expose a misleading "grant access" control.
+    async function page(offset: number) {
+      const { data: profiles, error } = await context.supabase
         .from("profiles")
         .select("id,email,full_name,is_active")
         .order("created_at", { ascending: false })
-        .limit(500),
-      context.supabase.from("user_roles").select("id,user_id,role,updated_at").limit(500),
-    ]);
-    if (profiles.error || roles.error) throw new Error("Staff could not be loaded.");
-    const membership = new Map(roles.data.map((row) => [row.user_id, row]));
-    return profiles.data.map((p) => {
-      const record = membership.get(p.id);
-      return {
-        ...p,
-        role: record?.role ?? null,
-        assignment: record?.id ?? null,
-        version: record?.updated_at ?? null,
-      };
-    });
+        .order("id")
+        .range(offset, offset + 99);
+      if (error) throw new Error("Staff could not be loaded.");
+      if (!profiles.length) return { count: 0, rows: [] };
+      const roles = await context.supabase
+        .from("user_roles")
+        .select("id,user_id,role,updated_at")
+        .in(
+          "user_id",
+          profiles.map((p) => p.id),
+        );
+      if (roles.error) throw new Error("Staff could not be loaded.");
+      const memberships = new Map(roles.data.map((row) => [row.user_id, row]));
+      const rows = profiles.flatMap((p) => {
+        const record = memberships.get(p.id);
+        if (!record && actor !== "super_admin") return [];
+        return [
+          {
+            ...p,
+            role: record?.role ?? null,
+            assignment: record?.id ?? null,
+            version: record?.updated_at ?? null,
+          },
+        ];
+      });
+      return { count: profiles.length, rows };
+    }
+    const members = new Map<string, Awaited<ReturnType<typeof page>>["rows"][number]>();
+    for (let offset = 0; ; offset += 100) {
+      const result = await page(offset);
+      for (const row of result.rows) members.set(row.id, row);
+      if (result.count < 100) break;
+    }
+    return [...members.values()];
   });
 /** Delete only the workspace assignment. The profile owns historical editorial records. */
 export const deleteStaff = createServerFn({ method: "POST" })
@@ -70,12 +92,16 @@ export const changeStaff = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().uuid(), role, active: z.boolean() }))
   .handler(async ({ context, data }) => {
     const actor = await requireStaff(context.supabase, context.userId, true);
-    const { data: target } = await context.supabase
+    const { data: target, error: targetError } = await context.supabase
       .from("user_roles")
       .select("role")
       .eq("user_id", data.id)
       .maybeSingle();
-    if (!canAssignRole(actor, target?.role ?? null, data.role, data.id === context.userId))
+    if (
+      targetError ||
+      (!target && actor !== "super_admin") ||
+      !canAssignRole(actor, target?.role ?? null, data.role, data.id === context.userId)
+    )
       throw new Error("You cannot assign this role.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await supabaseAdmin.rpc("manage_staff_access", {

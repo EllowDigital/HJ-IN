@@ -13,9 +13,14 @@ export function VideoCard({ article }: { article: Article }) {
       <Link
         to="/news/$slug"
         params={{ slug: canonicalSlug(article) }}
-        className="img-zoom relative block aspect-video bg-white/10" aria-label={article.title}
+        className="img-zoom relative block aspect-video bg-white/10"
+        aria-label={article.title}
       >
-        <StoryImage story={article} sizes="(min-width:1024px) 25vw, (min-width:640px) 50vw, 100vw" className="h-full w-full object-cover opacity-80"/>
+        <StoryImage
+          story={article}
+          sizes="(min-width:1024px) 25vw, (min-width:640px) 50vw, 100vw"
+          className="h-full w-full object-cover opacity-80"
+        />
         <span className="absolute inset-0 flex items-center justify-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform group-hover:scale-110">
             <Play className="ml-1 h-6 w-6 fill-current" />

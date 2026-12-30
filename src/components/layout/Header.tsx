@@ -6,11 +6,12 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { Button } from "@/components/ui/button";
 import { getSectionLinks } from "@/data/navigation";
 
-
 import { useQuery } from "@tanstack/react-query";
 import { publicationOptions } from "@/data/publication";
 
-const SearchDialog=lazy(()=>import("./SearchDialog").then(({SearchDialog})=>({default: SearchDialog})));
+const SearchDialog = lazy(() =>
+  import("./SearchDialog").then(({ SearchDialog }) => ({ default: SearchDialog })),
+);
 
 function TodayDate() {
   const [text, setText] = useState("");
@@ -115,45 +116,85 @@ export function Header() {
     <header className="publication-header">
       <div className="container-news masthead">
         <div className="masthead-left">
-        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-          <SheetTrigger asChild>
-            <Button type="button" variant="outline" aria-label="मेनू" className="masthead-button">
-              <Menu aria-hidden /><span>मेनू</span>
-            </Button>
-          </SheetTrigger>
-          <SheetContent closeLabel="बंद करें" side="left" aria-describedby={undefined}
-            className="w-80 max-w-[88vw] overflow-y-auto p-0">
-            <SheetTitle className="border-b-2 border-primary px-5 pb-5 pt-14 font-display text-2xl text-primary">
-              {settings?.name_hi || publicationName}
-            </SheetTitle>
-            <NavLinks
-              onNavigate={() => setMenuOpen(false)}
-              className="flex flex-col px-4 py-3"
-              itemClassName="block border-b border-border px-2 py-3 font-semibold hover:text-primary data-[active=true]:text-primary"
-            />
-            <Link to="/contact" className="mx-6 block py-3 text-primary" onClick={()=>setMenuOpen(false)}>संपर्क करें</Link>
-          </SheetContent>
-        </Sheet>
-        <TodayDate />
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            <SheetTrigger asChild>
+              <Button type="button" variant="outline" aria-label="मेनू" className="masthead-button">
+                <Menu aria-hidden />
+                <span>मेनू</span>
+              </Button>
+            </SheetTrigger>
+            <SheetContent
+              closeLabel="बंद करें"
+              side="left"
+              aria-describedby={undefined}
+              className="w-80 max-w-[88vw] overflow-y-auto p-0"
+            >
+              <SheetTitle className="border-b-2 border-primary px-5 pb-5 pt-14 font-display text-2xl text-primary">
+                {settings?.name_hi || publicationName}
+              </SheetTitle>
+              <NavLinks
+                onNavigate={() => setMenuOpen(false)}
+                className="flex flex-col px-4 py-3"
+                itemClassName="block border-b border-border px-2 py-3 font-semibold hover:text-primary data-[active=true]:text-primary"
+              />
+              <Link
+                to="/contact"
+                className="mx-6 block py-3 text-primary"
+                onClick={() => setMenuOpen(false)}
+              >
+                संपर्क करें
+              </Link>
+            </SheetContent>
+          </Sheet>
+          <TodayDate />
         </div>
         <Link to="/" className="publication-brand">
           <span className="brand-line">
-            {settings?.logo_url && <img src={settings.logo_url} alt="" width="56" height="56" decoding="async" />}
-            <span>{settings?.name_hi && settings.name_hi!==publicationName ? settings.name_hi : <>हिन्दुस्तान <strong>जनमत</strong></>}</span>
+            {settings?.logo_url && (
+              <img src={settings.logo_url} alt="" width="56" height="56" decoding="async" />
+            )}
+            <span>
+              {settings?.name_hi && settings.name_hi !== publicationName ? (
+                settings.name_hi
+              ) : (
+                <>
+                  हिन्दुस्तान <strong>जनमत</strong>
+                </>
+              )}
+            </span>
           </span>
           <span className="brand-motto">{settings?.tagline || publicationTagline}</span>
         </Link>
         <div className="masthead-right">
-          <Link to="/contact" className="hover:text-primary">संपर्क करें</Link>
-          <Button type="button" variant="outline" onClick={() => setSearchOpen(true)} aria-label="खोजें" className="masthead-button">
-            <Search aria-hidden /><span>खोजें</span>
+          <Link to="/contact" className="hover:text-primary">
+            संपर्क करें
+          </Link>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setSearchOpen(true)}
+            aria-label="खोजें"
+            className="masthead-button"
+          >
+            <Search aria-hidden />
+            <span>खोजें</span>
           </Button>
         </div>
       </div>
       <nav aria-label="मुख्य नेविगेशन" className="section-nav">
         <NavLinks className="container-news" itemClassName="section-link" />
       </nav>
-      {searchOpen && <Suspense fallback={<span role="status" className="search-wait">खोज खुल रही है…</span>}><SearchDialog open onOpenChange={setSearchOpen} /></Suspense>}
+      {searchOpen && (
+        <Suspense
+          fallback={
+            <span role="status" className="search-wait">
+              खोज खुल रही है…
+            </span>
+          }
+        >
+          <SearchDialog open onOpenChange={setSearchOpen} />
+        </Suspense>
+      )}
     </header>
   );
 }

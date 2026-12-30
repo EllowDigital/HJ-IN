@@ -7,7 +7,12 @@ import { SectionHeader } from "./SectionHeader";
 import { ShareButton } from "./ShareButton";
 import { articleSharePath } from "@/lib/share";
 
-type Photo = { articleNumber: number; image: string; imageSet?: string | undefined; caption: string };
+type Photo = {
+  articleNumber: number;
+  image: string;
+  imageSet?: string | undefined;
+  caption: string;
+};
 
 export function PhotoCard({
   photo,
@@ -26,7 +31,9 @@ export function PhotoCard({
     >
       <img
         src={photo.image}
-        srcSet={photo.imageSet} sizes="(min-width: 768px) 36vw, 96vw" decoding="async"
+        srcSet={photo.imageSet}
+        sizes="(min-width: 768px) 36vw, 96vw"
+        decoding="async"
         alt={photo.caption}
         loading="lazy"
         width={800}
@@ -48,7 +55,7 @@ export function PhotoGallery() {
     .map((article) => ({
       articleNumber: article.articleNumber,
       image: article.image,
-      imageSet:article.imageSet,
+      imageSet: article.imageSet,
       caption: article.imageCaption || article.title,
     }));
   const [open, setOpen] = useState<number | null>(null);
@@ -81,7 +88,9 @@ export function PhotoGallery() {
           {cur && (
             <figure>
               <img
-                src={cur.image} srcSet={cur.imageSet} sizes="(min-width: 900px) 860px, 95vw"
+                src={cur.image}
+                srcSet={cur.imageSet}
+                sizes="(min-width: 900px) 860px, 95vw"
                 alt={cur.caption}
                 className="max-h-[75vh] w-full object-contain"
               />

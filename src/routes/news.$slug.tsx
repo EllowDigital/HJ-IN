@@ -18,15 +18,23 @@ import { recordArticleView } from "@/lib/public-submissions.functions";
 import { absoluteSiteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/news/$slug")({
-  pendingComponent:ArticleSkeleton,
+  pendingComponent: ArticleSkeleton,
   loader: async ({ params, context }) => {
     const number = parseNewsSlug(params.slug);
     if (!number) throw notFound();
     const [article] = await Promise.all([
-      context.queryClient.fetchQuery({queryKey:["story",number],queryFn:()=>getPublishedArticle({ data: { number } }),staleTime:30_000,retry:false}),
+      context.queryClient.fetchQuery({
+        queryKey: ["story", number],
+        queryFn: () => getPublishedArticle({ data: { number } }),
+        staleTime: 30_000,
+        retry: false,
+      }),
       context.queryClient.ensureQueryData(publicationOptions()),
     ]);
-    if (!article) {context.queryClient.removeQueries({queryKey:["story",number]});throw notFound();}
+    if (!article) {
+      context.queryClient.removeQueries({ queryKey: ["story", number] });
+      throw notFound();
+    }
     const slug = canonicalSlug(article);
     if (slug !== params.slug)
       throw redirect({ to: "/news/$slug", params: { slug }, statusCode: 301 });
@@ -135,9 +143,7 @@ function ArticlePage() {
               <CategoryLabel key={slug} slug={slug} variant="solid" />
             ))}
           </div>
-          <h1 >
-            {a.title}
-          </h1>
+          <h1>{a.title}</h1>
           {a.subtitle && <p className="mt-3 text-xl font-semibold">{a.subtitle}</p>}
           {a.excerpt && a.excerpt !== a.subtitle && (
             <p className="mt-4 text-xl leading-relaxed text-muted-foreground">{a.excerpt}</p>
@@ -175,7 +181,12 @@ function ArticlePage() {
             a.image && (
               <figure className="mt-6">
                 <div className="relative">
-                  <StoryImage priority story={a} sizes="(min-width: 1280px) 835px, (min-width: 1024px) 64vw, 96vw" className="aspect-video w-full object-cover"/>
+                  <StoryImage
+                    priority
+                    story={a}
+                    sizes="(min-width: 1280px) 835px, (min-width: 1024px) 64vw, 96vw"
+                    className="aspect-video w-full object-cover"
+                  />
                 </div>
                 <figcaption className="mt-2 text-xs text-muted-foreground">
                   {a.imageCaption || a.imageAlt}
@@ -217,7 +228,12 @@ function ArticlePage() {
         </article>
         <div className="lg:col-span-4">
           <div className="lg:sticky lg:top-6">
-            <TrendingList articles={getTrending(6, articles.filter(story=>story.id!==a.id))} />
+            <TrendingList
+              articles={getTrending(
+                6,
+                articles.filter((story) => story.id !== a.id),
+              )}
+            />
           </div>
         </div>
       </div>

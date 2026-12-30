@@ -4,7 +4,16 @@ import { getSectionLinks } from "@/data/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { publicationOptions } from "@/data/publication";
 
-const socialLabels:Record<string,string>={facebook:"फ़ेसबुक",instagram:"इंस्टाग्राम",youtube:"यूट्यूब",whatsapp:"व्हाट्सऐप",telegram:"टेलीग्राम",x:"एक्स",twitter:"एक्स",linkedin:"लिंक्डइन"};
+const socialLabels: Record<string, string> = {
+  facebook: "फ़ेसबुक",
+  instagram: "इंस्टाग्राम",
+  youtube: "यूट्यूब",
+  whatsapp: "व्हाट्सऐप",
+  telegram: "टेलीग्राम",
+  x: "एक्स",
+  twitter: "एक्स",
+  linkedin: "लिंक्डइन",
+};
 export function Footer() {
   const publication = useQuery(publicationOptions()).data;
   const settings = publication?.settings;
@@ -75,7 +84,8 @@ export function Footer() {
       <div className="border-t border-navy-foreground/15">
         <div className="container-news flex flex-col gap-3 py-4 text-xs text-navy-foreground/70 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <span>
-            © {new Date().getFullYear()} {settings?.name_hi ?? publicationName}. {"सर्वाधिकार सुरक्षित।"}
+            © {new Date().getFullYear()} {settings?.name_hi ?? publicationName}.{" "}
+            {"सर्वाधिकार सुरक्षित।"}
           </span>
           <div className="flex flex-wrap gap-5">
             <Link to="/contact" className="hover:underline">

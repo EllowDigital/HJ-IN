@@ -16,18 +16,25 @@ export function LocationFilter({
   onChange: (next: GeographicFilter) => void;
 }) {
   return (
-    <details className="reader-filters" open={Boolean(state||city||country||district||coverage)}>
-      <summary>क्षेत्र से फ़िल्टर करें{[country,state,district,city].filter(Boolean).length>0&&" · "+[country,state,district,city].filter(Boolean).join(", ")}</summary>
-    <CoverageFilter
-      value={{
-        state,
-        city,
-        ...(country ? { country } : {}),
-        ...(district ? { district } : {}),
-        ...(coverage ? { coverage } : {}),
-      }}
-      onChange={onChange}
-    />
+    <details
+      className="reader-filters"
+      open={Boolean(state || city || country || district || coverage)}
+    >
+      <summary>
+        क्षेत्र से फ़िल्टर करें
+        {[country, state, district, city].filter(Boolean).length > 0 &&
+          " · " + [country, state, district, city].filter(Boolean).join(", ")}
+      </summary>
+      <CoverageFilter
+        value={{
+          state,
+          city,
+          ...(country ? { country } : {}),
+          ...(district ? { district } : {}),
+          ...(coverage ? { coverage } : {}),
+        }}
+        onChange={onChange}
+      />
     </details>
   );
 }

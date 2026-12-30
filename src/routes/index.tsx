@@ -6,8 +6,10 @@ import { publicationOptions } from "@/data/publication";
 import { absoluteSiteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/")({
-  headers:()=>publicPageHeaders,
-  loader: async ({ context }) => {await context.queryClient.ensureQueryData(publicationOptions());},
+  headers: () => publicPageHeaders,
+  loader: async ({ context }) => {
+    await context.queryClient.ensureQueryData(publicationOptions());
+  },
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },

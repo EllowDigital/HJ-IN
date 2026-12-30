@@ -1,3 +1,4 @@
+import { publicFilters } from "@/data/public-filters";
 import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { NewsCard } from "@/components/news/NewsCard";
@@ -14,40 +15,25 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { absoluteSiteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/category/$slug")({
-  validateSearch: (
-    s: Record<string, unknown>,
-  ): {
-    page?: number;
-    country?: string | undefined;
-    district?: string | undefined;
-    coverage?: string | undefined;
-    category?: string | undefined;
-    state?: string | undefined;
-    city?: string | undefined;
-  } => ({
-    ...cleanGeographicFilter(s),
-    ...(typeof s["category"] === "string" && s["category"]
-      ? { category: s["category"].slice(0, 300) }
-      : {}),
-    ...(typeof s["state"] === "string" && s["state"] ? { state: s["state"].slice(0, 80) } : {}),
-    ...(typeof s["city"] === "string" && s["city"] ? { city: s["city"].slice(0, 80) } : {}),
-    page: Math.max(1, Math.min(10001, Math.floor(Number(s["page"]) || 1))),
-  }),
+  validateSearch: publicFilters,
   loaderDeps: ({ search }) => ({ page: search.page ?? 1, ...cleanGeographicFilter(search) }),
   loader: async ({ params, context, deps }) => {
-    const [publication,result]=await Promise.all([
+    if(params.slug.length>300)throw notFound();
+    const [publication, result] = await Promise.all([
       context.queryClient.ensureQueryData(publicationOptions()),
-      context.queryClient.fetchQuery(publishedListOptions({
-        category:params.slug,
-        page:Math.max(1,Math.floor(deps.page)),
-        ...cleanGeographicFilter(deps)
-      }))
+      context.queryClient.fetchQuery(
+        publishedListOptions({
+          category: params.slug,
+          page: Math.max(1, Math.floor(deps.page)),
+          ...cleanGeographicFilter(deps),
+        }),
+      ),
     ]);
     const category = publication.categories.find((c) => c.slug === params.slug);
     if (params.slug !== "latest" && !category) throw notFound();
     return { slug: params.slug, category, ...result };
   },
-  headers:()=>publicPageHeaders,
+  headers: () => publicPageHeaders,
   head: ({ params, loaderData }) => {
     const label =
       params.slug === "latest"
@@ -129,7 +115,12 @@ function CategoryPage() {
             </div>
           </div>
           <div className="lg:col-span-4">
-            <TrendingList articles={getTrending(6, articles.filter(a=>!list.some(story=>story.id===a.id)))} />
+            <TrendingList
+              articles={getTrending(
+                6,
+                articles.filter((a) => !list.some((story) => story.id === a.id)),
+              )}
+            />
           </div>
         </div>
       )}

@@ -7,19 +7,19 @@ export const publicationOptions = () =>
     queryKey: ["published-news"],
     queryFn: () => getPublication(),
     staleTime: 60000,
-    refetchOnWindowFocus:false,
+    refetchOnWindowFocus: false,
   });
 
 /** Suggestions, searches and section pages share results for the same filters. */
-export const publishedListOptions = (data:Parameters<typeof listPublished>[0]["data"]) =>
- queryOptions({
-   queryKey:["published-list",data],
-   queryFn:()=>listPublished({data}),
-   staleTime:30_000,
-   gcTime:180_000,
-   retry:false,
-   refetchOnWindowFocus:false
- });
+export const publishedListOptions = (data: Parameters<typeof listPublished>[0]["data"]) =>
+  queryOptions({
+    queryKey: ["published-list", data],
+    queryFn: () => listPublished({ data }),
+    staleTime: 30_000,
+    gcTime: typeof window==="undefined"?Infinity:180_000,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
 
 export function usePublication() {
   return useSuspenseQuery(publicationOptions()).data;

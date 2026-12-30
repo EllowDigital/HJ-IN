@@ -94,6 +94,33 @@ describe("Published article update", () => {
     });
     await screen.findByText("Article saved.");
   });
+  it("waits for the current saved version when reopening an invalidated story",async()=>{
+    const key=["editorial-article",id];
+    client.setQueryData(key,{article:{...article,title:"पुराना लेख",updated_at:"old"},tags:[]});
+    await client.invalidateQueries({queryKey:key,refetchType:"none"});
+    openEditor();
+    const field=await screen.findByRole("textbox",{name:"Article Title"});
+    await waitFor(()=>expect(field).toHaveValue(article.title));
+    fireEvent.change(field,{target:{value:"ताज़ा बदलाव"}});
+    calls.save.mockResolvedValue(article);
+    fireEvent.click(screen.getByRole("button",{name:"Update"}));
+    await screen.findByText("Article saved.");
+    expect(calls.save.mock.calls[0]?.[0].data.expected_updated_at).toBe(article.updated_at);
+    expect(field).toHaveValue("ताज़ा बदलाव");
+  });
+
+  it("moves from a draft to review and publishing without losing the article",async()=>{
+    calls.get.mockResolvedValue({article:{...article,status:"draft",published_at:null},tags:[]});
+    calls.save.mockResolvedValueOnce({...article,updated_at:"2026-12-25T12:30:00Z",published_at:null}).mockResolvedValueOnce(article);
+    openEditor();
+    fireEvent.click(await screen.findByRole("button",{name:"Submit for review"}));
+    await screen.findByText("Article saved.");
+    expect(calls.save.mock.calls[0]?.[0].data.status).toBe("in_review");
+    fireEvent.click(screen.getByRole("button",{name:"Publish"}));
+    await screen.findByRole("button",{name:"Update"});
+    expect(calls.save.mock.calls[1]?.[0].data).toMatchObject({status:"published",id,expected_updated_at:"2026-12-25T12:30:00Z"});
+    expect(screen.getByRole("textbox",{name:"Article Title"})).toHaveValue(article.title);
+  });
   it("prevents repeated submission while an update is in flight", async () => {
     calls.save.mockImplementation(() => new Promise(() => {}));
     openEditor();

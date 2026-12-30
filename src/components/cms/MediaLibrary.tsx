@@ -117,13 +117,9 @@ export function MediaLibrary({
   }
   async function refresh() {
     await Promise.all(
-      [
-        "cms-media",
-        "cms-dashboard",
-        "published-news",
-        "published-list",
-        "story",
-      ].map((key) => client.invalidateQueries({ queryKey: [key] })),
+      ["cms-media", "cms-dashboard", "published-news", "published-list", "story"].map((key) =>
+        client.invalidateQueries({ queryKey: [key] }),
+      ),
     );
   }
   async function upload(files: File[], original?: string) {

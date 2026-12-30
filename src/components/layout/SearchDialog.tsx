@@ -20,10 +20,13 @@ export function SearchDialog({
   const [q, setQ] = useState("");
   const navigate = useNavigate();
   const record = useServerFn(recordSearch);
-  const query=useDebouncedValue(q.trim(),300);
-  const publication=useQuery({...publishedListOptions({q:query,page:1}),enabled:open&&Boolean(query)});
-  const waiting=query!==q.trim()||publication.isPending;
-  const results=waiting?[]:(publication.data?.articles??[]).slice(0,5);
+  const query = useDebouncedValue(q.trim(), 300);
+  const publication = useQuery({
+    ...publishedListOptions({ q: query, page: 1 }),
+    enabled: open && Boolean(query),
+  });
+  const waiting = query !== q.trim() || publication.isPending;
+  const results = waiting ? [] : (publication.data?.articles ?? []).slice(0, 5);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -53,7 +56,8 @@ export function SearchDialog({
         >
           <Search className="h-5 w-5 text-primary" />
           <input
-            autoFocus maxLength={120}
+            autoFocus
+            maxLength={120}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={"ख़बरें, शहर या विषय खोजें…"}
@@ -66,7 +70,11 @@ export function SearchDialog({
         </form>
         {q.trim() && (
           <ul className="max-h-80 overflow-y-auto p-2">
-            {waiting && <li role="status" className="p-3 animate-pulse">ख़बरें खोजी जा रही हैं…</li>}
+            {waiting && (
+              <li role="status" className="p-3 animate-pulse">
+                ख़बरें खोजी जा रही हैं…
+              </li>
+            )}
             {!waiting && publication.error && (
               <li role="alert" className="p-3 text-sm text-destructive">
                 {"ख़बरें लोड नहीं हो सकीं।"}
@@ -86,7 +94,13 @@ export function SearchDialog({
                   className="flex h-auto w-full items-center justify-start gap-3 p-2 text-left whitespace-normal"
                 >
                   {a.image && (
-                    <img src={a.image} srcSet={a.imageSet} sizes="64px" alt="" className="h-12 w-16 shrink-0 object-cover" />
+                    <img
+                      src={a.image}
+                      srcSet={a.imageSet}
+                      sizes="64px"
+                      alt=""
+                      className="h-12 w-16 shrink-0 object-cover"
+                    />
                   )}
                   <span className="text-sm font-semibold leading-snug">{a.title}</span>
                 </Button>

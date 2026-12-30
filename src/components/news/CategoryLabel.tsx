@@ -12,7 +12,10 @@ export function CategoryLabel({
   variant?: "text" | "solid";
   className?: string;
 }) {
-  const {data:label}=useQuery({...publicationOptions(),select:data=>data.categories.find(c=>c.slug===slug)?.name_hi??slug});
+  const { data: label } = useQuery({
+    ...publicationOptions(),
+    select: (data) => data.categories.find((c) => c.slug === slug)?.name_hi ?? slug,
+  });
   return (
     <Link
       to="/category/$slug"
@@ -24,7 +27,7 @@ export function CategoryLabel({
         className,
       )}
     >
-      {label??slug}
+      {label ?? slug}
     </Link>
   );
 }

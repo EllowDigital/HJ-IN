@@ -13,59 +13,78 @@ import { PhotoGallery } from "./PhotoGallery";
 import { SectionHeader } from "./SectionHeader";
 import { VideoCard } from "./VideoCard";
 
-
-function UpdatesRail({stories}:{stories:Article[]}){
- return <aside className="updates-rail" aria-labelledby="latest-updates">
-   <h2 id="latest-updates">ताज़ा अपडेट</h2>
-   <ol>{stories.map(story=><li key={story.id}>
-    <time dateTime={story.publishedAt}>{formatShortDate(story.publishedAt)}</time>
-    <h3><Link to="/news/$slug" params={{slug:canonicalSlug(story)}} className="headline-link">{story.title}</Link></h3>
-   </li>)}</ol>
-   <Link className="updates-link" to="/category/$slug" params={{slug:"latest"}}>सभी ताज़ा ख़बरें <span aria-hidden>→</span></Link>
- </aside>;
+function UpdatesRail({ stories }: { stories: Article[] }) {
+  return (
+    <aside className="updates-rail" aria-labelledby="latest-updates">
+      <h2 id="latest-updates">ताज़ा अपडेट</h2>
+      <ol>
+        {stories.map((story) => (
+          <li key={story.id}>
+            <time dateTime={story.publishedAt}>{formatShortDate(story.publishedAt)}</time>
+            <h3>
+              <Link
+                to="/news/$slug"
+                params={{ slug: canonicalSlug(story) }}
+                className="headline-link"
+              >
+                {story.title}
+              </Link>
+            </h3>
+          </li>
+        ))}
+      </ol>
+      <Link className="updates-link" to="/category/$slug" params={{ slug: "latest" }}>
+        सभी ताज़ा ख़बरें <span aria-hidden>→</span>
+      </Link>
+    </aside>
+  );
 }
 
 export function HomePage() {
   const { articles, categories } = usePublication();
   const { lead, secondary, updates, featuredRow, latest } = planHomepage(articles);
-  const assigned = new Set([lead, ...secondary,...updates,...featuredRow].map((story) => story?.id));
+  const assigned = new Set(
+    [lead, ...secondary, ...updates, ...featuredRow].map((story) => story?.id),
+  );
   const sections = getSectionLinks(categories)
-    .map((section)=>{
-       const stories=getByCategory(section.slug,undefined,articles).filter(story=>!assigned.has(story.id)).slice(0,5);
-       stories.forEach(story=>assigned.add(story.id));
-       return {...section,stories};
-     })
+    .map((section) => {
+      const stories = getByCategory(section.slug, undefined, articles)
+        .filter((story) => !assigned.has(story.id))
+        .slice(0, 5);
+      stories.forEach((story) => assigned.add(story.id));
+      return { ...section, stories };
+    })
     .filter((section) => section.stories.length > 0);
-  const additional=latest.filter(story=>!assigned.has(story.id));
+  const additional = latest.filter((story) => !assigned.has(story.id));
   const videos = getVideos(articles);
 
   return (
     <>
       <BreakingTicker />
       <div className="container-news front-page">
-          {lead ? (
-            <section aria-label="मुख्य ख़बरें" className="front-leads">
-              <HeroNews lead={lead} wide={!secondary.length&&!updates.length} />
-              {secondary.length > 0 && (
-                <div className="supporting-stories">
-                  {secondary.map((story) => (
-                    <NewsCard key={story.id} article={story} variant="compact" />
-                  ))}
-                </div>
-              )}
-              {updates.length > 0 && <UpdatesRail stories={updates} />}
-            </section>
-          ) : videos.length ? null : (
-            <section className="border-y-[3px] border-rule px-4 py-14 text-center sm:py-20">
-              <Newspaper className="mx-auto h-10 w-10 text-primary" aria-hidden />
-              <h1 className="mt-4 font-display text-2xl font-bold sm:text-3xl">
-                {"अभी कोई ख़बर प्रकाशित नहीं हुई है।"}
-              </h1>
-              <p className="mx-auto mt-2 max-w-md text-muted-foreground">
-                {"जैसे ही न्यूज़रूम ख़बरें प्रकाशित करेगा, वे यहाँ दिखाई देंगी।"}
-              </p>
-            </section>
-          )}
+        {lead ? (
+          <section aria-label="मुख्य ख़बरें" className="front-leads">
+            <HeroNews lead={lead} wide={!secondary.length && !updates.length} />
+            {secondary.length > 0 && (
+              <div className="supporting-stories">
+                {secondary.map((story) => (
+                  <NewsCard key={story.id} article={story} variant="compact" />
+                ))}
+              </div>
+            )}
+            {updates.length > 0 && <UpdatesRail stories={updates} />}
+          </section>
+        ) : videos.length ? null : (
+          <section className="border-y-[3px] border-rule px-4 py-14 text-center sm:py-20">
+            <Newspaper className="mx-auto h-10 w-10 text-primary" aria-hidden />
+            <h1 className="mt-4 font-display text-2xl font-bold sm:text-3xl">
+              {"अभी कोई ख़बर प्रकाशित नहीं हुई है।"}
+            </h1>
+            <p className="mx-auto mt-2 max-w-md text-muted-foreground">
+              {"जैसे ही न्यूज़रूम ख़बरें प्रकाशित करेगा, वे यहाँ दिखाई देंगी।"}
+            </p>
+          </section>
+        )}
 
         {featuredRow.length > 0 && (
           <section>
@@ -89,14 +108,18 @@ export function HomePage() {
           </section>
         )}
 
-        {sections.length > 0 && <div className="section-pairs">{sections.map((section) => (
-          <CategorySection
-            key={section.slug}
-            title={section.label}
-            slug={section.slug}
-            articles={section.stories}
-          />
-        ))}</div>}
+        {sections.length > 0 && (
+          <div className="section-pairs">
+            {sections.map((section) => (
+              <CategorySection
+                key={section.slug}
+                title={section.label}
+                slug={section.slug}
+                articles={section.stories}
+              />
+            ))}
+          </div>
+        )}
 
         <PhotoGallery />
       </div>
