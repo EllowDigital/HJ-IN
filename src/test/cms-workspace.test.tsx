@@ -41,7 +41,9 @@ async function openWorkspace(role: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return within(await screen.findByRole("complementary"));
+  // The loading skeleton also has an aside. Wait for the authorized menu.
+  await screen.findByRole("navigation", { name: "CMS" });
+  return within(screen.getByRole("complementary"));
 }
 
 describe("Newsroom navigation", () => {
@@ -54,10 +56,8 @@ describe("Newsroom navigation", () => {
       sidebar.getByRole("link", { name: "New article" }),
     ]);
     fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
-    expect(screen.getByRole("button", { name: "Expand sidebar" })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+    const toggle = screen.getByRole("button", { name: "Expand sidebar" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(localStorage.getItem("hj:sidebar")).toBe("compact");
     expect(sidebar.getByRole("link", { name: "Media library" })).toBeInTheDocument();
   });

@@ -234,13 +234,10 @@
 .composer-switch {
   display: none;
 }
-@container workspace (width >= 50rem) {
+@container workspace (width >= 47rem) {
   .composer-grid {
     grid-template-columns: minmax(0, 1fr) clamp(20rem, 30%, 25rem);
     align-items: start;
-  }
-  .writer {
-    min-height: 32rem;
   }
   .composer-bar {
     position: sticky;
@@ -249,7 +246,7 @@
   }
 }
 @media (height >= 33rem) {
-  @container workspace (width >= 50rem) {
+  @container workspace (width >= 47rem) {
     /* Only long text and the selected settings need to scroll on a laptop. */
     .story-editor {
       height: calc(100dvh - var(--desk-height) - 2 * var(--editor-gutter));
@@ -300,7 +297,7 @@
     }
   }
 }
-@container workspace (width < 50rem) {
+@container workspace (width < 47rem) {
   .story-editor {
     gap: 0.55rem;
   }
@@ -383,7 +380,7 @@
   }
 }
 @media (height >= 34rem) {
-  @container workspace (width < 50rem) {
+  @container workspace (width < 47rem) {
     .composer-bar {
       position: sticky;
       top: var(--desk-height);

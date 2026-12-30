@@ -175,9 +175,8 @@ describe("Compact article workspace", () => {
     const title = await screen.findByRole("textbox", { name: "Article Title" });
     fireEvent.change(title, { target: { value: "आज की ताजा खबर" } });
     click("Intro & summary");
-    fireEvent.change(screen.getByRole("textbox", { name: "Subtitle" }), {
-      target: { value: "खबर का उपशीर्षक" },
-    });
+    const subtitle = screen.getByRole("textbox", { name: "Subtitle" });
+    fireEvent.change(subtitle, { target: { value: "खबर का उपशीर्षक" } });
     click("Body");
     click(/^Settings/);
     click("SEO");
@@ -186,11 +185,10 @@ describe("Compact article workspace", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Select a primary category.");
     const primary = screen.getByRole("combobox", { name: "Primary category · required" });
     expect(primary).toHaveFocus();
-    expect(screen.getByRole("button", { name: "Details" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: /^Settings/ })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    const details = screen.getByRole("button", { name: "Details" });
+    expect(details).toHaveAttribute("aria-pressed", "true");
+    const settings = screen.getByRole("button", { name: /^Settings/ });
+    expect(settings).toHaveAttribute("aria-pressed", "true");
     expect(calls.save).not.toHaveBeenCalled();
     fireEvent.change(primary, { target: { value: article.category_id } });
     click("Save Draft");
@@ -205,7 +203,7 @@ describe("Compact article workspace", () => {
     click("Write");
     expect(screen.getByRole("textbox", { name: "Article Title" })).toBe(title);
     click("Intro & summary");
-    expect(screen.getByRole("textbox", { name: "Subtitle" })).toHaveValue("खबर का उपशीर्षक");
+    expect(subtitle).toHaveValue("खबर का उपशीर्षक");
   });
 
   it("brings back the hidden intro for a validation error without losing the article", async () => {
@@ -220,7 +218,8 @@ describe("Compact article workspace", () => {
     click("Update");
     expect(await screen.findByRole("alert")).toHaveTextContent("Short Description");
     expect(excerpt).toHaveFocus();
-    expect(screen.getByRole("button", { name: "Write" })).toHaveAttribute("aria-pressed", "true");
+    const write = screen.getByRole("button", { name: "Write" });
+    expect(write).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("textbox", { name: "Article Title" })).toHaveValue(article.title);
     expect(calls.save).not.toHaveBeenCalled();
   });
@@ -235,7 +234,8 @@ describe("Compact article workspace", () => {
     fireEvent.change(seoTitle, { target: { value: "नया शीर्षक" } });
     click("Update");
     await screen.findByText("Article saved.");
-    expect(screen.getByRole("button", { name: "SEO" })).toHaveAttribute("aria-pressed", "true");
+    const seo = screen.getByRole("button", { name: "SEO" });
+    expect(seo).toHaveAttribute("aria-pressed", "true");
     expect(seoTitle).toHaveValue("नया शीर्षक");
     click("Preview");
     expect(await screen.findByRole("dialog")).toHaveTextContent(article.title);
@@ -248,8 +248,9 @@ describe("Compact article workspace", () => {
     calls.access.mockResolvedValue({ role: "journalist" });
     openEditor(true);
     await screen.findByRole("button", { name: "Submit for review" });
-    for (const name of ["Publish", "Schedule", "Delete", "Archive"])
+    for (const name of ["Publish", "Schedule", "Delete", "Archive"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
     click(/^Settings/);
     click("SEO");
     expect(screen.queryByRole("button", { name: "Get AI suggestions" })).not.toBeInTheDocument();

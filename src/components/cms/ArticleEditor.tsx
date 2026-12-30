@@ -31,7 +31,8 @@ import { ComposerSkeleton, FormSkeleton } from "@/components/loading/Loaders";
 
 import { suggestSeo } from "@/lib/cms/seo-ai.functions";
 import { Copy, Eye, FilePenLine, SlidersHorizontal, Sparkles } from "lucide-react";
-import { ComposerSections, useComposerPanels } from "./ComposerSections";
+import { ComposerSections } from "./ComposerSections";
+import { useComposerPanels } from "@/hooks/useComposerPanels";
 import { ArticleClassification, PrimaryCategory } from "./ArticleClassification";
 import {
   normalizeLocations,
