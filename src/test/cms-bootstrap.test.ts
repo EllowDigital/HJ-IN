@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { bootstrapEnabled, isBootstrapEmail, privatePasswordDestination } from "../lib/cms/bootstrap";
+import {
+  bootstrapEnabled,
+  isBootstrapEmail,
+  privatePasswordDestination,
+} from "../lib/cms/bootstrap";
 describe("Explicit first administrator identity", () => {
   it("requires a server opt-in and configured owner, even on a direct visit", () => {
     for (const flag of [undefined, "", "false", "1", "TRUE"]) {

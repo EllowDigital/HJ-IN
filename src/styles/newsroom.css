@@ -993,15 +993,26 @@
   .record-actions {
     gap: 0.15rem;
   }
-  .record-list:not([data-table="articles"], [data-table="contact_messages"]) .record-row {
+  .record-list:where([data-layout="table"], [data-layout="compact"]):not(
+      [data-table="articles"],
+      [data-table="contact_messages"]
+    )
+    .record-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .record-list:not([data-table="articles"], [data-table="contact_messages"])
+  .record-list:where([data-layout="table"], [data-layout="compact"]):not(
+      [data-table="articles"],
+      [data-table="contact_messages"]
+    )
     .record-row
     td:first-child {
     grid-column: 1;
   }
-  .record-list:not([data-table="articles"], [data-table="contact_messages"]) td:last-child {
+  .record-list:where([data-layout="table"], [data-layout="compact"]):not(
+      [data-table="articles"],
+      [data-table="contact_messages"]
+    )
+    td:last-child {
     grid-column: 2;
     grid-row: 1/3;
   }

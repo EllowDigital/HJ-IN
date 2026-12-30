@@ -221,7 +221,7 @@ export function StaffPage() {
         </div>
       ) : (
         <div className="cms-panel mt-6 px-4 sm:px-6">
-          <div className="flex flex-wrap gap-4 items-center justify-between py-5 border-b">
+          <div className="staff-directory-heading flex flex-wrap gap-4 items-center justify-between py-5 border-b">
             <h2 className="font-semibold text-lg">Team members ({team.length})</h2>
             <label className="relative min-w-0 w-full sm:max-w-xs">
               <Search aria-hidden className="absolute left-3 top-3 size-4 text-muted-foreground" />
