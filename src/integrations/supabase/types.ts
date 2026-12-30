@@ -347,6 +347,7 @@ export type Database = {
           subtitle: string | null
           title: string
           translation_group_id: string
+          trashed_at: string | null
           updated_at: string
           updated_by: string | null
         }
@@ -380,6 +381,7 @@ export type Database = {
           subtitle?: string | null
           title: string
           translation_group_id: string
+          trashed_at?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -412,6 +414,7 @@ export type Database = {
           subtitle?: string | null
           title?: string
           translation_group_id?: string
+          trashed_at?: string | null
           updated_at?: string
           updated_by?: string | null
         }

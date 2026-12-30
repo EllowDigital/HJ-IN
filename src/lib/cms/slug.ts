@@ -85,7 +85,7 @@ export function storySlug(title: string) {
         Array.from(
           word,
           (c, i) =>
-            (letters[c] ?? "") + (/[क-ह]/.test(c) && /[क-हंँ]/.test(word[i + 1] ?? "") ? "a" : ""),
+            (letters[c] ?? "") + (/[क-ह]/.test(c) && /[क-ह]|ं|ँ/u.test(word[i + 1] ?? "") ? "a" : ""),
         ).join(""),
     )
     .replace(/[^a-z0-9]+/g, "-")

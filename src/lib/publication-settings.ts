@@ -1,6 +1,11 @@
 import { publicationName, publicationTagline } from "@/lib/brand";
 import { z } from "zod";
 const normalizeName = (value: string) => value.replaceAll("हिंदुस्तान जनमत", publicationName);
+/** Preserve the earlier contact record while allowing the newsroom to edit the Hindi address. */
+export function hindiPublicationFields(raw: unknown) {
+  const fields = (raw ?? {}) as Record<string, unknown>;
+  return { ...fields, address: fields["address_hi"] ?? fields["address"] ?? "" };
+}
 export const publicationSchema = z.object({
   logo_media_id: z.string().uuid().nullable().default(null),
   favicon_media_id: z.string().uuid().nullable().default(null),

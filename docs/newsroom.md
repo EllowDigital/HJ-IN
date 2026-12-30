@@ -1,0 +1,34 @@
+# Hindustan Janmat newsroom release
+
+The publication uses Hindi content and an English staff interface. The persistent share URL is `/n/<article_number>`. The current canonical URL is `/news/<slug>-<article_number>`. Historical slugs, UUIDs and obsolete canonical slugs resolve through a published-story check. Private drafts and scheduled stories remain protected. Article numbers start at 1001 and can contain gaps. They are permanent identifiers, not a count of published stories.
+
+## Database and recovery
+
+The [Supabase release record](supabase-newsroom-release.md) lists the exact versioned changes. Check the target project’s applied versions before enabling this application. Keep generated types in sync. The project retains previous English rows, the original UUID relationships and compatibility columns. The public and editorial article policies restrict reads and writes to the Hindi edition. Existing settings retain the legacy address and tagline, with Hindi values available separately.
+
+The editor saves drafts after a Hindi title and primary category are available. Reopen the last saved draft in the same tab or find it in Articles. Updates require a matching version timestamp. The Delete action moves a saved story to Trash after confirmation. An active administrator can restore it as a draft from the Trash status filter. Verify it before publishing again. Restoring a draft does not reuse the story number for any other article. Scheduled publication runs hourly.
+
+If an application rollback is needed, keep the new tables, identifiers and alias mappings. Check the public edition and schedule before enabling older code. Do not roll back the database by removing rows or columns. Recover a database snapshot into a separate environment for comparison before any destructive repair.
+
+## Cloudinary assets
+
+All signed CMS uploads pass through `authorizeUpload` and `finalizeUpload`. The server derives both the public ID prefix and signed `asset_folder` from the current date in Asia/Kolkata. Finalization compares the folder with the provider creation time to handle a transfer that spans midnight on the last day of the month. The two authenticated presets accept supported image and video formats only. Unsigned uploads and extra resource types remain disabled in the CMS.
+
+Use dynamic folders. In the Media Library, look under `HindustanJanmat/YYYY/Month`, using the full English month name. Older public IDs can still contain the previous prefix. These identifiers are part of existing signed delivery URLs. Changing them to match the folder would break those URLs.
+
+### Audit and reconciliation
+
+Run the maintenance command on a trusted server with Node 22.18 or later and the installed project dependencies. Supply `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `SUPABASE_URL` and `SERVICE_ROLE_KEY` from server secrets. The command also accepts `SUPABASE_SERVICE_ROLE_KEY` for the service role. Never set private credentials in browser variables.
+
+1. Run `node scripts/organize-cloudinary.mjs` for a read-only inventory.
+2. Review the project matches and failures. Resolve identity conflicts before applying changes.
+3. Run `node scripts/organize-cloudinary.mjs --apply` to reconcile verified records.
+4. Repeat the read-only command. Expect zero wrong folders, database discrepancies and failures.
+
+The command scans all resource types and delivery modes before making any updates. The shared cloud also holds unrelated work. Ownership is determined by the Supabase provider ID or the exact old or current project namespace. The command updates only the asset folder by immutable Cloudinary ID. It rechecks the delivery identity, provider metadata and existing derived assets before synchronizing the matching Supabase media and request rows. It neither reuploads nor destroys originals. Each failure is logged by ID and returns a nonzero exit status. If interrupted, rerun the audit and apply only outstanding changes. An upload made through an older deployment or directly in the provider console may need this reconciliation.
+
+### Verification on 30 December 2026
+
+The initial inventory contained 1,454 assets in the shared environment. All 15 active Hindustan Janmat images were created in December 2026. The post-move scan found all 15 in `HindustanJanmat/2026/December` and none outside. All 106 previously listed derived assets were retained. All 15 upload requests and 22 application references were checked. No unrelated assets or historical deletion records were moved.
+
+The production homepage loaded all 24 image placements and the tested article loaded both images. The production application still needs the development branch changes for the new upload policy. Run the audit again following the production release. Direct console uploads are outside the application's control.

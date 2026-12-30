@@ -18,6 +18,9 @@ describe("Article list filters", () => {
       ),
     ).toEqual({ status: "in_review", page: 3, q: "Lucknow" });
   });
+  it("preserves numeric search parameters on reload", () => {
+    expect(articleListSearchSchema.parse({ q: 1026 }).q).toBe("1026");
+  });
   it("bounds invalid pagination and ignores unsupported filters", () => {
     expect(normalizeArticleFilters({ status: "deleted", page: -5, q: "x".repeat(130) })).toEqual({
       status: "",

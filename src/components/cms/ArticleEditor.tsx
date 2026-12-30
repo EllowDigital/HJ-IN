@@ -1,3 +1,4 @@
+import { canAdminister } from "@/lib/cms/permissions";
 import { storySlug } from "@/lib/cms/slug";
 import { articleStatusLabels } from "@/lib/cms/listing";
 
@@ -16,6 +17,7 @@ import {
   saveArticle,
   getEditorialArticle,
   articleHistory,
+  changeArticleTrash,
   editorialMedia,
 } from "@/lib/cms/articles.functions";
 import { MediaPicker } from "./MediaPicker";
@@ -47,6 +49,8 @@ import {
 type Status = "draft" | "in_review" | "scheduled" | "published" | "archived";
 export function ArticleEditor({ articleId }: { articleId?: string }) {
   const client = useQueryClient();
+  const trash = useServerFn(changeArticleTrash);
+  const [removed, setRemoved] = useState(false);
   const generateSeo = useServerFn(suggestSeo);
   const [summary, setSummary] = useState("");
   const [seoPending, setSeoPending] = useState(false),
@@ -319,6 +323,20 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       }
   }, [articleId, access.data]);
   const mayPublish = access.data && access.data.role !== "journalist";
+  if (removed)
+    return (
+      <section className="space-y-4 p-4">
+        <h1 className="text-2xl">Moved to Trash</h1>
+        <p>The story number, media and revision history have been preserved.</p>
+        <Link
+          className="underline"
+          to="/admin/articles"
+          search={{ status: "trash", page: 1, q: "" }}
+        >
+          Open Trash
+        </Link>
+      </section>
+    );
   if (options.isPending || access.isPending || (articleId && loaded.isPending))
     return <FormSkeleton fields={7} />;
   if (options.error || access.error || loaded.error || !options.data)
@@ -676,6 +694,48 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
               {id && status !== "archived" && (
                 <Button variant="outline" disabled={pending} onClick={() => save("archived")}>
                   Archive
+                </Button>
+              )}
+              {id && version && access.data && canAdminister(access.data.role) && (
+                <Button
+                  variant="destructive"
+                  disabled={pending}
+                  onClick={async () => {
+                    if (
+                      !window.confirm(
+                        "Move this article to Trash? It will leave public pages. An administrator can restore the saved version as a draft." +
+                          (dirty ? " Unsaved changes will be discarded." : ""),
+                      )
+                    )
+                      return;
+                    setPending(true);
+                    try {
+                      await trash({ data: { id, version, restore: false } });
+                      setDirty(false);
+                      setRemoved(true);
+                      try {
+                        const key = "hj-draft-" + access.data?.profile?.id;
+                        if (sessionStorage.getItem(key) === id) sessionStorage.removeItem(key);
+                      } catch {
+                        /* Browser storage is optional. */
+                      }
+                      await Promise.all(
+                        [
+                          "cms-records",
+                          "cms-dashboard",
+                          "published-news",
+                          "cms-media",
+                          "search-suggestions",
+                        ].map((key) => client.invalidateQueries({ queryKey: [key] })),
+                      );
+                    } catch {
+                      setMessage("Could not move the article to Trash. Reload and try again.");
+                    } finally {
+                      setPending(false);
+                    }
+                  }}
+                >
+                  Delete
                 </Button>
               )}
             </div>

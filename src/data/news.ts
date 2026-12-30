@@ -82,6 +82,7 @@ export function formatDate(iso: string) {
     month: "short",
     year: "numeric",
     hour: "2-digit",
+    hourCycle: "h23",
     minute: "2-digit",
     timeZone: "Asia/Kolkata",
   }).format(new Date(iso));

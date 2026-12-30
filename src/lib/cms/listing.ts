@@ -7,6 +7,7 @@ export const articleStatusLabels: Record<string, string> = {
   scheduled: "Scheduled",
   published: "Published",
   archived: "Archived",
+  trash: "Trash",
 };
 export const articleStatuses = [
   "draft",
@@ -14,6 +15,7 @@ export const articleStatuses = [
   "scheduled",
   "published",
   "archived",
+  "trash",
 ] as const;
 
 export const articleListSearchSchema = z.object({
@@ -23,7 +25,10 @@ export const articleListSearchSchema = z.object({
   state: z.string().optional(),
   district: z.string().optional(),
   city: z.string().optional(),
-  q: z.string().default("").catch(""),
+  q: z
+    .union([z.string(), z.number().int().safe().transform(String)])
+    .default("")
+    .catch(""),
   status: z.string().default("").catch(""),
   author: z.string().optional(),
   from: z.string().optional(),
@@ -58,7 +63,7 @@ export function applyArticleFilters<T extends { eq: (column: string, value: stri
   query: T,
   filters: { status?: string },
 ): T {
-  if (filters.status) query = query.eq("status", filters.status);
+  if (filters.status && filters.status !== "trash") query = query.eq("status", filters.status);
   query = query.eq("language", "hi");
   return query;
 }
