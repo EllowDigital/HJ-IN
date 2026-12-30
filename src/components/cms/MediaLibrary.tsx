@@ -10,6 +10,7 @@ import {
   mediaFilters,
   mediaPreview,
   deleteMedia,
+  pendingMedia,
   updateMediaMetadata,
 } from "@/lib/cms/media.functions";
 import type { MediaChoice, UploadContext } from "@/lib/cms/media";
@@ -100,7 +101,9 @@ export function MediaLibrary({
     placeholderData: keepPreviousData,
     retry: false,
   });
-  const info = useQuery({
+  const checkQueue=useServerFn(pendingMedia);
+ const queue=useQuery({queryKey:["cms-cleanup"],queryFn:()=>checkQueue(),enabled:!!assets.data?.canDelete&&!onSelect,retry:false});
+ const info = useQuery({
     queryKey: ["media-options"],
     enabled:filtersOpen,
     queryFn: () => options(),
@@ -119,7 +122,7 @@ export function MediaLibrary({
   }
   async function refresh() {
     await Promise.all(
-      ["cms-media", "cms-dashboard", "published-news", "published-list", "story"].map((key) =>
+      ["cms-media","cms-cleanup", "cms-dashboard", "published-news", "published-list", "story"].map((key) =>
         client.invalidateQueries({ queryKey: [key] }),
       ),
     );
@@ -253,12 +256,12 @@ export function MediaLibrary({
       setPending(false);
     }
   }
-  async function erase(chosen: Asset[]) {
+  async function erase(chosen: {id:string;inUse:boolean}[],name?:string) {
     if (
       busy ||
       !chosen.length ||
       chosen.some((a) => a.inUse) ||
-      !window.confirm(chosen.length + " files will be permanently deleted. Continue?")
+      !window.confirm((name??(chosen.length+" selected file(s)"))+" will be permanently removed from Cloudinary and the media library. This cannot be undone. Continue?")
     )
       return;
     setPending(true);
@@ -266,14 +269,14 @@ export function MediaLibrary({
     try {
       for (const a of chosen)
         try {
-          await remove({ data: { id: a.id } });
+          await remove({ data: { id: a.id,confirmed:true } });
         } catch {
           failed++;
         }
       setSelected([]);
       setPage(0);
       await refresh();
-      if (failed) setError(failed + " files could not be deleted. Check usage and permissions.");
+      if (failed) setError(failed + " files could not be deleted. Check usage, including revisions, or retry under Incomplete deletions.");
       else toast.success("Files deleted.");
     } finally {
       setPending(false);
@@ -338,7 +341,7 @@ export function MediaLibrary({
             disabled={busy || a.inUse}
             title={a.inUse ? "In use" : "Delete file"}
             aria-label="Delete file"
-            onClick={() => erase([a])}
+            onClick={() => erase([a],a.filename)}
           >
             <Trash2 />
           </Button>
@@ -595,6 +598,15 @@ export function MediaLibrary({
         </div>
         {info.error && <p role="alert">Categories and uploaders could not be loaded.</p>}
       </details>
+      {assets.data?.canDelete&&!onSelect&&queue.error&&<p role="alert">Incomplete deletions could not be checked. <button onClick={()=>queue.refetch()}>Retry</button></p>}
+ {assets.data?.canDelete&&!onSelect&&!!queue.data?.length&&<details className="cms-panel p-4 text-sm">
+ <summary className="cursor-pointer font-semibold">Incomplete deletions ({queue.data.length})</summary>
+ <p className="my-2 text-muted-foreground">Retry interrupted removals here. Older records marked deleted require a separate verification before their database records are removed.</p>
+ {queue.data.map(item=><div className="flex flex-wrap items-center justify-between gap-2 border-t py-2" key={item.id}>
+ <span className="break-all">{item.name} · {item.legacy?"Previously deleted":"Pending"}</span>
+ <Button size="sm" variant="outline" disabled={busy} onClick={()=>erase([{id:item.id,inUse:false}],item.name)}>{item.legacy?"Verify and remove":"Retry deletion"}</Button>
+ </div>)}
+ </details>}
       {assets.data?.canDelete && !onSelect && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <Button

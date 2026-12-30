@@ -12,7 +12,8 @@ import {
   verifyUploadPreset,
   mediaDeliveryUrl,
 } from "./cloudinary.server";
-import { validateMedia } from "./permissions";
+import {removeFile} from "./cleanup.server";
+import { canAdminister,validateMedia } from "./permissions";
 import { uploadPresets } from "./media";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import type { Json } from "@/integrations/supabase/types";
@@ -198,7 +199,7 @@ export const listMedia = createServerFn({ method: "GET" })
       .parse(result);
     return {
       count,
-      canDelete: role !== "journalist",
+      canDelete: canAdminister(role),
       rows: await Promise.all(
         rows.map(async ({ secure_url, ...asset }) => ({
           ...asset,
@@ -271,46 +272,20 @@ export const updateMediaMetadata = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-export const deleteMedia = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator(z.object({ id: z.string().uuid() }))
-  .handler(async ({ data, context }) => {
-    const role = await requireStaff(context.supabase, context.userId);
-    if (role === "journalist") throw new Error("Editorial permission required.");
-    const { data: asset } = await context.supabase
-      .from("media_assets")
-      .select("*")
-      .eq("id", data.id)
-      .maybeSingle();
-    if (!asset) throw new Error("Media unavailable.");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin.rpc("begin_media_deletion", { _id: data.id });
-    if (error) throw new Error("Media is in use and cannot be deleted.");
-    const config = cloudinaryConfig();
-    const params = {
-      public_id: asset.cloudinary_public_id,
-      type: asset.delivery_type,
-      timestamp: Math.floor(Date.now() / 1000),
-      invalidate: true,
-    };
-    const body = new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
-    body.set("api_key", config.key);
-    body.set("signature", await cloudinarySignature(params, config.secret));
-    body.set("signature_algorithm", "sha256");
-    const response = await fetch(
-      `https://api.cloudinary.com/v1_1/${config.cloud}/${asset.resource_type}/destroy`,
-      { method: "POST", body },
-    );
-    if (!response.ok)
-      throw new Error("Cloudinary deletion failed. The asset remains locked for a retry.");
-    const result = (await response.json()) as { result?: string };
-    if (!["ok", "not found"].includes(result.result ?? ""))
-      throw new Error("Cloudinary deletion could not be confirmed.");
-    const { error: stored } = await supabaseAdmin
-      .from("media_assets")
-      .update({ status: "deleted" })
-      .eq("id", data.id);
-    if (stored)
-      throw new Error("Provider deletion succeeded; database confirmation needs a retry.");
-    return { ok: true };
-  });
+
+export const pendingMedia=createServerFn({method:"GET"}).middleware([requireSupabaseAuth])
+.handler(async({context})=>{
+ await requireStaff(context.supabase,context.userId,true);
+ setResponseHeader("Cache-Control","private, no-store");
+ const {data,error}=await context.supabase.from("media_assets").select("id,status,cloudinary_public_id,format").in("status",["deleting","deleted"]).order("status",{ascending:false}).order("updated_at",{ascending:false}).limit(100);
+ if(error)throw new Error("Unable to check incomplete deletions.");
+ return data.map(row=>({id:row.id,legacy:row.status==="deleted",name:row.cloudinary_public_id.split("/").pop()+"."+row.format}));
+});
+export const deleteMedia=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+.validator(z.object({id:z.string().uuid(),confirmed:z.literal(true)}))
+.handler(async({context,data})=>{
+ await requireStaff(context.supabase,context.userId,true);
+ const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+ await removeFile(supabaseAdmin,context.userId,data.id);
+ return {ok:true};
+});

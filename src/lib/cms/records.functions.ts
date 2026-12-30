@@ -311,7 +311,7 @@ export const dashboardData = createServerFn({ method: "GET" })
     const totalsPromise = Promise.all(
       (["categories", "authors", "media_assets"] as const).map(async (table) => {
         const total=context.supabase.from(table).select("id",{ count:"exact",head:true });
- const { count,error }=await (table==="media_assets"?total.eq("status","ready"):total);
+ const { count,error }=await (table==="media_assets"?total.filter("status","eq","ready"):total);
         if (error) throw new Error("Dashboard unavailable.");
         return { table, count: count ?? 0 };
       }),

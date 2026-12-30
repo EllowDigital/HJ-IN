@@ -24,5 +24,5 @@ export const getStaffAccess = createServerFn({ method: "GET" })
       throw new Error(
         "Your account does not have active staff access. Contact the publication administrator.",
       );
-    return { profile: (await withPhotos(context.supabase,[profile]))[0], role: assignment.role as StaffRole };
+    return { profile: (await withPhotos(context.supabase,[profile]))[0]!, role: assignment.role as StaffRole };
   });
