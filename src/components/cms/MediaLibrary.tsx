@@ -54,6 +54,9 @@ export function MediaLibrary({
   videosOnly?: boolean;
   uploadContext?: UploadContext | undefined;
 }) {
+  // Keep the signed request for any file whose provider transfer already succeeded.
+  // Retrying the same file completes the existing row without sending its bytes again.
+  const pendingRequests = useRef(new Map<string, string>());
   const authorize = useServerFn(authorizeUpload),
     finalize = useServerFn(finalizeUpload),
     list = useServerFn(listMedia),
@@ -142,6 +145,14 @@ export function MediaLibrary({
             new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer())),
             (v) => v.toString(16).padStart(2, "0"),
           ).join("");
+          const retryId = pendingRequests.current.get(hash);
+          if (retryId) {
+            await finalize({ data: { requestId: retryId } });
+            pendingRequests.current.delete(hash);
+            done++;
+            setProgress(Math.round((100 * (i + 1)) / files.length));
+            continue;
+          }
           const auth = await authorize({
             data: {
               type: kind,
@@ -174,7 +185,14 @@ export function MediaLibrary({
             xhr.onerror = xhr.ontimeout = xhr.onabort = fail;
             xhr.send(form);
           });
-          await finalize({ data: { requestId: auth.requestId } });
+          pendingRequests.current.set(hash, auth.requestId);
+          try {
+            await finalize({ data: { requestId: auth.requestId } });
+          } catch {
+            await new Promise((resolve) => setTimeout(resolve, 750));
+            await finalize({ data: { requestId: auth.requestId } });
+          }
+          pendingRequests.current.delete(hash);
           done++;
           setProgress(Math.round((100 * (i + 1)) / files.length));
         } catch (e) {
