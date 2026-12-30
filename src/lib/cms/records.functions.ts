@@ -310,20 +310,20 @@ export const dashboardData = createServerFn({ method: "GET" })
     );
     const totalsPromise = Promise.all(
       (["categories", "authors", "media_assets"] as const).map(async (table) => {
-        const { count, error } = await context.supabase
-          .from(table)
-          .select("id", { count: "exact", head: true });
+        const total=context.supabase.from(table).select("id",{ count:"exact",head:true });
+ const { count,error }=await (table==="media_assets"?total.eq("status","ready"):total);
         if (error) throw new Error("Dashboard unavailable.");
         return { table, count: count ?? 0 };
       }),
     );
-    const recentPromise = context.supabase
+    let recentPromise = context.supabase
       .from("articles")
       .select("id,title,status,article_number,updated_at")
       .is("trashed_at", null)
       .eq("language", "hi")
       .order("updated_at", { ascending: false })
       .limit(8);
+    if(role==="journalist")recentPromise=recentPromise.eq("created_by",context.userId);
     const [counts, totals, recentResult, views, published, activity] = await Promise.all([
       countsPromise,
       totalsPromise,
@@ -339,9 +339,9 @@ export const dashboardData = createServerFn({ method: "GET" })
       role === "admin" || role === "super_admin"
         ? context.supabase
             .from("audit_logs")
-            .select("id,action,entity_type,created_at")
+            .select("id,action,entity_type,created_at,changed_fields,profiles(full_name)")
             .order("created_at", { ascending: false })
-            .limit(8)
+            .limit(8).returns<{id:string;action:string;entity_type:string;created_at:string;changed_fields:string[];profiles:{full_name:string}|null}[]>()
         : Promise.resolve({ data: [], error: null }),
     ]);
     if (recentResult.error || views.error || published.error || activity.error)
