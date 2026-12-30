@@ -214,9 +214,7 @@ export async function readPublication(
   const authorsById = new Map(authors.data.map((a) => [a.id, a.name_hi]));
   const assets = new Map(media.data.map((a) => [a.id, a]));
   const videos = new Map(
-    references
-      .filter((v) => v.purpose === "video")
-      .map((v) => [v.article_id, v.media_asset_id]),
+    references.filter((v) => v.purpose === "video").map((v) => [v.article_id, v.media_asset_id]),
   );
   const featured = new Set(articles.data.map((a) => a.featured_media_id));
   const delivery = new Map<string, string>();

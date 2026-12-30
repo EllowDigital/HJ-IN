@@ -197,15 +197,15 @@ function RootComponent() {
       if (!active) return;
       const { data } = supabase.auth.onAuthStateChange((event, session) => {
         const nextUser = session?.user.id ?? null;
-      const sameUser = previousUser === nextUser;
-      previousUser = nextUser;
-      if (event === "SIGNED_IN" && sameUser) return;
-      if (event === "PASSWORD_RECOVERY") rememberPasswordEmail();
-      if (event === "SIGNED_OUT") forgetPasswordEmail();
-      if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
-      if (event === "SIGNED_OUT" || !sameUser) queryClient.clear();
-      else void queryClient.invalidateQueries({ queryKey: ["staff-access"] });
-      router.invalidate();
+        const sameUser = previousUser === nextUser;
+        previousUser = nextUser;
+        if (event === "SIGNED_IN" && sameUser) return;
+        if (event === "PASSWORD_RECOVERY") rememberPasswordEmail();
+        if (event === "SIGNED_OUT") forgetPasswordEmail();
+        if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
+        if (event === "SIGNED_OUT" || !sameUser) queryClient.clear();
+        else void queryClient.invalidateQueries({ queryKey: ["staff-access"] });
+        router.invalidate();
       });
       stop = () => data.subscription.unsubscribe();
     };
