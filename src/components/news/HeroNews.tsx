@@ -1,70 +1,28 @@
-import { canonicalSlug } from "@/lib/share";
 import { Link } from "@tanstack/react-router";
-import { formatDate, type Article } from "@/data/news";
-import { articleSharePath } from "@/lib/share";
-import { cn } from "@/lib/utils";
+import { formatDate, shortPlace, type Article } from "@/data/news";
+import { articleSharePath, canonicalSlug } from "@/lib/share";
 import { CategoryLabel } from "./CategoryLabel";
 import { ShareButton } from "./ShareButton";
+import { StoryImage } from "./StoryImage";
 
-/** Lead story. `wide` lays the picture beside the text when the lead has the row to itself. */
-export function HeroNews({
-  lead,
-  wide = false,
-  className,
-}: {
-  lead: Article;
-  wide?: boolean;
-  className?: string;
-}) {
-  const c = lead;
-  const link = {
-    to: "/news/$slug" as const,
-    params: { slug: canonicalSlug(lead) },
-  };
-  const split = wide && Boolean(lead.image);
-  return (
-    <article className={cn(split && "grid gap-6 md:grid-cols-2 md:items-center", className)}>
-      {lead.image && (
-        <Link {...link} className="img-zoom block aspect-[16/9] bg-muted">
-          <img
-            src={lead.image}
-            alt={lead.imageAlt}
-            width={1600}
-            height={900}
-            fetchPriority="high"
-            className="h-full w-full object-cover"
-          />
-        </Link>
-      )}
-      <div className={cn(lead.image && !split && "mt-4")}>
+export function HeroNews({lead, wide=false}:{lead:Article;wide?:boolean}) {
+ const link = {to:"/news/$slug" as const,params:{slug:canonicalSlug(lead)}};
+ return (
+ <article className={wide && lead.image?"cover-story solo":"cover-story"}>
+   {lead.image&&<Link {...link} className="img-zoom block aspect-video bg-muted" tabIndex={-1} aria-hidden>
+     <StoryImage story={lead} priority sizes="(min-width: 1312px) 625px, (min-width: 760px) 55vw, 100vw"/>
+   </Link>}
+   <div>
+      <div className="flex flex-wrap items-center gap-3">
         <CategoryLabel slug={lead.category} variant="solid" />
-        <h1
-          className={cn(
-            "mt-3 font-display font-bold leading-tight",
-            lead.image ? "text-2xl sm:text-3xl lg:text-4xl" : "text-3xl sm:text-4xl lg:text-5xl",
-          )}
-        >
-          <Link {...link} className="headline-link">
-            {c.title}
-          </Link>
-        </h1>
-        {c.excerpt && (
-          <p className="mt-3 line-clamp-3 text-base text-muted-foreground sm:text-lg">
-            {c.excerpt}
-          </p>
-        )}
-        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-          <p className="min-w-0 text-sm text-muted-foreground">
-            {[lead.author, lead.location].filter(Boolean).map((part) => (
-              <span key={part}>
-                <span className="font-semibold text-foreground">{part}</span> ·{" "}
-              </span>
-            ))}
-            <time dateTime={lead.publishedAt}>{formatDate(lead.publishedAt)}</time>
-          </p>
-          <ShareButton path={articleSharePath(lead.articleNumber)} title={c.title} />
-        </div>
+        <time className="text-sm text-muted-foreground" dateTime={lead.publishedAt}>{formatDate(lead.publishedAt)}</time>
       </div>
-    </article>
-  );
+      <h1><Link {...link} className="headline-link">{lead.title}</Link></h1>
+      {lead.excerpt && <p className="line-clamp-3">{lead.excerpt}</p>}
+      <div className="mt-3 flex items-center justify-between gap-3">
+       <span className="font-semibold">{[lead.author,shortPlace(lead.location)].filter(Boolean).join(" • ")}</span>
+       <ShareButton path={articleSharePath(lead.articleNumber)} title={lead.title}/>
+      </div>
+   </div>
+ </article>);
 }

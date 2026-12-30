@@ -55,8 +55,8 @@ function Contact() {
     }
   }
   return (
-    <div className="container-news py-10">
-      <h1 className="mb-8 text-3xl">{"संपर्क करें"}</h1>
+    <div className="container-news contact-reader py-10">
+      <h1 className="section-rule mb-6 text-3xl font-extrabold">{"संपर्क करें"}</h1>
       {sent ? (
         <p role="status" className="border-y border-border py-12">
           {"आपका संदेश प्राप्त हुआ। धन्यवाद।"}

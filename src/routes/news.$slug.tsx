@@ -1,5 +1,7 @@
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 
+import { ArticleSkeleton } from "@/components/loading/Loaders";
+import { StoryImage } from "@/components/news/StoryImage";
 import { CategoryLabel } from "@/components/news/CategoryLabel";
 import { NewsCard } from "@/components/news/NewsCard";
 import { SectionHeader } from "@/components/news/SectionHeader";
@@ -16,14 +18,15 @@ import { recordArticleView } from "@/lib/public-submissions.functions";
 import { absoluteSiteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/news/$slug")({
+  pendingComponent:ArticleSkeleton,
   loader: async ({ params, context }) => {
     const number = parseNewsSlug(params.slug);
     if (!number) throw notFound();
     const [article] = await Promise.all([
-      getPublishedArticle({ data: { number } }),
+      context.queryClient.fetchQuery({queryKey:["story",number],queryFn:()=>getPublishedArticle({ data: { number } }),staleTime:30_000,retry:false}),
       context.queryClient.ensureQueryData(publicationOptions()),
     ]);
-    if (!article) throw notFound();
+    if (!article) {context.queryClient.removeQueries({queryKey:["story",number]});throw notFound();}
     const slug = canonicalSlug(article);
     if (slug !== params.slug)
       throw redirect({ to: "/news/$slug", params: { slug }, statusCode: 301 });
@@ -126,18 +129,18 @@ function ArticlePage() {
   return (
     <div className="container-news py-8">
       <div className="grid gap-10 lg:grid-cols-12">
-        <article className="lg:col-span-8">
+        <article className="story-page lg:col-span-8">
           <div className="flex flex-wrap items-center gap-3">
             {(a.categories ?? [a.category]).map((slug) => (
               <CategoryLabel key={slug} slug={slug} variant="solid" />
             ))}
           </div>
-          <h1 className="mt-4 font-display text-3xl font-bold leading-tight md:text-5xl md:leading-[1.15]">
+          <h1 >
             {a.title}
           </h1>
           {a.subtitle && <p className="mt-3 text-xl font-semibold">{a.subtitle}</p>}
           {a.excerpt && a.excerpt !== a.subtitle && (
-            <p className="mt-4 font-serif text-xl text-muted-foreground">{a.excerpt}</p>
+            <p className="mt-4 text-xl leading-relaxed text-muted-foreground">{a.excerpt}</p>
           )}
           {a.summary && a.summary !== a.excerpt && (
             <aside className="mt-4 border-l-4 border-primary bg-secondary p-4">
@@ -165,20 +168,14 @@ function ArticlePage() {
               preload="metadata"
               poster={a.image || undefined}
               src={a.videoUrl}
-              className="mt-6 w-full bg-black"
+              className="mt-6 aspect-video w-full bg-black"
               aria-label={a.title}
             />
           ) : (
             a.image && (
               <figure className="mt-6">
                 <div className="relative">
-                  <img
-                    src={a.image}
-                    alt={a.imageAlt}
-                    width={1200}
-                    height={800}
-                    className="aspect-[16/9] w-full object-cover"
-                  />
+                  <StoryImage priority story={a} sizes="(min-width: 1280px) 835px, (min-width: 1024px) 64vw, 96vw" className="aspect-video w-full object-cover"/>
                 </div>
                 <figcaption className="mt-2 text-xs text-muted-foreground">
                   {a.imageCaption || a.imageAlt}
@@ -187,7 +184,7 @@ function ArticlePage() {
               </figure>
             )
           )}
-          <div className="mt-6 space-y-5 font-serif text-lg leading-relaxed">
+          <div className="story-body space-y-5">
             {a.structuredBody ? (
               <ArticleBody blocks={a.structuredBody} />
             ) : (
@@ -219,8 +216,8 @@ function ArticlePage() {
           )}
         </article>
         <div className="lg:col-span-4">
-          <div className="lg:sticky lg:top-16">
-            <TrendingList articles={getTrending(6, articles)} />
+          <div className="lg:sticky lg:top-6">
+            <TrendingList articles={getTrending(6, articles.filter(story=>story.id!==a.id))} />
           </div>
         </div>
       </div>

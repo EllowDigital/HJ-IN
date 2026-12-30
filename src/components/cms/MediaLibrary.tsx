@@ -2,7 +2,7 @@ import { GridSkeleton } from "@/components/loading/Loaders";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useDebouncedValue } from "./useDebouncedValue";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   authorizeUpload,
   finalizeUpload,
@@ -123,7 +123,6 @@ export function MediaLibrary({
         "published-news",
         "published-list",
         "story",
-        "search-suggestions",
       ].map((key) => client.invalidateQueries({ queryKey: [key] })),
     );
   }

@@ -98,8 +98,8 @@ export async function readPublication(
     };
   const geo = Boolean(filter.country || filter.state || filter.district || filter.city);
   const columns =
-    "id,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,social_media_id,location_scope,location_state,location_city,coverage_level,published_at,updated_at,is_featured,is_breaking,seo_title,seo_description,article_popularity(views),article_categories(category_id),article_locations(country,state,district,city),article_media(media_asset_id,purpose)" +
-    (filter.number ? ",content" : "") +
+    "id,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,location_scope,location_state,location_city,coverage_level,published_at,updated_at,is_featured,is_breaking,article_popularity(views),article_categories(category_id),article_locations(country,state,district,city),article_media(media_asset_id,purpose)" +
+    (filter.number ? ",content,social_media_id,seo_title,seo_description" : "") +
     (category ? ",matches_categories:article_categories!inner(category_id)" : "") +
     (geo ? ",matches_locations:article_locations!inner(country,state,district,city)" : "");
   type PublicationRow = Database["public"]["Tables"]["articles"]["Row"] & {
@@ -225,12 +225,13 @@ export async function readPublication(
       const identity = [branding?.logo_media_id, branding?.favicon_media_id].includes(asset.id);
       const isFeatured = featured.has(asset.id);
       const main = filter.number ? 1200 : identity && !isFeatured ? 240 : 780;
-      delivery.set(asset.id, await mediaDeliveryUrl(asset, main));
+      const mainUrl=await mediaDeliveryUrl(asset,main);
+      delivery.set(asset.id,mainUrl);
       if (!isFeatured || asset.resource_type !== "image") return;
       const widths =
         filter.number || asset.id === lead?.featured_media_id ? [400, 780, 1200] : [400, 780];
       const set = await Promise.all(
-        widths.map(async (width) => `${await mediaDeliveryUrl(asset, width)} ${width}w`),
+        widths.map(async (width) => `${width===main?mainUrl:await mediaDeliveryUrl(asset, width)} ${width}w`),
       );
       imageSets.set(asset.id, set.join(", "));
     }),

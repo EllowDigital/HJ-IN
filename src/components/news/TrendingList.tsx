@@ -4,8 +4,9 @@ import { TrendingUp } from "lucide-react";
 import { type Article } from "@/data/news";
 
 export function TrendingList({ articles }: { articles: Article[] }) {
+  if (!articles.length) return null;
   return (
-    <section className="bg-paper p-5">
+    <section className="trending-panel">
       <h2 className="mb-2 flex items-center gap-2 border-b-2 border-rule pb-2 text-xl font-bold">
         <TrendingUp className="h-5 w-5 text-primary" /> {"ट्रेंडिंग"}
       </h2>
@@ -20,7 +21,7 @@ export function TrendingList({ articles }: { articles: Article[] }) {
               <Link
                 to="/news/$slug"
                 params={{ slug: canonicalSlug(a) }}
-                className="headline-link text-[15px] font-semibold leading-snug"
+                className="headline-link font-semibold leading-normal"
               >
                 {c.title}
               </Link>

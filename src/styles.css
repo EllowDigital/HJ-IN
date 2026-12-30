@@ -9,6 +9,7 @@
 @import "@fontsource/mukta/400.css";
 @import "@fontsource/mukta/600.css";
 @import "./styles/newsroom.css";
+@import "./styles/publication.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -226,31 +227,6 @@
   }
   &:hover img {
     transform: scale(1.035);
-  }
-}
-
-@utility ticker-track {
-  display: flex;
-  width: max-content;
-  animation: ticker 60s linear infinite;
-  &:hover,
-  &[data-paused="true"] {
-    animation-play-state: paused;
-  }
-}
-
-@keyframes ticker {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ticker-track {
-    animation: none;
   }
 }
 

@@ -4,7 +4,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { NewsCard } from "@/components/news/NewsCard";
 import { SectionHeader } from "@/components/news/SectionHeader";
-import { listPublished } from "@/data/search.functions";
+import { publishedListOptions } from "@/data/publication";
 import { useServerFn } from "@tanstack/react-start";
 import { recordSearch } from "@/lib/public-submissions.functions";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -51,15 +51,16 @@ export const Route = createFileRoute("/search")({
     city: search.city,
   }),
   loader: async ({ context, deps }) => {
-    await context.queryClient.ensureQueryData(publicationOptions());
-    return listPublished({
-      data: {
-        q: deps.q.slice(0, 120),
-        page: Math.max(1, Math.floor(deps.page)),
+    const [,results]=await Promise.all([
+      context.queryClient.ensureQueryData(publicationOptions()),
+      context.queryClient.fetchQuery(publishedListOptions({
+        q:deps.q.trim().slice(0,120),
+        page:Math.max(1,Math.floor(deps.page)),
         ...cleanGeographicFilter(deps),
-        ...(deps.category ? { category: deps.category } : {}),
-      },
-    });
+        ...(deps.category?{category:deps.category}:{})
+      }))
+    ]);
+    return results;
   },
   head: () => ({
     meta: [
@@ -117,8 +118,9 @@ function SearchPage() {
   return (
     <div className="container-news py-8">
       <SectionHeader title={"खोज परिणाम"} />
-      <form onSubmit={submit} className="mb-8 flex max-w-2xl border-2 border-rule">
+      <form onSubmit={submit} className="reader-search">
         <input
+          maxLength={120}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder={"ख़बरें, शहर या विषय खोजें…"}
@@ -187,8 +189,8 @@ function SearchPage() {
         </p>
       )}
       <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-        {results.map((a) => (
-          <NewsCard key={a.id} article={a} variant="compact" showExcerpt />
+        {results.map((a,i) => (
+          <NewsCard key={a.id} article={a} priority={i===0} variant="compact" showExcerpt />
         ))}
       </div>
       <nav aria-label="खोज परिणाम के पन्ने" className="mt-8 flex items-center justify-between gap-4">

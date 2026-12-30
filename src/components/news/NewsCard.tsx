@@ -1,140 +1,40 @@
-import { canonicalSlug } from "@/lib/share";
 import { Link } from "@tanstack/react-router";
 import { Play } from "lucide-react";
-import { formatDate, type Article } from "@/data/news";
+import { formatShortDate, shortPlace, type Article } from "@/data/news";
 import { cn } from "@/lib/utils";
-import { articleSharePath } from "@/lib/share";
+import { articleSharePath, canonicalSlug } from "@/lib/share";
 import { CategoryLabel } from "./CategoryLabel";
 import { ShareButton } from "./ShareButton";
+import { StoryImage } from "./StoryImage";
 
-type Variant = "standard" | "compact" | "list" | "overlay";
-
-export function NewsCard({
-  article,
-  variant = "standard",
-  className,
-  showExcerpt = false,
-}: {
-  article: Article;
-  variant?: Variant;
-  className?: string;
-  showExcerpt?: boolean;
+export function NewsCard({article,variant="standard",className,showExcerpt=false,priority=false}:{
+  article:Article;
+  variant?:"standard"|"compact"|"list";
+  className?:string;
+  showExcerpt?:boolean;
+  priority?:boolean;
 }) {
-  const c = article;
-  const link = {
-    to: "/news/$slug" as const,
-    params: { slug: canonicalSlug(article) },
-  };
-
-  if (variant === "list") {
-    return (
-      <article className={cn("flex gap-3 border-b border-border py-3 last:border-b-0", className)}>
-        <div className="min-w-0 flex-1">
-          <CategoryLabel slug={article.category} />
-          <h3 className="mt-1 text-[15px] font-semibold leading-snug">
-            <Link {...link} className="headline-link">
-              {c.title}
-            </Link>
-          </h3>
-        </div>
-        {article.image && (
-          <Link
-            {...link}
-            className="img-zoom block h-16 w-24 shrink-0 bg-muted"
-            tabIndex={-1}
-            aria-hidden
-          >
-            <img
-              src={article.image}
-              alt=""
-              loading="lazy"
-              width={96}
-              height={64}
-              className="h-full w-full object-cover"
-            />
-          </Link>
-        )}
-      </article>
-    );
-  }
-
-  if (variant === "overlay") {
-    return (
-      <article className={cn("group relative overflow-hidden bg-navy", className)}>
-        <Link {...link} className="img-zoom block aspect-[4/3]">
-          {article.image && (
-            <img
-              src={article.image}
-              alt={article.imageAlt}
-              loading="lazy"
-              width={800}
-              height={600}
-              className="h-full w-full object-cover opacity-85"
-            />
-          )}
-        </Link>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy via-navy/70 to-transparent p-4 pt-16">
-          <span className="pointer-events-auto">
-            <CategoryLabel slug={article.category} variant="solid" />
-          </span>
-          <h3 className="mt-2 text-lg font-semibold leading-snug text-navy-foreground">
-            <Link {...link} className="headline-link pointer-events-auto">
-              {c.title}
-            </Link>
-          </h3>
-        </div>
-      </article>
-    );
-  }
-
-  const compact = variant === "compact";
+  const link={to:"/news/$slug" as const, params:{slug:canonicalSlug(article)}};
+  const brief=variant==="list";
+  const sizes=brief?"112px":variant==="standard"?"(min-width:1024px) 56vw, 100vw":"(min-width:1280px) 300px, (min-width:1024px) 25vw, (min-width:640px) 48vw, 95vw";
   return (
-    <article className={cn("group flex flex-col", className)}>
-      {article.image && (
-        <Link {...link} className="img-zoom relative block aspect-[16/10] bg-muted">
-          <img
-            src={article.image}
-            alt={article.imageAlt}
-            loading="lazy"
-            width={640}
-            height={400}
-            className="h-full w-full object-cover"
-          />
-          {article.isVideo && (
-            <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground">
-              <Play className="h-3 w-3 fill-current" /> {article.videoDuration}
-            </span>
-          )}
-        </Link>
-      )}
-      <div
-        className={cn(
-          "flex flex-col gap-1.5",
-          article.image ? "mt-3" : "border-t-2 border-rule pt-3",
-        )}
-      >
-        <CategoryLabel slug={article.category} />
-        <h3
-          className={cn("font-semibold leading-snug", compact ? "text-base" : "text-lg md:text-xl")}
-        >
-          <Link {...link} className="headline-link">
-            {c.title}
-          </Link>
-        </h3>
-        {(showExcerpt || !article.image) && c.excerpt && (
-          <p className="line-clamp-2 text-sm text-muted-foreground">{c.excerpt}</p>
-        )}
-        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-          <p className="min-w-0 text-xs text-muted-foreground">
-            {article.location && <>{article.location} · </>}
-            <time dateTime={article.publishedAt}>{formatDate(article.publishedAt)}</time>
-          </p>
-          <ShareButton
-            path={articleSharePath(article.articleNumber)}
-            title={c.title}
-            className="-my-1.5"
-          />
-        </div>
+    <article className={cn("news-card",variant,className)}>
+      {article.image && <Link {...link} className="card-picture img-zoom relative bg-muted" aria-hidden tabIndex={-1}>
+        <StoryImage story={article} sizes={sizes} priority={priority} />
+        {article.isVideo&&<span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded bg-primary px-2 py-1 text-xs font-semibold text-white">
+         <Play className="size-3 fill-current"/>{article.videoDuration}
+        </span>}
+      </Link>}
+      <div className="min-w-0">
+        <div className="card-meta"><CategoryLabel slug={article.category}/><time dateTime={article.publishedAt}>{formatShortDate(article.publishedAt)}</time></div>
+        <h3 className="headline"><Link {...link} className="headline-link">{article.title}</Link></h3>
+        {!brief && <>
+          {(showExcerpt||!article.image)&&article.excerpt&&<p className="line-clamp-2 text-muted-foreground">{article.excerpt}</p>}
+          <div className="card-byline">
+           <span>{shortPlace(article.location)||article.author}</span>
+           <ShareButton path={articleSharePath(article.articleNumber)} title={article.title} />
+          </div>
+        </>}
       </div>
     </article>
   );

@@ -7,7 +7,8 @@ import { getTrending } from "@/data/news";
 import { publicationOptions, usePublication } from "@/data/publication";
 import { LocationFilter } from "@/components/news/LocationFilter";
 
-import { listPublished } from "@/data/search.functions";
+import { publishedListOptions } from "@/data/publication";
+import { publicPageHeaders } from "@/lib/public-cache";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { absoluteSiteUrl } from "@/lib/site-url";
@@ -34,18 +35,19 @@ export const Route = createFileRoute("/category/$slug")({
   }),
   loaderDeps: ({ search }) => ({ page: search.page ?? 1, ...cleanGeographicFilter(search) }),
   loader: async ({ params, context, deps }) => {
-    const publication = await context.queryClient.ensureQueryData(publicationOptions());
+    const [publication,result]=await Promise.all([
+      context.queryClient.ensureQueryData(publicationOptions()),
+      context.queryClient.fetchQuery(publishedListOptions({
+        category:params.slug,
+        page:Math.max(1,Math.floor(deps.page)),
+        ...cleanGeographicFilter(deps)
+      }))
+    ]);
     const category = publication.categories.find((c) => c.slug === params.slug);
     if (params.slug !== "latest" && !category) throw notFound();
-    const result = await listPublished({
-      data: {
-        category: params.slug,
-        page: Math.max(1, Math.floor(deps.page)),
-        ...cleanGeographicFilter(deps),
-      },
-    });
     return { slug: params.slug, category, ...result };
   },
+  headers:()=>publicPageHeaders,
   head: ({ params, loaderData }) => {
     const label =
       params.slug === "latest"
@@ -119,7 +121,7 @@ function CategoryPage() {
       ) : (
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-8">
-            <NewsCard article={lead} showExcerpt />
+            <NewsCard article={lead} showExcerpt priority />
             <div className="mt-10 grid gap-x-6 gap-y-8 sm:grid-cols-2">
               {rest.map((a) => (
                 <NewsCard key={a.id} article={a} variant="compact" showExcerpt />
@@ -127,7 +129,7 @@ function CategoryPage() {
             </div>
           </div>
           <div className="lg:col-span-4">
-            <TrendingList articles={getTrending(6, articles)} />
+            <TrendingList articles={getTrending(6, articles.filter(a=>!list.some(story=>story.id===a.id)))} />
           </div>
         </div>
       )}

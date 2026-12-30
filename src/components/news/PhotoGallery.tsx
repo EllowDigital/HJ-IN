@@ -7,7 +7,7 @@ import { SectionHeader } from "./SectionHeader";
 import { ShareButton } from "./ShareButton";
 import { articleSharePath } from "@/lib/share";
 
-type Photo = { articleNumber: number; image: string; caption: string };
+type Photo = { articleNumber: number; image: string; imageSet?: string | undefined; caption: string };
 
 export function PhotoCard({
   photo,
@@ -26,13 +26,14 @@ export function PhotoCard({
     >
       <img
         src={photo.image}
+        srcSet={photo.imageSet} sizes="(min-width: 768px) 36vw, 96vw" decoding="async"
         alt={photo.caption}
         loading="lazy"
         width={800}
         height={600}
         className="h-full w-full object-cover"
       />
-      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy/90 to-transparent p-3 pt-10 text-sm font-semibold text-navy-foreground">
+      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy/90 to-transparent p-3 pt-10 line-clamp-2 text-sm font-semibold text-navy-foreground">
         <Camera className="mr-1.5 inline h-4 w-4" />
         {photo.caption}
       </span>
@@ -47,6 +48,7 @@ export function PhotoGallery() {
     .map((article) => ({
       articleNumber: article.articleNumber,
       image: article.image,
+      imageSet:article.imageSet,
       caption: article.imageCaption || article.title,
     }));
   const [open, setOpen] = useState<number | null>(null);
@@ -79,7 +81,7 @@ export function PhotoGallery() {
           {cur && (
             <figure>
               <img
-                src={cur.image}
+                src={cur.image} srcSet={cur.imageSet} sizes="(min-width: 900px) 860px, 95vw"
                 alt={cur.caption}
                 className="max-h-[75vh] w-full object-contain"
               />

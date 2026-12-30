@@ -9,7 +9,7 @@ import { useEffect, useState, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useDebouncedValue } from "./useDebouncedValue";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   listRecords,
   listCategoryOptions,
@@ -213,7 +213,7 @@ export function RecordsPage({
   async function refresh() {
     const keys: string[][] = [["cms-records", table], ["cms-dashboard"]];
     if (table !== "contact_messages")
-      keys.push(["published-news"], ["published-list"], ["search-suggestions"], ["story"]);
+      keys.push(["published-news"], ["published-list"], ["story"]);
     if (["tags", "authors", "categories"].includes(table)) keys.push(["article-options"]);
     if (table === "categories") keys.push(["cms-category-options"], ["media-options"]);
     if (table === "articles") keys.push(["cms-media"], ["article-history"]);

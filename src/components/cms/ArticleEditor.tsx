@@ -291,7 +291,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           "cms-dashboard",
           "cms-analytics",
           ...(status === "published" || next === "published"
-            ? ["published-news", "published-list", "story", "search-suggestions"]
+            ? ["published-news", "published-list", "story"]
             : []),
           "cms-media",
           "article-history",
@@ -758,7 +758,6 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                           "cms-dashboard",
                           "published-news",
                           "cms-media",
-                          "search-suggestions",
                         ].map((key) => client.invalidateQueries({ queryKey: [key] })),
                       );
                     } catch {

@@ -1,3 +1,4 @@
+import { publicPageHeaders } from "@/lib/public-cache";
 import { publicationName, publicationTagline } from "@/lib/brand";
 import { createFileRoute } from "@tanstack/react-router";
 import { HomePage } from "@/components/news/HomePage";
@@ -5,7 +6,8 @@ import { publicationOptions } from "@/data/publication";
 import { absoluteSiteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/")({
-  loader: ({ context }) => context.queryClient.ensureQueryData(publicationOptions()),
+  headers:()=>publicPageHeaders,
+  loader: async ({ context }) => {await context.queryClient.ensureQueryData(publicationOptions());},
   head: () => ({
     meta: [
       { property: "og:type", content: "website" },
