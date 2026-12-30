@@ -12,7 +12,19 @@ function env(name) {
 }
 const cloud = env("CLOUDINARY_CLOUD_NAME");
 const auth = "Basic " + btoa(env("CLOUDINARY_API_KEY") + ":" + env("CLOUDINARY_API_SECRET"));
-const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), {
+const serviceKey = process.env.SERVICE_ROLE_KEY || env("SUPABASE_SERVICE_ROLE_KEY");
+const db = createClient(env("SUPABASE_URL"), serviceKey, {
+  global: {
+    fetch: (url, init) => {
+      const headers = new Headers(init?.headers);
+      if (
+        serviceKey.startsWith("sb_secret_") &&
+        headers.get("authorization") === `Bearer ${serviceKey}`
+      )
+        headers.delete("authorization");
+      return fetch(url, { ...init, headers });
+    },
+  },
   auth: { persistSession: false, autoRefreshToken: false },
 });
 const root = "https://api.cloudinary.com/v1_1/" + encodeURIComponent(cloud);
