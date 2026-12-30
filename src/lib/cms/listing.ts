@@ -25,7 +25,10 @@ export const articleListSearchSchema = z.object({
   state: z.string().optional(),
   district: z.string().optional(),
   city: z.string().optional(),
-  q: z.string().default("").catch(""),
+  q: z
+    .union([z.string(), z.number().int().safe().transform(String)])
+    .default("")
+    .catch(""),
   status: z.string().default("").catch(""),
   author: z.string().optional(),
   from: z.string().optional(),

@@ -32,7 +32,12 @@ export const Route = createFileRoute("/search")({
       : {}),
     ...(typeof s["state"] === "string" && s["state"] ? { state: s["state"].slice(0, 80) } : {}),
     ...(typeof s["city"] === "string" && s["city"] ? { city: s["city"].slice(0, 80) } : {}),
-    q: typeof s["q"] === "string" ? s["q"] : "",
+    q:
+      typeof s["q"] === "string"
+        ? s["q"].slice(0, 120)
+        : Number.isSafeInteger(s["q"])
+          ? String(s["q"])
+          : "",
     page: Math.max(1, Math.min(10001, Math.floor(Number(s["page"]) || 1))),
   }),
   loaderDeps: ({ search }) => ({
