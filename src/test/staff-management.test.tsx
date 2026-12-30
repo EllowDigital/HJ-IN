@@ -94,10 +94,10 @@ describe("Deleting staff access", () => {
     expect(canDeleteStaff("super_admin", null, false)).toBe(false);
     expect(canDeleteStaff("super_admin", "editor", true)).toBe(false);
   });
-  it("keeps an edited profile open and uses the returned version on the next save", async () => {
+  it("keeps failed profile edits and dismisses only the staff dialog on success", async () => {
     api.update
-      .mockResolvedValueOnce({ version: "second" })
-      .mockResolvedValueOnce({ version: "third" });
+      .mockRejectedValueOnce(new Error("Try again."))
+      .mockResolvedValueOnce({ version: "second" });
     mount();
     const [edit] = await screen.findAllByRole("button", { name: "Edit profile" });
     fireEvent.click(edit!);
@@ -106,18 +106,16 @@ describe("Deleting staff access", () => {
     const save = dialog.getByRole("button", { name: "Save profile" });
     fireEvent.change(field, { target: { value: "Reporter" } });
     fireEvent.click(save);
-    await waitFor(() => expect(api.update).toHaveBeenCalledOnce());
-    await waitFor(() => expect(field).toBeEnabled());
+    await dialog.findByText("Try again.");
     expect(field).toHaveValue("Reporter");
-    fireEvent.change(field, { target: { value: "Senior reporter" } });
     fireEvent.click(save);
-    await waitFor(() => expect(api.update).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(api.update.mock.calls[1]?.[0].data).toMatchObject({
       id: "reporter",
-      version: "second",
-      designation: "Senior reporter",
+      version: "first",
+      designation: "Reporter",
     });
-    expect(screen.getByRole("dialog")).toBeVisible();
+    expect(screen.getByRole("searchbox", { name: "Search staff" })).toBeVisible();
   });
   it("counts an inactive Super Admin when disabling new Super Admin assignments", async () => {
     api.access.mockResolvedValue({ profile: { id: "me" }, role: "super_admin" });

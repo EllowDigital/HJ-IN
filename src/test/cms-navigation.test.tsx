@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
+import { WorkspaceScope } from "@/hooks/useWorkspacePreference";
 import { RecordsPage } from "@/components/cms/RecordsPage";
 
 const calls = vi.hoisted(() => ({
@@ -43,6 +44,7 @@ function wrap(client: QueryClient, table: "categories" | "tags" = "categories") 
 
 describe("CMS list navigation", () => {
   beforeEach(() => {
+    localStorage.clear();
     calls.list.mockReset();
     calls.update.mockReset();
     calls.remove.mockReset();
@@ -176,19 +178,20 @@ describe("CMS list navigation", () => {
     });
   });
 
-  it("keeps the new tag open, reuses its saved ID and preserves a failed second edit", async () => {
-    calls.list.mockResolvedValue({ rows: [], count: 0 });
-    calls.save
-      .mockResolvedValueOnce({ id: "saved-tag", updated_at: "returned" })
-      .mockRejectedValueOnce(new Error("Tag is taken."));
+  it("closes a successful tag form, then preserves edits and version when a later save fails", async () => {
+    const row = { id: "saved-tag", name_hi: "नगर", slug: "nagar", updated_at: "returned" };
+    calls.list
+      .mockResolvedValueOnce({ rows: [], count: 0 })
+      .mockResolvedValue({ rows: [row], count: 1 });
+    calls.save.mockResolvedValueOnce(row).mockRejectedValueOnce(new Error("Tag is taken."));
     render(wrap(new QueryClient(), "tags"));
     fireEvent.click(await screen.findByRole("button", { name: "Add tag" }));
-    const field = screen.getByLabelText("Name · Hindi");
-    fireEvent.change(field, { target: { value: "नगर" } });
+    fireEvent.change(screen.getByLabelText("Name · Hindi"), { target: { value: "नगर" } });
     fireEvent.change(screen.getByLabelText("URL slug"), { target: { value: "nagar" } });
     fireEvent.click(screen.getByRole("button", { name: "Save record" }));
-    await screen.findByRole("heading", { name: "Edit tag" });
-    await waitFor(() => expect(field).toBeEnabled());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(await screen.findByRole("button", { name: "Edit record" }));
+    const field = screen.getByLabelText("Name · Hindi");
     expect(field).toHaveValue("नगर");
     fireEvent.change(field, { target: { value: "शहर" } });
     fireEvent.click(screen.getByRole("button", { name: "Save record" }));
@@ -201,20 +204,20 @@ describe("CMS list navigation", () => {
     expect(screen.getByRole("dialog")).toBeVisible();
   });
 
-  it("keeps quick edit open and uses the returned concurrency version on a second save", async () => {
-    calls.list.mockResolvedValue({
-      rows: [
-        {
-          id: "one",
-          status: "draft",
-          title: "नगर समाचार",
-          article_number: 1000,
-          updated_at: "first",
-        },
-      ],
-      count: 1,
-    });
-    calls.modify.mockResolvedValue({ count: 1, version: "second" });
+  it("keeps quick edit on failure, closes after retry and reads the refreshed version when reopened", async () => {
+    const original = {
+      id: "one",
+      status: "draft",
+      title: "नगर समाचार",
+      article_number: 1000,
+      updated_at: "first",
+    };
+    calls.list
+      .mockResolvedValueOnce({ rows: [original], count: 1 })
+      .mockResolvedValue({ rows: [{ ...original, updated_at: "second" }], count: 1 });
+    calls.modify
+      .mockRejectedValueOnce(new Error("Not saved"))
+      .mockResolvedValue({ count: 1, version: "second" });
     render(
       <QueryClientProvider client={new QueryClient()}>
         <RecordsPage
@@ -225,20 +228,49 @@ describe("CMS list navigation", () => {
         />
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Quick edit" }));
-    const save = screen.getByRole("button", { name: "Save changes" });
-    fireEvent.click(save);
-    await waitFor(() => expect(calls.modify).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(save).toBeEnabled());
-    expect(screen.getByRole("dialog")).toBeVisible();
+    const edit = () => screen.findByRole("button", { name: "Quick edit" });
+    const submit = () => fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    fireEvent.click(await edit());
     fireEvent.click(screen.getByLabelText("Featured"));
-    fireEvent.click(save);
-    await waitFor(() => expect(calls.modify).toHaveBeenCalledTimes(2));
+    submit();
+    await screen.findByText(/Reload the latest version/);
+    expect(screen.getByLabelText("Featured")).toBeChecked();
+    submit();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls.modify.mock.calls[1]?.[0].data).toMatchObject({
       id: "one",
-      version: "second",
+      version: "first",
       is_featured: true,
     });
+    fireEvent.click(await edit());
+    submit();
+    await waitFor(() =>
+      expect(calls.modify.mock.calls[2]?.[0].data).toMatchObject({ version: "second" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("remembers each account's layout independently for each page without a new query", async () => {
+    calls.list.mockResolvedValue({ rows: [], count: 0 });
+    const client = new QueryClient();
+    const page = (staffId: string, table: "tags" | "categories") => (
+      <WorkspaceScope.Provider value={{ staffId, page: "/admin/" + table }}>
+        {wrap(client, table)}
+      </WorkspaceScope.Provider>
+    );
+    const view = render(page("first", "tags"));
+    const selected = () => screen.getByRole("radio", { checked: true });
+    fireEvent.click(screen.getByRole("radio", { name: "Grid" }));
+    expect(selected()).toHaveAccessibleName("Grid");
+    expect(calls.list).toHaveBeenCalledTimes(1);
+    view.rerender(page("first", "categories"));
+    expect(selected()).toHaveAccessibleName("Table");
+    fireEvent.click(screen.getByRole("radio", { name: "Compact" }));
+    view.rerender(page("second", "tags"));
+    expect(selected()).toHaveAccessibleName("Table");
+    view.unmount();
+    render(page("first", "tags"));
+    expect(selected()).toHaveAccessibleName("Grid");
   });
 
   it("does not delete a record until its confirmation is accepted", async () => {
