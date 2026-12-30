@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { useState } from "react";
-import { ArticleClassification } from "@/components/cms/ArticleClassification";
+import { ArticleClassification, PrimaryCategory } from "@/components/cms/ArticleClassification";
 import { CoverageFilter } from "@/components/news/CoverageFilter";
 import type { CoverageLevel, CoverageLocation } from "@/lib/cms/classification";
 const categories = [
@@ -15,22 +15,28 @@ function Editor() {
     [secondary, setSecondary] = useState<string[]>([]),
     [level, setLevel] = useState<CoverageLevel>("none"),
     [locations, setLocations] = useState<CoverageLocation[]>([]);
+  const categoryProps = {
+    categories,
+    primary,
+    secondary,
+    onCategories(p: string, s: string[]) {
+      setPrimary(p);
+      setSecondary(s);
+    },
+  };
   return (
-    <ArticleClassification
-      categories={categories}
-      primary={primary}
-      secondary={secondary}
-      level={level}
-      locations={locations}
-      onCategories={(p, s) => {
-        setPrimary(p);
-        setSecondary(s);
-      }}
-      onCoverage={(l, s) => {
-        setLevel(l);
-        setLocations(s);
-      }}
-    />
+    <>
+      <PrimaryCategory {...categoryProps} />
+      <ArticleClassification
+        {...categoryProps}
+        level={level}
+        locations={locations}
+        onCoverage={(l, s) => {
+          setLevel(l);
+          setLocations(s);
+        }}
+      />
+    </>
   );
 }
 describe("Classification editor", () => {

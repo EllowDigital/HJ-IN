@@ -58,7 +58,7 @@ export function RichEditor({
     },
     editorProps: {
       attributes: {
-        class: "cms-prose min-h-80 p-4 sm:p-6 outline-none",
+        class: "cms-prose p-4 sm:p-5 outline-none",
         role: "textbox",
         lang: "hi",
         "data-placeholder": "यहां पूरी खबर लिखें",
@@ -91,7 +91,11 @@ export function RichEditor({
   }, [editor, value]);
   if (!editor)
     return (
-      <Skeleton className="h-80 w-full" aria-label="Loading article editor" aria-busy="true" />
+      <Skeleton
+        className="min-h-32 w-full flex-1"
+        aria-label="Loading article editor"
+        aria-busy="true"
+      />
     );
   const tools = [
     { label: "Bold", icon: Bold, run: () => editor.chain().focus().toggleBold().run() },
@@ -127,9 +131,9 @@ export function RichEditor({
     },
   ];
   return (
-    <div className="border border-border rounded bg-background">
+    <div className="rich-editor">
       {!readOnly && (
-        <div className="editor-toolbar sm:sticky top-16 z-10 flex flex-wrap gap-1 border-b border-border bg-background p-2">
+        <div className="editor-toolbar" role="group" aria-label="Text formatting">
           {tools.map((tool) => (
             <Button
               key={tool.label}
@@ -178,9 +182,7 @@ export function RichEditor({
           </Button>
         </div>
       )}
-      <div className="relative">
-        <EditorContent editor={editor} />
-      </div>
+      <EditorContent className="editor-scroll" editor={editor} />
       <Dialog open={mediaOpen} onOpenChange={setMediaOpen}>
         <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto">
           <DialogHeader>

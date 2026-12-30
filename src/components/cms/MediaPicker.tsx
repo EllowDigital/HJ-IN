@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ImagePlus, X } from "lucide-react";
+import { ImagePlus, Video, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { MediaLibrary } from "./MediaLibrary";
@@ -19,11 +19,11 @@ export function MediaPicker({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="space-y-2">
+    <div className="media-choice space-y-2">
       <p className="text-sm font-semibold">{label}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => setOpen(true)}>
-          <ImagePlus />
+          {video ? <Video /> : <ImagePlus />}
           {value ? "Change media" : "Choose media"}
         </Button>
         {value && (

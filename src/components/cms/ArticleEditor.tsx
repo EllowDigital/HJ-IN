@@ -1,7 +1,7 @@
 import { notifyPublicationChange } from "@/lib/public-cache";
 import { canAdminister } from "@/lib/cms/permissions";
 import { storySlug } from "@/lib/cms/slug";
-import { articleStatusLabels } from "@/lib/cms/listing";
+import { ArticleStatusBadge } from "./WorkspaceUI";
 
 import { ArticleBody } from "@/components/news/ArticleBody";
 import { ShareStory } from "./ShareStory";
@@ -27,12 +27,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { FormSkeleton } from "@/components/loading/Loaders";
+import { ComposerSkeleton, FormSkeleton } from "@/components/loading/Loaders";
 
 import { suggestSeo } from "@/lib/cms/seo-ai.functions";
-import { Sparkles } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { ArticleClassification } from "./ArticleClassification";
+import { Copy, Eye, FilePenLine, SlidersHorizontal, Sparkles } from "lucide-react";
+import { ComposerSections, useComposerPanels } from "./ComposerSections";
+import { ArticleClassification, PrimaryCategory } from "./ArticleClassification";
 import {
   normalizeLocations,
   emptyLocation,
@@ -48,6 +48,7 @@ import {
 
 type Status = "draft" | "in_review" | "scheduled" | "published" | "archived";
 export function ArticleEditor({ articleId }: { articleId?: string }) {
+  const panels = useComposerPanels();
   const client = useQueryClient();
   const trash = useServerFn(changeArticleTrash);
   const [removed, setRemoved] = useState(false);
@@ -233,6 +234,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       });
       if (!parsed.success) {
         setMessage(articleValidationMessage(parsed.error));
+        if (!automatic) panels.reveal(String(parsed.error.issues[0]?.path[0] ?? ""));
         return;
       }
       const result = await saveFn({ data: parsed.data });
@@ -274,6 +276,13 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         ].map((key) => client.invalidateQueries({ queryKey: [key] })),
       );
     } catch (e) {
+      if (
+        !automatic &&
+        next === "scheduled" &&
+        e instanceof Error &&
+        e.message === "Choose a future publication time."
+      )
+        panels.reveal("scheduled_at");
       setMessage(
         e instanceof Error && !/[ऀ-ॿ]/.test(e.message)
           ? e.message
@@ -319,12 +328,11 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       </section>
     );
   if (options.isPending || access.isPending || (articleId && !initialized && !loaded.error))
-    return <FormSkeleton fields={7} />;
+    return <ComposerSkeleton />;
   if (options.error || access.error || (loaded.error && !initialized) || !options.data)
     return <p role="alert">Article unavailable. Check your permissions.</p>;
   const data = options.data;
   const context = { title, number };
-  const box = "cms-panel editor-section grid min-w-0 gap-5 p-4 sm:p-6";
   const suggestedTitle = title.slice(0, 60);
   const suggestedDescription = (excerpt || summary || plain).trim().slice(0, 155);
   function field(
@@ -336,7 +344,6 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     required = false,
   ) {
     const placeholders: Record<string, string> = {
-      "Article Title": "समाचार का शीर्षक लिखें",
       Subtitle: "समाचार का उपशीर्षक लिखें",
       "Short Description": "खबर का संक्षिप्त विवरण लिखें",
       "Article Summary": "समाचार का सारांश लिखें",
@@ -360,7 +367,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         <span>
           {label}
           {required ? " *" : " · optional"}{" "}
-          <small className="float-right tabular-nums">
+          <small className="float-right tabular-nums text-muted-foreground">
             {value.length}/{max}
           </small>
         </span>
@@ -368,445 +375,86 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       </label>
     );
   }
+  const categoryProps = {
+    categories: data.categories,
+    primary: category,
+    secondary,
+    onCategories(primary: string, others: string[]) {
+      setCategory(primary);
+      setSecondary(others);
+      changed();
+    },
+  };
+  const draftLabel =
+    status === "draft" ? "Save Draft" : status === "published" ? "Unpublish" : "Return to draft";
+  const hint = pending
+    ? "Saving…"
+    : dirty
+      ? "Unsaved changes"
+      : !id
+        ? "Add a Hindi title and category to autosave"
+        : "Saved";
+  const saveError =
+    message && !message.endsWith("saved.") && message !== "Draft saved automatically.";
   return (
-    <div className="story-editor">
-      {loaded.data?.mediaUnavailable && (
-        <p role="alert">
-          Some media could not be previewed. Check the linked files before publishing.
-        </p>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link to="/admin/articles" className="text-sm text-primary">
-            ← All Articles
-          </Link>
-          <h1 className="mt-2 text-3xl">{id ? "Edit Article" : "Add New Article"}</h1>
-        </div>
-        <Badge>{articleStatusLabels[status]}</Badge>
-        {number && (
-          <Button
-            variant="outline"
-            onClick={() =>
-              navigator.clipboard
-                .writeText(String(number))
-                .then(() => toast.success("Article ID copied."))
-                .catch(() => toast.error("Unable to copy the article ID."))
-            }
-          >
-            #{number} · Copy ID
-          </Button>
-        )}
-        {status === "published" && number && <ShareStory title={title} number={number} />}
-      </div>
-      {!id && recover && (
-        <Link
-          className="block text-primary underline"
-          to="/admin/articles/$id/edit"
-          params={{ id: recover }}
-        >
-          Reopen the last saved draft
-        </Link>
-      )}
-      <p className="text-sm text-muted-foreground">
-        * Required fields. Drafts save automatically once a Hindi title and primary category are
-        set.
-      </p>
-      <nav aria-label="Article sections" className="editor-sections">
-        {["Basics", "Story", "Coverage", "Media", "SEO", "Publishing"].map((label, index) => (
-          <button
-            key={label}
-            type="button"
-            aria-controls={"step-" + (index + 1)}
-            onClick={() => {
-              const target = document.getElementById("step-" + (index + 1));
-              if (!target) return;
-              if (target instanceof HTMLDetailsElement) target.open = true;
-              target.tabIndex = -1;
-              target.focus({ preventScroll: true });
-              target.scrollIntoView({ block: "start" });
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-      <section className={box} id="step-1">
-        <h2 className="editor-heading">
-          <span>1</span>Title and basic information
-        </h2>
-        {field(
-          "Article Title",
-          title,
-          (v) => {
-            setTitle(v);
-            if (!manual) setSlug(storySlug(v));
-          },
-          500,
-          false,
-          true,
-        )}
-        {field("Subtitle", subtitle, setSubtitle, 500)}
-        <Label className="grid gap-2">
-          Author · optional
-          <select
-            className="min-h-11 w-full border bg-background p-2"
-            value={author}
-            onChange={(e) => {
-              setAuthor(e.target.value);
-              changed();
-            }}
-          >
-            <option value="">Select author</option>
-            {data.authors.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name_hi}
-              </option>
-            ))}
-          </select>
-        </Label>
-        <details>
-          <summary>Edit URL slug</summary>
-          {field(
-            "URL Slug",
-            slug,
-            (v) => {
-              setManual(true);
-              setSlug(v);
-            },
-            300,
-            false,
-            true,
-          )}
-          <Button
-            variant="outline"
-            onClick={() => {
-              setSlug(storySlug(title));
-              setManual(false);
-              changed();
-            }}
-          >
-            Generate from title
-          </Button>
-        </details>
-        <small className="break-all text-muted-foreground" dir="ltr">
-          /news/{slug || "…"}-{number ?? "…"}
-        </small>
-      </section>
-      <section className={box} id="step-2">
-        <h2 className="editor-heading">
-          <span>2</span>Article content
-        </h2>
-        {field("Short Description", excerpt, setExcerpt, 3000, true)}
-        {field("Article Summary", summary, setSummary, 3000, true)}
-        <Label>Article Body *</Label>
-        <RichEditor
-          uploadContext={{ ...context, kind: "body" }}
-          value={content}
-          onChange={(value) => {
-            setContent(value);
-            changed();
-          }}
-        />
-        <small>
-          {plain.length} characters · {plain.split(/\s+/).filter(Boolean).length} words
-        </small>
-        {data.tags.length > 0 && (
-          <details>
-            <summary>Tags · optional ({tags.length})</summary>
-            <div className="flex flex-wrap gap-4">
-              {data.tags.map((t) => (
-                <label className="flex min-h-11 items-center gap-2" key={t.id}>
-                  <input
-                    type="checkbox"
-                    checked={tags.includes(t.id)}
-                    onChange={(e) => {
-                      setTags(e.target.checked ? [...tags, t.id] : tags.filter((x) => x !== t.id));
-                      changed();
-                    }}
-                  />
-                  {t.name_hi}
-                </label>
-              ))}
-            </div>
-          </details>
-        )}
-      </section>
-      <ArticleClassification
-        categories={data.categories}
-        primary={category}
-        secondary={secondary}
-        level={coverage}
-        locations={locations}
-        onCategories={(primary, others) => {
-          setCategory(primary);
-          setSecondary(others);
-          changed();
-        }}
-        onCoverage={(level, places) => {
-          setCoverage(level);
-          setLocations(places);
-          changed();
-        }}
-      />
-      <section className={box} id="step-4">
-        <h2 className="editor-heading">
-          <span>4</span>Featured image and media
-        </h2>
-        <MediaPicker
-          label="Featured image · optional"
-          uploadContext={{ ...context, kind: "cover" }}
-          value={featuredMedia}
-          onChange={(asset) => {
-            setFeaturedMedia(asset?.id ?? null);
-            setFeaturedUrl(asset?.url ?? "");
-            changed();
-          }}
-        />
-        {featuredUrl && (
-          <img src={featuredUrl} alt={title} className="max-h-72 w-full object-contain" />
-        )}
-        <MediaPicker
-          label="Video · optional"
-          video
-          uploadContext={{ ...context, kind: "video" }}
-          value={video}
-          onChange={(asset) => {
-            setVideo(asset?.id ?? null);
-            setVideoUrl(asset?.url ?? "");
-            changed();
-          }}
-        />
-        {videoUrl && (
-          <video src={videoUrl} controls preload="metadata" className="w-full max-h-72" />
-        )}
-      </section>
-      <details id="step-5" className={box}>
-        <summary className="editor-heading cursor-pointer">
-          <span>5</span>SEO and social sharing
-        </summary>
-        <div className="mt-4 grid gap-4">
-          {field("SEO Title", seoTitle, setSeoTitle, 200)}
-          {field("SEO Description", seoDescription, setSeoDescription, 500, true)}
-          <p className="break-words text-sm">
-            Suggested preview · {suggestedTitle} — {suggestedDescription}
-          </p>
-          <div className="flex flex-wrap gap-2">
+    <div className="story-editor" data-writing={panels.writing}>
+      <h1 className="sr-only">{id ? "Edit article" : "New article"}</h1>
+      <div className="composer-bar">
+        <div className="composer-state">
+          <ArticleStatusBadge status={status} />
+          {number && (
             <Button
-              variant="outline"
-              disabled={!suggestedTitle}
-              onClick={() => {
-                setSeoTitle(suggestedTitle);
-                setSeoDescription(suggestedDescription);
-                changed();
-              }}
+              variant="ghost"
+              className="copy-article"
+              aria-label={"Copy article ID " + number}
+              title="Copy article ID"
+              onClick={() =>
+                navigator.clipboard
+                  .writeText(String(number))
+                  .then(() => toast.success("Article ID copied."))
+                  .catch(() => toast.error("Unable to copy the article ID."))
+              }
             >
-              Apply suggestions
+              #{number} <Copy />
             </Button>
-            {mayPublish && (
-              <Button
-                variant="outline"
-                disabled={seoPending || !title}
-                onClick={async () => {
-                  setSeoPending(true);
-                  setSeoError("");
-                  setSuggestions(null);
-                  try {
-                    setSuggestions(
-                      await generateSeo({ data: { title, excerpt, body: plain.slice(0, 12000) } }),
-                    );
-                  } catch {
-                    setSeoError("No suggestions available. Please try again later.");
-                  } finally {
-                    setSeoPending(false);
-                  }
-                }}
-              >
-                <Sparkles />
-                {seoPending ? "Generating…" : "Get AI suggestions"}
-              </Button>
-            )}
-          </div>
-          {seoError && <p role="alert">{seoError}</p>}
-          {suggestions && (
-            <div className="space-y-2">
-              <h3>{suggestions.title}</h3>
-              <p>{suggestions.description}</p>
-              <Button
-                onClick={() => {
-                  setSeoTitle(suggestions.title);
-                  setSeoDescription(suggestions.description);
-                  changed();
-                }}
-              >
-                Apply AI suggestions
-              </Button>
-            </div>
           )}
-          <MediaPicker
-            label="Social sharing image · optional"
-            uploadContext={{ ...context, kind: "social" }}
-            value={socialMedia}
-            onChange={(asset) => {
-              setSocialMedia(asset?.id ?? null);
-              changed();
-            }}
-          />
+          {status === "published" && number && <ShareStory title={title} number={number} />}
+          <span role="status" className="text-xs text-muted-foreground">
+            {saveError ? null : message || hint}
+          </span>
         </div>
-      </details>
-      <section className={box} id="step-6">
-        <h2 className="editor-heading">
-          <span>6</span>Preview and publication
-        </h2>
-        {mayPublish && (
-          <>
-            <div className="flex flex-wrap gap-4">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={featured}
-                  onChange={(e) => {
-                    setFeatured(e.target.checked);
-                    changed();
-                  }}
-                />{" "}
-                Featured
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={breaking}
-                  onChange={(e) => {
-                    setBreaking(e.target.checked);
-                    changed();
-                  }}
-                />{" "}
-                Breaking news
-              </label>
-            </div>
-            <label className="grid min-w-0 gap-2">
-              Publication time (local)
-              <Input
-                type="datetime-local"
-                value={schedule}
-                onChange={(e) => {
-                  setSchedule(e.target.value);
-                  if (status !== "draft") changed();
-                }}
-              />
-            </label>
-            <p className="text-sm text-muted-foreground">
-              Scheduled articles publish on the first hourly run after the selected time.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {status !== "scheduled" && (
-                <Button
-                  variant="outline"
-                  disabled={pending || !schedule}
-                  onClick={() => save("scheduled")}
-                >
-                  Schedule
-                </Button>
-              )}
-              {id && status !== "archived" && (
-                <Button variant="outline" disabled={pending} onClick={() => save("archived")}>
-                  Archive
-                </Button>
-              )}
-              {id && version && access.data && canAdminister(access.data.role) && (
-                <Button
-                  variant="destructive"
-                  disabled={pending}
-                  onClick={async () => {
-                    if (
-                      !window.confirm(
-                        "Move this article to Trash? It will leave public pages. An administrator can restore the saved version as a draft." +
-                          (dirty ? " Unsaved changes will be discarded." : ""),
-                      )
-                    )
-                      return;
-                    setPending(true);
-                    try {
-                      await trash({ data: { id, version, restore: false } });
-                      notifyPublicationChange();
-                      setDirty(false);
-                      setRemoved(true);
-                      try {
-                        const key = "hj-draft-" + access.data?.profile?.id;
-                        if (sessionStorage.getItem(key) === id) sessionStorage.removeItem(key);
-                      } catch {
-                        /* Browser storage is optional. */
-                      }
-                      await Promise.all(
-                        [
-                          "cms-records",
-                          "cms-dashboard",
-                          "published-news",
-                          "cms-media",
-                          "story",
-                          "published-list",
-                          "editorial-article",
-                          "cms-analytics",
-                        ].map((key) => client.invalidateQueries({ queryKey: [key] })),
-                      );
-                    } catch {
-                      setMessage("Could not move the article to Trash. Reload and try again.");
-                    } finally {
-                      setPending(false);
-                    }
-                  }}
-                >
-                  Delete
-                </Button>
-              )}
-            </div>
-          </>
-        )}
-        {id && <HistoryPanel id={id} />}
-      </section>
-      <div className="cms-savebar sticky bottom-0 z-20">
-        {message ? (
-          <p
-            role={
-              message.endsWith("saved.") || message === "Draft saved automatically."
-                ? "status"
-                : "alert"
-            }
-            className="text-sm"
-          >
-            {message}
-          </p>
-        ) : (
-          <p className="text-sm text-muted-foreground" role="status">
-            {pending
-              ? "Saving…"
-              : dirty
-                ? "Unsaved changes"
-                : number
-                  ? "Article ID " + number
-                  : "New draft"}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2">
+        <div className="composer-actions">
           <Button
             variant="outline"
+            onClick={() => setPreview(true)}
+            aria-label="Preview"
+            title="Preview"
+          >
+            <Eye /> <span className="action-long">Preview</span>
+          </Button>
+          <Button
+            variant="outline"
+            aria-label={draftLabel}
             disabled={pending}
             onClick={() => {
               if (status === "draft" || window.confirm("Move this article back to drafts?"))
                 void save("draft");
             }}
           >
-            {status === "draft"
-              ? "Save Draft"
-              : status === "published"
-                ? "Unpublish"
-                : "Return to draft"}
-          </Button>
-          <Button variant="outline" onClick={() => setPreview(true)}>
-            Preview
+            <span className="action-long">{draftLabel}</span>
+            <span className="action-short">
+              {status === "draft" ? "Save" : status === "published" ? "Unpublish" : "To draft"}
+            </span>
           </Button>
           {status === "draft" && (
-            <Button variant="outline" disabled={pending} onClick={() => save("in_review")}>
-              Submit for review
+            <Button
+              aria-label="Submit for review"
+              variant={mayPublish ? "outline" : "default"}
+              disabled={pending}
+              onClick={() => save("in_review")}
+            >
+              <span className="action-long">Submit for review</span>
+              <span className="action-short">Review</span>
             </Button>
           )}
           {status === "in_review" && (
@@ -829,6 +477,422 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
             </Button>
           )}
         </div>
+      </div>
+      {saveError && (
+        <p role="alert" className="composer-error">
+          {message}
+        </p>
+      )}
+      {loaded.data?.mediaUnavailable && (
+        <p role="alert">
+          Some media could not be previewed. Check the linked files before publishing.
+        </p>
+      )}
+      {!id && recover && (
+        <Link
+          className="text-sm text-primary underline"
+          to="/admin/articles/$id/edit"
+          params={{ id: recover }}
+        >
+          Reopen the last saved draft
+        </Link>
+      )}
+      <div className="composer-switch" role="group" aria-label="Article workspace">
+        <button
+          type="button"
+          aria-controls="article-story"
+          aria-pressed={panels.writing}
+          onClick={() => panels.setWriting(true)}
+        >
+          <FilePenLine size={16} /> Write
+        </button>
+        <button
+          type="button"
+          aria-controls="article-settings"
+          aria-pressed={!panels.writing}
+          onClick={() => panels.setWriting(false)}
+        >
+          <SlidersHorizontal size={16} /> Settings
+          {!category && <span aria-label="Category required" className="required-dot" />}
+        </button>
+      </div>
+      <div className="composer-grid">
+        <section className="cms-panel writer" id="article-story" aria-label="Article content">
+          <div className="writer-head">
+            <label htmlFor="story-title">
+              Article title <span className="text-primary">*</span>
+            </label>
+            <span className="text-xs text-muted-foreground tabular-nums">{title.length}/500</span>
+          </div>
+          <textarea
+            id="story-title"
+            className="story-title"
+            lang="hi"
+            rows={1}
+            aria-label="Article Title"
+            placeholder="समाचार का शीर्षक लिखें"
+            value={title}
+            required
+            maxLength={500}
+            onChange={(event) => {
+              const next = event.target.value.replace(/[\r\n]+/g, " ");
+              setTitle(next);
+              if (!manual) setSlug(storySlug(next));
+              changed();
+            }}
+          />
+          <div className="writer-modes">
+            <div className="writer-switch" role="group" aria-label="Writing mode">
+              <button
+                type="button"
+                aria-pressed={!panels.intro}
+                aria-controls="article-body"
+                onClick={() => panels.setIntro(false)}
+              >
+                Body
+              </button>
+              <button
+                type="button"
+                aria-pressed={panels.intro}
+                aria-controls="article-intro"
+                onClick={() => panels.setIntro(true)}
+              >
+                Intro &amp; summary
+              </button>
+            </div>
+            <small className="text-muted-foreground tabular-nums">
+              <span className="character-count">{plain.length} characters · </span>
+              {plain.split(/\s+/).filter(Boolean).length} words
+            </small>
+          </div>
+          <div className="writer-body" id="article-body" hidden={panels.intro}>
+            <RichEditor
+              uploadContext={{ ...context, kind: "body" }}
+              value={content}
+              onChange={(value) => {
+                setContent(value);
+                changed();
+              }}
+            />
+          </div>
+          <div id="article-intro" className="writer-intro" hidden={!panels.intro}>
+            {field("Subtitle", subtitle, setSubtitle, 500)}
+            {field("Short Description", excerpt, setExcerpt, 3000, true)}
+            {field("Article Summary", summary, setSummary, 3000, true)}
+          </div>
+        </section>
+        <aside
+          id="article-settings"
+          className="cms-panel composer-settings"
+          aria-label="Article options"
+        >
+          <ComposerSections active={panels.section} onSelect={panels.setSection} />
+          <div id="article-options" className="composer-options">
+            {panels.section === "details" && (
+              <div id="article-details" className="option-fields">
+                <PrimaryCategory {...categoryProps} />
+                <Label className="grid gap-2">
+                  Author · optional
+                  <select
+                    className="min-h-11 w-full border bg-background p-2"
+                    name="author_id"
+                    value={author}
+                    onChange={(e) => {
+                      setAuthor(e.target.value);
+                      changed();
+                    }}
+                  >
+                    <option value="">Select author</option>
+                    {data.authors.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name_hi}
+                      </option>
+                    ))}
+                  </select>
+                </Label>
+                {mayPublish && (
+                  <>
+                    <div className="composer-flags">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={featured}
+                          onChange={(e) => {
+                            setFeatured(e.target.checked);
+                            changed();
+                          }}
+                        />{" "}
+                        Featured
+                      </label>
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={breaking}
+                          onChange={(e) => {
+                            setBreaking(e.target.checked);
+                            changed();
+                          }}
+                        />{" "}
+                        Breaking news
+                      </label>
+                    </div>
+                    <div className="schedule-fields">
+                      <label className="grid min-w-0 gap-2">
+                        Publication time (local)
+                        <Input
+                          type="datetime-local"
+                          value={schedule}
+                          onChange={(e) => {
+                            setSchedule(e.target.value);
+                            if (status !== "draft") changed();
+                          }}
+                        />
+                      </label>
+                      {status !== "scheduled" && (
+                        <Button
+                          variant="outline"
+                          disabled={pending || !schedule}
+                          onClick={() => save("scheduled")}
+                        >
+                          Schedule
+                        </Button>
+                      )}
+                      <p className="text-xs text-muted-foreground">
+                        Scheduled articles publish on the first hourly run after this time.
+                      </p>
+                    </div>
+                  </>
+                )}
+                {id && <HistoryPanel id={id} />}
+                {id && mayPublish && (
+                  <div className="flex flex-wrap gap-2 border-t pt-3">
+                    {id && status !== "archived" && (
+                      <Button variant="outline" disabled={pending} onClick={() => save("archived")}>
+                        Archive
+                      </Button>
+                    )}
+                    {id && version && access.data && canAdminister(access.data.role) && (
+                      <Button
+                        variant="outline"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        disabled={pending}
+                        onClick={async () => {
+                          if (
+                            !window.confirm(
+                              "Move this article to Trash? It will leave public pages. An administrator can restore the saved version as a draft." +
+                                (dirty ? " Unsaved changes will be discarded." : ""),
+                            )
+                          )
+                            return;
+                          setPending(true);
+                          try {
+                            await trash({ data: { id, version, restore: false } });
+                            notifyPublicationChange();
+                            setDirty(false);
+                            setRemoved(true);
+                            try {
+                              const key = "hj-draft-" + access.data?.profile?.id;
+                              if (sessionStorage.getItem(key) === id)
+                                sessionStorage.removeItem(key);
+                            } catch {
+                              /* Browser storage is optional. */
+                            }
+                            await Promise.all(
+                              [
+                                "cms-records",
+                                "cms-dashboard",
+                                "published-news",
+                                "cms-media",
+                                "story",
+                                "published-list",
+                                "editorial-article",
+                                "cms-analytics",
+                              ].map((key) => client.invalidateQueries({ queryKey: [key] })),
+                            );
+                          } catch {
+                            setMessage(
+                              "Could not move the article to Trash. Reload and try again.",
+                            );
+                          } finally {
+                            setPending(false);
+                          }
+                        }}
+                      >
+                        Delete
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+            {panels.section === "coverage" && (
+              <div id="article-coverage" className="option-fields">
+                <ArticleClassification
+                  {...categoryProps}
+                  level={coverage}
+                  locations={locations}
+                  onCoverage={(level, places) => {
+                    setCoverage(level);
+                    setLocations(places);
+                    changed();
+                  }}
+                />
+                {data.tags.length > 0 && (
+                  <details open>
+                    <summary>Tags · optional ({tags.length})</summary>
+                    <div className="flex flex-wrap gap-4">
+                      {data.tags.map((t) => (
+                        <label className="flex min-h-11 items-center gap-2" key={t.id}>
+                          <input
+                            type="checkbox"
+                            name="tag"
+                            checked={tags.includes(t.id)}
+                            onChange={(e) => {
+                              setTags(
+                                e.target.checked ? [...tags, t.id] : tags.filter((x) => x !== t.id),
+                              );
+                              changed();
+                            }}
+                          />
+                          {t.name_hi}
+                        </label>
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </div>
+            )}
+            {panels.section === "media" && (
+              <div id="article-media" className="option-fields">
+                <MediaPicker
+                  label="Featured image · optional"
+                  uploadContext={{ ...context, kind: "cover" }}
+                  value={featuredMedia}
+                  onChange={(asset) => {
+                    setFeaturedMedia(asset?.id ?? null);
+                    setFeaturedUrl(asset?.url ?? "");
+                    changed();
+                  }}
+                />
+                {featuredUrl && (
+                  <img src={featuredUrl} alt={title} className="max-h-72 w-full object-contain" />
+                )}
+                <MediaPicker
+                  label="Video · optional"
+                  video
+                  uploadContext={{ ...context, kind: "video" }}
+                  value={video}
+                  onChange={(asset) => {
+                    setVideo(asset?.id ?? null);
+                    setVideoUrl(asset?.url ?? "");
+                    changed();
+                  }}
+                />
+                {videoUrl && (
+                  <video src={videoUrl} controls preload="metadata" className="w-full max-h-72" />
+                )}
+                <MediaPicker
+                  label="Social sharing image · optional"
+                  uploadContext={{ ...context, kind: "social" }}
+                  value={socialMedia}
+                  onChange={(asset) => {
+                    setSocialMedia(asset?.id ?? null);
+                    changed();
+                  }}
+                />
+              </div>
+            )}
+            {panels.section === "seo" && (
+              <div id="article-seo" className="option-fields">
+                <div className="grid gap-2">
+                  {field(
+                    "URL Slug",
+                    slug,
+                    (v) => {
+                      setManual(true);
+                      setSlug(v);
+                    },
+                    300,
+                    false,
+                    true,
+                  )}
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSlug(storySlug(title));
+                      setManual(false);
+                      changed();
+                    }}
+                  >
+                    Generate from title
+                  </Button>
+                  <small className="break-all text-muted-foreground" dir="ltr">
+                    /news/{slug || "…"}-{number ?? "…"}
+                  </small>
+                </div>
+                {field("SEO Title", seoTitle, setSeoTitle, 200)}
+                {field("SEO Description", seoDescription, setSeoDescription, 500, true)}
+                <p className="break-words text-sm">
+                  Suggested preview · {suggestedTitle} — {suggestedDescription}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    disabled={!suggestedTitle}
+                    onClick={() => {
+                      setSeoTitle(suggestedTitle);
+                      setSeoDescription(suggestedDescription);
+                      changed();
+                    }}
+                  >
+                    Apply suggestions
+                  </Button>
+                  {mayPublish && (
+                    <Button
+                      variant="outline"
+                      disabled={seoPending || !title}
+                      onClick={async () => {
+                        setSeoPending(true);
+                        setSeoError("");
+                        setSuggestions(null);
+                        try {
+                          setSuggestions(
+                            await generateSeo({
+                              data: { title, excerpt, body: plain.slice(0, 12000) },
+                            }),
+                          );
+                        } catch {
+                          setSeoError("No suggestions available. Please try again later.");
+                        } finally {
+                          setSeoPending(false);
+                        }
+                      }}
+                    >
+                      <Sparkles />
+                      {seoPending ? "Generating…" : "Get AI suggestions"}
+                    </Button>
+                  )}
+                </div>
+                {seoError && <p role="alert">{seoError}</p>}
+                {suggestions && (
+                  <div className="space-y-2">
+                    <h3>{suggestions.title}</h3>
+                    <p>{suggestions.description}</p>
+                    <Button
+                      onClick={() => {
+                        setSeoTitle(suggestions.title);
+                        setSeoDescription(suggestions.description);
+                        changed();
+                      }}
+                    >
+                      Apply AI suggestions
+                    </Button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
       </div>
       <Dialog open={preview} onOpenChange={setPreview}>
         <DialogContent

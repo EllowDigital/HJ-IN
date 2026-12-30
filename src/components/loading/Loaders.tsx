@@ -117,25 +117,21 @@ export function GridSkeleton({ items = 6 }: { items?: number }) {
 /** Staff workspace placeholder that mirrors the sidebar and header layout. */
 export function WorkspaceSkeleton() {
   return (
-    <div
-      className="min-h-dvh bg-secondary lg:grid lg:grid-cols-[232px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]"
-      aria-busy="true"
-      aria-label="Loading newsroom"
-    >
-      <aside className="hidden space-y-3 bg-navy p-5 lg:block [&>*]:bg-white/10">
+    <div className="cms-workspace desk-shell" aria-busy="true" aria-label="Loading newsroom">
+      <aside className="desk-sidebar space-y-3 bg-navy p-5 [&>*]:bg-white/10">
         <Skeleton className="mb-6 h-8 w-36" />
         {Array.from({ length: 9 }, (_, i) => (
           <Skeleton key={i} className="h-8 w-full" />
         ))}
       </aside>
       <div className="min-w-0">
-        <div className="flex h-16 items-center justify-between border-b border-border bg-background px-4 md:px-8">
+        <div className="desk-toolbar">
           <Skeleton className="h-5 w-32" />
           <Skeleton className="h-8 w-24" />
         </div>
-        <div className="p-4 md:p-8">
+        <div className="desk-main">
           <Skeleton className="mb-6 h-8 w-56" />
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+          <div className="dashboard-counts">
             {Array.from({ length: 4 }, (_, i) => (
               <Skeleton key={i} className="h-24" />
             ))}
@@ -150,13 +146,13 @@ export function WorkspaceSkeleton() {
 export function DashboardSkeleton() {
   return (
     <div aria-label="Loading dashboard" aria-busy="true" className="space-y-6">
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+      <div className="dashboard-counts">
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-40 rounded-xl" />
+          <Skeleton key={i} className="h-24 rounded-xl" />
         ))}
       </div>
-      <div className="grid xl:grid-cols-3 gap-6">
-        <Skeleton className="h-96 rounded-xl xl:col-span-2" />
+      <div className="dashboard-lists">
+        <Skeleton className="h-96 rounded-xl" />
         <Skeleton className="h-60 rounded-xl" />
       </div>
     </div>
@@ -177,6 +173,34 @@ export function ArticleSkeleton() {
         <Skeleton className="aspect-video" />
       </div>
       <Skeleton className="hidden lg:block h-96" />
+    </div>
+  );
+}
+
+export function ComposerSkeleton() {
+  return (
+    <div
+      className="story-editor"
+      data-writing="true"
+      aria-label="Loading article editor"
+      aria-busy="true"
+    >
+      <div className="composer-bar">
+        <Skeleton className="h-6 w-32" />
+        <Skeleton className="h-10 w-1/2" />
+      </div>
+      <Skeleton className="composer-switch h-11" />
+      <div className="composer-grid">
+        <div className="cms-panel writer p-4 gap-4">
+          <Skeleton className="h-8 w-3/4" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-4 w-11/12" />
+          <Skeleton className="h-4 w-2/3" />
+        </div>
+        <div className="cms-panel composer-settings p-4">
+          <FormSkeleton fields={3} />
+        </div>
+      </div>
     </div>
   );
 }

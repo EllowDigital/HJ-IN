@@ -1,0 +1,443 @@
+/* Keep short windows and small screens in the page's normal reading order. */
+.story-editor {
+  --panel-pad: clamp(0.85rem, 1.5vw, 1.25rem);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  font-size: 0.875rem;
+}
+.composer-bar,
+.composer-state,
+.composer-actions,
+.writer-head,
+.writer-modes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.composer-bar {
+  justify-content: space-between;
+  background: var(--secondary);
+  flex: none;
+}
+.composer-state {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.composer-state [role="status"] {
+  flex: 1 1 5rem;
+}
+.composer-state .copy-article {
+  padding: 0.3rem;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted-foreground);
+}
+.composer-actions button {
+  padding-inline: 0.85rem;
+}
+.composer-actions .action-short {
+  display: none;
+}
+.story-editor > [role="alert"] {
+  background: #fff1f2;
+  border-radius: 0.55rem;
+  padding: 0.55rem 0.85rem;
+  max-height: 5rem;
+  overflow: auto;
+  flex: none;
+}
+.composer-grid {
+  display: grid;
+  gap: var(--editor-gutter);
+  grid-template-columns: minmax(0, 1fr);
+}
+.writer,
+.composer-settings,
+.writer-body,
+.rich-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.story-editor [hidden] {
+  display: none;
+}
+.writer-head {
+  justify-content: space-between;
+  font-weight: 600;
+  padding: 0.9rem var(--panel-pad) 0.25rem;
+}
+.writer-head span {
+  font-weight: 500;
+}
+.cms-workspace .story-editor .writer textarea.story-title {
+  margin: 0 calc(var(--panel-pad) - 0.35rem) 0.35rem;
+  padding: 0.25rem 0.35rem;
+  font-size: clamp(1.35rem, 2vw, 1.8rem);
+  font-weight: 600;
+  line-height: 1.4;
+  field-sizing: content;
+  min-height: 1.8em;
+  max-height: 4.8em;
+  resize: none;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0.25rem;
+}
+.story-title::placeholder {
+  color: #788599;
+  font-weight: 400;
+}
+.writer-modes {
+  justify-content: space-between;
+  padding-inline: var(--panel-pad);
+  border-bottom: 1px solid var(--border);
+}
+.writer-switch {
+  display: flex;
+  gap: 1.1rem;
+}
+.writer-switch button,
+.composer-sections button,
+.composer-switch button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.story-editor :is(.writer-switch, .composer-sections, .composer-switch) button:hover {
+  color: var(--primary);
+}
+.story-editor :is(.writer-switch, .composer-sections) button[aria-pressed="true"] {
+  color: var(--primary);
+  box-shadow: inset 0 -2px var(--primary);
+}
+.writer-body,
+.rich-editor,
+.editor-scroll {
+  flex: 1 1 auto;
+}
+.editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.15rem;
+  padding: 0.35rem clamp(0.35rem, 1vw, 0.9rem);
+  background: #f8fafc;
+  border-bottom: 1px solid var(--border);
+}
+.editor-toolbar button {
+  min-height: 2.15rem;
+  width: 2.15rem;
+  color: #394a62;
+}
+.editor-toolbar button[aria-pressed="true"] {
+  background: #fbe4e8;
+  color: var(--primary);
+}
+.editor-toolbar button:last-child {
+  margin-left: auto;
+  color: var(--primary);
+}
+.editor-scroll {
+  position: relative;
+  min-height: 0;
+}
+.editor-scroll .cms-prose {
+  min-height: 45dvh;
+  line-height: 1.8;
+  border-radius: 0 0 0.8rem 0.8rem;
+  overflow-wrap: anywhere;
+}
+.editor-scroll .cms-prose :is(img, video) {
+  max-width: 100%;
+  height: auto;
+}
+.writer-intro,
+.option-fields {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: var(--panel-pad);
+}
+.writer-intro textarea {
+  min-height: 7rem;
+}
+.composer-sections {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-bottom: 1px solid var(--border);
+}
+.composer-sections button {
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.65rem 0.12rem;
+  font-size: 0.76rem;
+}
+.composer-sections button[aria-pressed="true"] {
+  background: linear-gradient(transparent, #fff3f4);
+}
+.composer-options,
+.writer-intro,
+.editor-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #bbc6d6 transparent;
+}
+.option-fields {
+  gap: 0.95rem;
+}
+.option-fields select,
+.option-fields input[type="datetime-local"] {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.option-fields summary {
+  font-weight: 600;
+  padding-block: 0.4rem;
+}
+.composer-flags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.2rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  border-block: 1px solid var(--border);
+  padding-block: 0.3rem;
+}
+.composer-flags label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+.schedule-fields {
+  display: grid;
+  gap: 0.7rem;
+  font-weight: 500;
+}
+.schedule-fields p {
+  font-weight: 400;
+}
+.option-fields .media-choice {
+  border-radius: 0.65rem;
+  border: 1px dashed var(--input);
+  background: #f8fafc;
+  padding: 0.85rem;
+}
+.composer-switch {
+  display: none;
+}
+@container workspace (width >= 50rem) {
+  .composer-grid {
+    grid-template-columns: minmax(0, 1fr) clamp(20rem, 30%, 25rem);
+    align-items: start;
+  }
+  .writer {
+    min-height: 32rem;
+  }
+  .composer-bar {
+    position: sticky;
+    top: var(--desk-height);
+    z-index: 10;
+  }
+}
+@media (height >= 33rem) {
+  @container workspace (width >= 50rem) {
+    /* Only long text and the selected settings need to scroll on a laptop. */
+    .story-editor {
+      height: calc(100dvh - var(--desk-height) - 2 * var(--editor-gutter));
+    }
+    .composer-grid {
+      flex: 1 1 0;
+      grid-template-rows: minmax(0, 1fr);
+      min-height: 0;
+      align-items: stretch;
+    }
+    .writer {
+      min-height: 0;
+    }
+    .composer-options,
+    .writer-intro,
+    .editor-scroll {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .composer-options {
+      flex: 1;
+      min-height: 0;
+    }
+    .editor-scroll .cms-prose {
+      min-height: 100%;
+    }
+    .writer-body,
+    .rich-editor,
+    .editor-scroll {
+      flex: 1 1 0;
+    }
+    .writer-head,
+    .writer-modes,
+    .editor-toolbar,
+    .composer-sections,
+    .story-title {
+      flex: none;
+    }
+    .writer,
+    .composer-settings {
+      overflow-y: auto;
+    }
+    .writer-body {
+      min-height: 10rem;
+    }
+    .composer-options {
+      min-height: 7rem;
+    }
+  }
+}
+@container workspace (width < 50rem) {
+  .story-editor {
+    gap: 0.55rem;
+  }
+  .composer-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 0.2rem;
+    background: #e6ebf2;
+    border-radius: 0.75rem;
+  }
+  .composer-switch button[aria-pressed="true"] {
+    border-radius: 0.55rem;
+    color: var(--foreground);
+    background: white;
+    box-shadow: 0 1px 4px #10234014;
+  }
+  .required-dot {
+    width: 0.4rem;
+    height: 0.4rem;
+    background: var(--primary);
+    border-radius: 100%;
+  }
+  .story-editor[data-writing="true"] .composer-settings,
+  .story-editor[data-writing="false"] .writer {
+    display: none;
+  }
+  .composer-bar {
+    gap: 0.35rem;
+  }
+  .composer-state {
+    flex-basis: 100%;
+  }
+  .composer-actions {
+    width: 100%;
+    gap: 0.35rem;
+  }
+  .composer-actions button {
+    flex: 1;
+    padding-inline: 0.4rem;
+  }
+  .writer {
+    min-height: 54dvh;
+  }
+  .writer-modes .character-count {
+    display: none;
+  }
+}
+@container workspace (width < 36rem) {
+  .composer-actions .action-long {
+    display: none;
+  }
+  .composer-actions .action-short {
+    display: inline;
+  }
+  .composer-actions button {
+    padding-inline: 0.25rem;
+    font-size: 0.8rem;
+    flex: auto;
+    min-width: 2.75rem;
+  }
+  .composer-actions button:first-child {
+    flex: none;
+  }
+  .writer-switch {
+    gap: 0.8rem;
+  }
+  .writer-switch button {
+    font-size: 0.8rem;
+  }
+  .writer-head {
+    padding-top: 0.65rem;
+  }
+}
+@container workspace (width < 21rem) {
+  .composer-sections button {
+    font-size: 0.7rem;
+  }
+  .writer-modes small {
+    display: none;
+  }
+}
+@media (height >= 34rem) {
+  @container workspace (width < 50rem) {
+    .composer-bar {
+      position: sticky;
+      top: var(--desk-height);
+      z-index: 15;
+      padding-block: 0.25rem;
+      box-shadow: 0 4px 0 var(--secondary);
+    }
+    .story-editor :is(input, textarea, select, button, [contenteditable]) {
+      scroll-margin-top: 10rem;
+    }
+  }
+}
+@media (height < 30rem) {
+  .story-editor .composer-bar {
+    position: static;
+  }
+}
+@media (pointer: coarse) {
+  .editor-toolbar button {
+    min-height: 2.75rem;
+    width: 2.75rem;
+  }
+  .composer-flags label {
+    min-height: 2.75rem;
+  }
+}
+
+/* Even rows leave room for touch input without scrolling the toolbar sideways. */
+@container workspace (width < 30rem) {
+  .story-editor .editor-toolbar {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.12rem;
+    padding: 0.3rem;
+  }
+  .story-editor .editor-toolbar button {
+    width: 100%;
+    min-height: 2.75rem;
+  }
+  .story-editor .editor-toolbar button:last-child {
+    grid-column: -2;
+  }
+}
+@media (height < 41rem) {
+  .story-editor .writer-head {
+    padding-top: 0.65rem;
+  }
+  .story-editor .writer-modes {
+    gap: 0.25rem;
+  }
+  .story-editor .option-fields {
+    gap: 0.7rem;
+  }
+  .story-editor .composer-sections button {
+    padding-block: 0.4rem;
+  }
+}

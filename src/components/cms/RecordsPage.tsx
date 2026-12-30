@@ -356,7 +356,7 @@ export function RecordsPage({
               )}
               <Button asChild>
                 <Link to="/admin/articles/new">
-                  <Plus /> Write news
+                  <Plus /> New article
                 </Link>
               </Button>
             </div>
@@ -364,8 +364,11 @@ export function RecordsPage({
         }
       />
       <section className="cms-panel record-list" aria-label={`${title} list`}>
-        <div className="grid gap-3 border-b border-border p-4 xl:grid-cols-[minmax(14rem,1fr)_2fr]">
-          <div className="relative min-w-0 sm:max-w-md">
+        <div
+          className="record-filters border-b border-border"
+          data-articles={Boolean(articleFilters && onArticleFiltersChange)}
+        >
+          <div className="relative min-w-0">
             <Search className="pointer-events-none absolute left-3 top-3.5 size-4 text-muted-foreground" />
             <Input
               aria-label={`Search ${title}`}
@@ -378,7 +381,7 @@ export function RecordsPage({
               className="pl-9"
             />
           </div>
-          <div className="flex flex-wrap items-center gap-2 [&_select]:basis-32">
+          <div className="record-selects">
             {articleFilters && onArticleFiltersChange && (
               <>
                 <select
@@ -708,7 +711,7 @@ export function RecordsPage({
                           <p className="mt-1 text-xs text-muted-foreground">Subcategory</p>
                         )}
                         {table === "articles" && (
-                          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                          <div className="record-tools mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                             {(canEdit || (canTrash && inTrash)) && (
                               <input
                                 type="checkbox"

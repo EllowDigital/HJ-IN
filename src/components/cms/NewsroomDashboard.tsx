@@ -1,5 +1,3 @@
-import type { getStaffAccess } from "@/lib/cms/access.functions";
-import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -18,61 +16,36 @@ import { articleStatusLabels } from "@/lib/cms/listing";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { DashboardSkeleton } from "@/components/loading/Loaders";
-import { ArticleStatusBadge, CMSPanel, CMSEmptyState } from "./WorkspaceUI";
+import { ArticleStatusBadge, CMSPageHeader, CMSPanel, CMSEmptyState } from "./WorkspaceUI";
 
 export default function NewsroomDashboard() {
   const fetch = useServerFn(dashboardData);
-  const access = useQueryClient().getQueryData<Awaited<ReturnType<typeof getStaffAccess>>>([
-    "staff-access",
-  ]);
   const dashboard = useQuery({ queryKey: ["cms-dashboard"], queryFn: () => fetch(), retry: false });
   const data = dashboard.data;
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-        <div>
-          {access && (
-            <Link
-              to="/admin/profile"
-              className="mb-2 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary"
-            >
-              {access.profile.photo && (
-                <img
-                  alt=""
-                  width={32}
-                  height={32}
-                  className="size-8 rounded-full object-cover"
-                  src={access.profile.photo}
-                />
-              )}
-              <span className="break-words">
-                {access.profile.full_name} ·{" "}
-                {access.profile.designation || access.role.replaceAll("_", " ")}
-              </span>
-            </Link>
-          )}
-          <h1 className="text-3xl font-semibold">Newsroom overview</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            {new Intl.DateTimeFormat("en-IN", {
-              weekday: "long",
-              day: "numeric",
-              month: "long",
-              year: "numeric",
-              timeZone: "Asia/Kolkata",
-            }).format(new Date())}
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          disabled={dashboard.isFetching}
-          onClick={() => dashboard.refetch()}
-        >
-          <RefreshCw
-            className={dashboard.isFetching ? "animate-spin motion-reduce:animate-none" : ""}
-          />
-          Refresh
-        </Button>
-      </div>
+      <CMSPageHeader
+        title="Newsroom overview"
+        description={new Intl.DateTimeFormat("en-IN", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+          timeZone: "Asia/Kolkata",
+        }).format(new Date())}
+        actions={
+          <Button
+            variant="outline"
+            disabled={dashboard.isFetching}
+            onClick={() => dashboard.refetch()}
+          >
+            <RefreshCw
+              className={dashboard.isFetching ? "animate-spin motion-reduce:animate-none" : ""}
+            />
+            Refresh
+          </Button>
+        }
+      />
       {dashboard.error && (
         <div
           role="alert"
@@ -92,7 +65,7 @@ export default function NewsroomDashboard() {
             <section
               aria-label="Article workflow"
               aria-busy={dashboard.isFetching}
-              className="grid grid-cols-2 gap-3 xl:grid-cols-4"
+              className="dashboard-counts"
             >
               {data.counts.map((item) => {
                 const Icon = {
@@ -109,23 +82,19 @@ export default function NewsroomDashboard() {
                     className="cms-panel count-card"
                     data-state={item.status}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="count-symbol">
-                        <Icon size={19} />
-                      </span>
-                      <ArrowUpRight size={16} className="text-muted-foreground" />
-                    </div>
-                    <div className="mt-4 text-3xl font-semibold tabular-nums leading-none">
-                      {item.count.toLocaleString("en-IN")}
-                    </div>
-                    <span className="mt-2 block text-sm font-medium text-muted-foreground">
-                      {articleStatusLabels[item.status]}
+                    <span className="count-symbol">
+                      <Icon size={19} aria-hidden />
                     </span>
+                    <div className="count-info">
+                      <span>{articleStatusLabels[item.status]}</span>
+                      <strong>{item.count.toLocaleString("en-IN")}</strong>
+                    </div>
+                    <ArrowUpRight size={16} className="text-muted-foreground" aria-hidden />
                   </Link>
                 );
               })}
             </section>
-            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.8fr)_minmax(275px,1fr)]">
+            <div className="dashboard-lists">
               <CMSPanel
                 title={data.role === "journalist" ? "My recent stories" : "Recently updated"}
                 actions={
@@ -144,7 +113,7 @@ export default function NewsroomDashboard() {
                         <Link
                           to="/admin/articles/$id/edit"
                           params={{ id: a.id }}
-                          className="-mx-2 grid gap-2 rounded-sm px-2 py-4 transition-colors hover:bg-secondary sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                          className="-mx-2 grid gap-2 rounded-lg px-2 py-3 transition-colors hover:bg-secondary sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
                         >
                           <div className="min-w-0">
                             <p lang="hi" className="line-clamp-2 text-base font-semibold">
@@ -158,7 +127,7 @@ export default function NewsroomDashboard() {
                               })}
                             </p>
                           </div>
-                          <span className="flex items-center gap-2">
+                          <span className="flex flex-wrap items-center gap-2">
                             <Badge variant="outline" className="text-[10px]">
                               #{a.article_number}
                             </Badge>
