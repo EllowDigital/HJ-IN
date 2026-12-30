@@ -100,18 +100,20 @@ export function ProfileForm({
         }
       }}
     >
-      <fieldset disabled={pending} className="min-w-0 space-y-5">
-        <div className="flex flex-wrap items-center gap-4">
-          <ProfilePortrait profile={draft} />
-          <MediaPicker
-            label="Profile photo"
-            value={draft.avatar_media_id}
-            onChange={(asset) =>
-              update({ avatar_media_id: asset?.id ?? null, photo: asset?.url ?? null })
-            }
-          />
+      <fieldset disabled={pending} className="profile-fields">
+        <div className="profile-identity">
+          <div className="flex flex-wrap items-center gap-4">
+            <ProfilePortrait profile={draft} />
+            <MediaPicker
+              label="Profile photo"
+              value={draft.avatar_media_id}
+              onChange={(asset) =>
+                update({ avatar_media_id: asset?.id ?? null, photo: asset?.url ?? null })
+              }
+            />
+          </div>
+          <p className="break-all text-sm text-muted-foreground">Sign-in email · {profile.email}</p>
         </div>
-        <p className="break-all text-sm text-muted-foreground">Sign-in email · {profile.email}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {inputs.map(([key, label, limit]) => (
             <label key={key} className="space-y-1.5 text-sm font-medium">

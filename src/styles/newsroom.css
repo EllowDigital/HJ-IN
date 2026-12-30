@@ -777,14 +777,200 @@
     padding-inline: 0.4rem;
   }
 }
-@media (pointer: fine) and (width >= 48rem) {
-  .record-list .record-tools :is(button, a.inline-flex) {
-    min-height: 2rem;
-  }
+.record-summary,
+.record-bulk,
+.record-actions,
+.record-identifiers,
+.record-metadata,
+.record-metadata span {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.85rem;
+}
+.record-summary {
+  border-bottom: 1px solid var(--border);
+  font-size: 0.825rem;
+  padding: 0.4rem 1rem;
+  min-height: 2.9rem;
+  color: var(--muted-foreground);
+}
+.record-bulk {
+  color: var(--foreground);
+  font-weight: 500;
+}
+.record-summary .more-filters {
+  margin-inline-start: auto;
+}
+.record-summary .more-filters[aria-expanded="true"] {
+  color: var(--primary);
+  background: var(--accent);
 }
 .record-list table {
   width: 100%;
-  table-layout: auto;
+  table-layout: fixed;
+}
+.record-list .record-columns th,
+.record-row td {
+  padding: 0.85rem 1.1rem;
+  vertical-align: middle;
+}
+.record-list .record-columns th:nth-child(2) {
+  width: 16%;
+}
+.record-list .record-columns th:last-child {
+  width: clamp(12rem, 26%, 21rem);
+}
+.record-list[data-table="articles"] .record-columns th:last-child {
+  width: 17rem;
+}
+.record-list[data-table="articles"] .record-columns th:nth-child(2) {
+  width: clamp(8rem, 15%, 15rem);
+}
+.record-list[data-table="contact_messages"] .record-columns th:last-child {
+  width: 21rem;
+}
+.record-row {
+  border-bottom: 1px solid var(--border);
+}
+.record-list .record-row[data-selected="true"] {
+  background: #fff6f7;
+}
+.record-identity {
+  display: flex;
+  align-items: center;
+  gap: 1.15rem;
+  min-width: 0;
+}
+.record-identifiers {
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  gap: 0.65rem;
+}
+.record-identifiers button {
+  cursor: pointer;
+  min-width: 3.4rem;
+  font-weight: 600;
+}
+.record-identifiers button:hover {
+  color: var(--primary);
+}
+.record-headline {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: clamp(1.07rem, 1vw, 1.22rem);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.record-headline:hover {
+  color: var(--primary);
+}
+.record-actions {
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+.record-actions :is(a, button)[aria-label] {
+  color: #4e6079;
+}
+.record-actions button[aria-label^="Delete"] {
+  color: #b5192e;
+}
+.record-metadata {
+  margin-top: 0.2rem;
+  color: var(--muted-foreground);
+  font-size: 0.78rem;
+}
+.record-metadata span {
+  gap: 0.3rem;
+}
+.record-metadata span + span {
+  color: #a2182a;
+}
+.record-list[data-table="articles"] .record-actions > button:first-child:not([aria-label]) {
+  font-weight: 600;
+  font-size: 0.825rem;
+}
+@media (width >= 64rem) {
+  .desk-shell[data-compact="false"] .record-compose {
+    display: none;
+  }
+}
+@container workspace (width < 56rem) {
+  .record-list :is(table, tbody) {
+    display: block;
+  }
+  .record-columns {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .record-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.3rem 0.75rem;
+    align-items: center;
+    padding: 0.95rem;
+  }
+  .record-list .record-row td {
+    padding: 0;
+    min-width: 0;
+  }
+  .record-list .record-row td:first-child {
+    grid-column: 1/-1;
+  }
+  .record-identity {
+    flex-direction: column;
+    align-items: start;
+    gap: 0.4rem;
+  }
+  .record-identifiers button {
+    min-height: 2.25rem;
+    text-align: left;
+  }
+  .record-actions {
+    gap: 0.15rem;
+  }
+  .record-list[data-table="contact_messages"] td:last-child {
+    grid-column: 1/-1;
+  }
+  .record-list[data-table="contact_messages"] .record-actions {
+    justify-content: flex-start;
+  }
+}
+@container workspace (width < 27rem) {
+  .record-row {
+    gap: 0.25rem;
+  }
+  .record-row .record-state,
+  .record-row td:last-child {
+    grid-column: 1/-1;
+  }
+  .record-actions {
+    justify-content: flex-start;
+  }
+  .record-summary {
+    gap: 0.35rem 0.6rem;
+    padding: 0.55rem 0.85rem;
+  }
+  .record-summary .more-filters {
+    margin-left: 0;
+    padding-inline: 0;
+  }
+}
+@container workspace (width >= 94rem) {
+  .record-identity {
+    gap: 1.5rem;
+  }
+  .record-metadata {
+    font-size: 0.85rem;
+  }
+  .record-columns th {
+    font-size: 0.9rem;
+  }
 }
 .record-list thead,
 .media-library thead {
@@ -805,7 +991,7 @@
   background: #f9fbfe;
 }
 .record-list td:first-child {
-  width: 57%;
+  width: auto;
 }
 .record-list tr:last-child {
   border-bottom: 0;
@@ -861,13 +1047,32 @@
 }
 .staff-auth {
   display: grid;
-  min-height: calc(100dvh - 4.5rem);
+  min-height: 100dvh;
   align-content: center;
   justify-items: center;
   padding: 2rem 1rem;
-  background: linear-gradient(#101d32 0 34%, #f3f6fb 34%);
+  background: radial-gradient(ellipse at 50% 0, #e6edf7, transparent 65%), #f5f6f9;
+}
+.staff-auth .auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  font-weight: 700;
+  font-size: 1.05rem;
+  margin-bottom: 1.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.auth-brand small {
+  display: block;
+  color: var(--muted-foreground);
+  font-weight: 500;
+  font-size: 0.76rem;
 }
 .staff-auth > section {
+  min-width: 0;
+  background: white;
+  border: 1px solid var(--border);
   border-radius: 1rem;
   box-shadow: 0 10px 40px #101d3217;
   width: 100%;
@@ -890,22 +1095,6 @@
   border-radius: 0.5rem;
 }
 @media (width < 768px) {
-  .record-list table,
-  .record-list tbody {
-    display: block;
-  }
-  .record-list td:first-child {
-    width: 100%;
-  }
-  .record-list td {
-    min-width: 0;
-  }
-  .record-list tr {
-    row-gap: 0.8rem;
-  }
-  .record-list td:last-child > div {
-    flex-wrap: wrap;
-  }
   .cms-savebar {
     padding: 0.6rem 0.65rem max(0.6rem, env(safe-area-inset-bottom));
   }
@@ -961,7 +1150,7 @@
   font-weight: 600;
   background: var(--secondary);
 }
-@media (width < 768px) {
+@container library (width < 42rem) {
   .media-library :is(table, tbody) {
     display: block;
   }
@@ -1004,18 +1193,6 @@
   max-width: 100%;
 }
 @media (width<768px) {
-  .record-list tr > td:last-child {
-    grid-column: 1/-1;
-  }
-  .record-list tr > td:last-child > div {
-    justify-content: flex-start;
-  }
-  .record-list tr > td:nth-child(2) {
-    grid-column: 1/-1;
-  }
-  .record-list tbody tr {
-    padding-inline: 0.25rem;
-  }
   .cms-workspace .cms-savebar {
     font-size: 0.9rem;
   }

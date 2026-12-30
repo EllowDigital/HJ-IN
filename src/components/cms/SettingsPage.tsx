@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Loader2, Save, RefreshCw } from "lucide-react";
+import { Loader2, Save, RefreshCw, Settings2 } from "lucide-react";
 import { MediaPicker } from "./MediaPicker";
 import { LogMaintenance } from "./LogMaintenance";
 import { CMSPageHeader, CMSPanel } from "./WorkspaceUI";
@@ -98,8 +98,9 @@ export function SettingsPage() {
     );
   }
   return (
-    <div className="mx-auto w-full min-w-0 max-w-5xl md:py-2">
+    <div className="settings-page">
       <CMSPageHeader
+        icon={Settings2}
         title="Website settings"
         description="Manage your publication identity, reader contact details and public website defaults."
       />
@@ -123,12 +124,12 @@ export function SettingsPage() {
             }
           }}
         >
-          <fieldset disabled={mutation.isPending} className="space-y-6">
+          <fieldset disabled={mutation.isPending} className="settings-grid">
             <CMSPanel title="Publication identity" description="Publication name and branding.">
               <div className="grid gap-5 sm:grid-cols-2">
                 {field("name_hi")}
 
-                <div className="sm:col-span-2">{field("tagline")}</div>
+                {field("tagline")}
                 <MediaPicker
                   label="Publication logo"
                   value={value.logo_media_id}

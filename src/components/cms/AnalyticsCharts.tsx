@@ -47,6 +47,16 @@ export function DailyChart({
   const x = (i: number) => width * (i + 0.5);
   const y = (v: number) => 180 - (165 * v) / high;
   const line = points.map(({ value }, i) => (i ? "L" : "M") + x(i) + "," + y(value)).join(" ");
+  const tickCount = Math.min(5, points.length);
+  const ticks = Array.from({ length: tickCount }, (_, index) =>
+    Math.round((index * (points.length - 1)) / Math.max(1, tickCount - 1)),
+  );
+  function inspectDay(element: HTMLDivElement, clientX: number) {
+    const rect = element.getBoundingClientRect();
+    if (!rect.width) return;
+    const next = Math.floor(((clientX - rect.left) * points.length) / rect.width);
+    setDay(Math.max(0, Math.min(points.length - 1, next)));
+  }
   return (
     <section className="cms-panel report-chart p-4 sm:p-6" data-style={bars ? "bars" : "line"}>
       <h2 className="text-lg">{title}</h2>
@@ -73,31 +83,9 @@ export function DailyChart({
               className="trend-chart"
               onPointerMove={(event) => {
                 if (event.pointerType !== "mouse") return;
-                const rect = event.currentTarget.getBoundingClientRect();
-                if (!rect.width) return;
-                setDay(
-                  Math.max(
-                    0,
-                    Math.min(
-                      points.length - 1,
-                      Math.floor(((event.clientX - rect.left) * points.length) / rect.width),
-                    ),
-                  ),
-                );
+                inspectDay(event.currentTarget, event.clientX);
               }}
-              onClick={(event) => {
-                const rect = event.currentTarget.getBoundingClientRect();
-                if (!rect.width) return;
-                setDay(
-                  Math.max(
-                    0,
-                    Math.min(
-                      points.length - 1,
-                      Math.floor(((event.clientX - rect.left) * points.length) / rect.width),
-                    ),
-                  ),
-                );
-              }}
+              onClick={(event) => inspectDay(event.currentTarget, event.clientX)}
             >
               <svg
                 viewBox="0 0 600 186"
@@ -179,9 +167,12 @@ export function DailyChart({
               </svg>
             </div>
           </div>
-          <div className="flex justify-between text-xs text-muted-foreground">
-            <span>{short(from)}</span>
-            {from !== to && <span>{short(to)}</span>}
+          <div className="chart-dates">
+            {ticks.map((index) => (
+              <span key={index} style={{ left: x(index) / 6 + "%" }}>
+                {short(points[index]!.date)}
+              </span>
+            ))}
           </div>
           {points.length > 1 && (
             <input
@@ -231,7 +222,7 @@ export function DailyChart({
 export function RankedBars({ rows }: { rows: { id: string; label: string; value: number }[] }) {
   const max = Math.max(1, ...rows.map((d) => d.value));
   return (
-    <ol className="space-y-4">
+    <ol className="report-bars">
       {rows.map((row) => (
         <li key={row.id}>
           <div className="flex items-baseline justify-between gap-3">
@@ -240,7 +231,7 @@ export function RankedBars({ rows }: { rows: { id: string; label: string; value:
           </div>
           <div aria-hidden className="bg-secondary h-2 rounded-full mt-1.5">
             <div
-              className="rounded-full h-full bg-[#3765a6]"
+              className="rounded-full h-full report-fill"
               style={{ width: (100 * row.value) / max + "%" }}
             />
           </div>

@@ -41,6 +41,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  FolderTree,
+  Tags,
+  Megaphone,
+  Users,
+  Inbox,
+  SlidersHorizontal,
+  Star,
+  Radio,
   Pencil,
   Trash2,
   Plus,
@@ -76,13 +84,21 @@ const fieldLabels: Record<string, string> = {
   starts_at: "Starts at · local time",
   expires_at: "Expires at · local time (optional)",
 };
+const recordIcons = {
+  articles: FileText,
+  authors: Users,
+  tags: Tags,
+  categories: FolderTree,
+  breaking_news: Megaphone,
+  contact_messages: Inbox,
+};
 const descriptions: Partial<Record<RecordTable, string>> = {
   articles: "Find stories by title or article ID and review their status.",
-  categories: "Organize your real publication sections and control their display order.",
+  categories: "Organize sections, subcategories and their display order.",
   tags: "Keep related stories discoverable with consistent topic labels.",
   authors: "Manage the people and bylines behind your reporting.",
   breaking_news: "Manage timely alerts and their start and expiry times.",
-  contact_messages: "Read reader messages, mark them read and resolve conversations.",
+  contact_messages: "Review incoming messages and resolve conversations.",
 };
 export function RecordsPage({
   table,
@@ -316,12 +332,15 @@ export function RecordsPage({
     setLastScope(scope);
     setSelected([]);
   }
+  const advancedActive = Boolean(extra.from || extra.to || Object.keys(geography).length);
+  const [showAdvanced, setShowAdvanced] = useState(advancedActive);
   const filtered = Boolean(
     q || status || Object.keys(extra).length || categoryFilter || Object.keys(geography).length,
   );
   return (
     <div className="mx-auto w-full min-w-0">
       <CMSPageHeader
+        icon={inTrash ? Trash2 : recordIcons[table as keyof typeof recordIcons]}
         title={inTrash ? "Trash" : title}
         description={
           inTrash
@@ -354,7 +373,7 @@ export function RecordsPage({
                   </Link>
                 </Button>
               )}
-              <Button asChild>
+              <Button asChild className="record-compose">
                 <Link to="/admin/articles/new">
                   <Plus /> New article
                 </Link>
@@ -363,7 +382,7 @@ export function RecordsPage({
           ) : undefined
         }
       />
-      <section className="cms-panel record-list" aria-label={`${title} list`}>
+      <section data-table={table} className="cms-panel record-list" aria-label={`${title} list`}>
         <div
           className="record-filters border-b border-border"
           data-articles={Boolean(articleFilters && onArticleFiltersChange)}
@@ -459,45 +478,53 @@ export function RecordsPage({
             </Button>
           </div>
         </div>
-        {articleFilters && onArticleFiltersChange && (
-          <details
-            className="px-4 border-b border-border"
-            open={Boolean(extra.from || extra.to || Object.keys(geography).length)}
-          >
-            <summary className="py-3 text-sm font-semibold">
-              Date and coverage filters
-              {Boolean(extra.from || extra.to || Object.keys(geography).length) && " · Active"}
-            </summary>
-            <div className="mb-4 grid gap-3 sm:grid-cols-2">
-              {(["from", "to"] as const).map((key) => (
-                <label className="grid min-w-0 gap-1 text-sm" key={key}>
-                  {key === "from" ? "Published from" : "Published through"}
-                  <Input
-                    type="date"
-                    value={extra[key] ?? ""}
-                    onChange={(e) => onArticleFiltersChange({ [key]: e.target.value, page: 1 })}
-                  />
-                </label>
-              ))}
+        <div className="record-summary">
+          {canEdit && table === "articles" && (
+            <div className="record-bulk">
+              <label className="inline-flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  disabled={!rows.data?.rows.length || rows.isFetching}
+                  checked={Boolean(
+                    rows.data?.rows.length &&
+                    rows.data.rows.every((row) => selected.includes(String(row["id"]))),
+                  )}
+                  onChange={(e) =>
+                    setSelected(
+                      e.target.checked
+                        ? (rows.data?.rows.map((row) => String(row["id"])) ?? [])
+                        : [],
+                    )
+                  }
+                />{" "}
+                Select page
+              </label>
+              {selected.length > 0 && (
+                <>
+                  <span>{selected.length} selected</span>
+                  {(["archived", "draft"] as const).map((action) => (
+                    <Button
+                      key={action}
+                      variant="outline"
+                      disabled={mutation.isPending || rows.isFetching}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "Remove selected articles from public pages and move to " +
+                              articleStatusLabels[action] +
+                              "?",
+                          )
+                        )
+                          mutation.mutate({ action, ids: selected });
+                      }}
+                    >
+                      Move to {articleStatusLabels[action]}
+                    </Button>
+                  ))}
+                </>
+              )}
             </div>
-            <CoverageFilter
-              staff
-              value={geography}
-              onChange={(next) =>
-                onArticleFiltersChange({
-                  country: "",
-                  state: "",
-                  district: "",
-                  city: "",
-                  coverage: "",
-                  ...next,
-                  page: 1,
-                })
-              }
-            />
-          </details>
-        )}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs text-muted-foreground">
+          )}
           <span role="status">
             {rows.isPending
               ? "Loading records…"
@@ -531,7 +558,51 @@ export function RecordsPage({
               Clear filters
             </Button>
           )}
+          {articleFilters && onArticleFiltersChange && (
+            <Button
+              className="more-filters"
+              variant="ghost"
+              size="sm"
+              aria-expanded={showAdvanced}
+              aria-controls="record-coverage"
+              onClick={() => setShowAdvanced(!showAdvanced)}
+            >
+              <SlidersHorizontal />
+              Date and coverage{advancedActive && " · Active"}
+            </Button>
+          )}
         </div>
+        {articleFilters && onArticleFiltersChange && (
+          <div id="record-coverage" className="border-b px-4 py-3" hidden={!showAdvanced}>
+            <div className="mb-4 grid gap-3 sm:grid-cols-2">
+              {(["from", "to"] as const).map((key) => (
+                <label className="grid min-w-0 gap-1 text-sm" key={key}>
+                  {key === "from" ? "Published from" : "Published through"}
+                  <Input
+                    type="date"
+                    value={extra[key] ?? ""}
+                    onChange={(e) => onArticleFiltersChange({ [key]: e.target.value, page: 1 })}
+                  />
+                </label>
+              ))}
+            </div>
+            <CoverageFilter
+              staff
+              value={geography}
+              onChange={(next) =>
+                onArticleFiltersChange({
+                  country: "",
+                  state: "",
+                  district: "",
+                  city: "",
+                  coverage: "",
+                  ...next,
+                  page: 1,
+                })
+              }
+            />
+          </div>
+        )}
         {error && !record && (
           <p role="alert" className="border-b border-destructive/20 p-4 text-sm text-destructive">
             {error}
@@ -549,50 +620,6 @@ export function RecordsPage({
               await refresh();
             }}
           />
-        )}
-        {canEdit && table === "articles" && (
-          <div className="flex flex-wrap items-center gap-3 px-4 py-2 text-sm">
-            <label>
-              <input
-                type="checkbox"
-                disabled={!rows.data?.rows.length || rows.isFetching}
-                checked={Boolean(
-                  rows.data?.rows.length &&
-                  rows.data.rows.every((row) => selected.includes(String(row["id"]))),
-                )}
-                onChange={(e) =>
-                  setSelected(
-                    e.target.checked ? (rows.data?.rows.map((row) => String(row["id"])) ?? []) : [],
-                  )
-                }
-              />{" "}
-              Select all on this page
-            </label>
-            {selected.length > 0 && (
-              <>
-                <span>{selected.length} selected</span>
-                {(["archived", "draft"] as const).map((action) => (
-                  <Button
-                    key={action}
-                    variant="outline"
-                    disabled={mutation.isPending || rows.isFetching}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          "Remove selected articles from public pages and move to " +
-                            articleStatusLabels[action] +
-                            "?",
-                        )
-                      )
-                        mutation.mutate({ action, ids: selected });
-                    }}
-                  >
-                    Move to {articleStatusLabels[action]}
-                  </Button>
-                ))}
-              </>
-            )}
-          </div>
         )}
         <Dialog
           open={Boolean(quick)}
@@ -676,132 +703,122 @@ export function RecordsPage({
             <TableSkeleton />
           </div>
         ) : rows.data?.rows.length ? (
-          <div className="overflow-x-auto px-4" aria-busy={rows.isFetching}>
-            <table className="w-full text-left text-sm max-md:block">
-              <thead className="max-md:hidden">
+          <div className="record-table" aria-busy={rows.isFetching}>
+            <table className="w-full text-left text-sm">
+              <thead className="record-columns">
                 <tr className="border-b border-border text-xs text-muted-foreground">
                   <th className="py-3 font-medium">{table === "articles" ? "Story" : "Record"}</th>
                   <th className="font-medium">Status / details</th>
                   <th className="text-right font-medium">Actions</th>
                 </tr>
               </thead>
-              <tbody className="max-md:block">
+              <tbody className="record-rows">
                 {rows.data.rows.map((raw) => {
                   const row = raw as unknown as Record<string, unknown>,
                     id = String(row["id"]),
                     label = recordLabel(row);
                   return (
-                    <tr
-                      key={id}
-                      className="border-b border-border last:border-b-0 hover:bg-secondary/50 max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto] max-md:gap-x-3 max-md:py-4"
-                    >
-                      <td className="min-w-0 max-w-lg py-4 pr-4 [overflow-wrap:anywhere] max-md:col-span-2 max-md:py-0">
-                        {table === "articles" && !inTrash ? (
-                          <Link
-                            to="/admin/articles/$id/edit"
-                            params={{ id }}
-                            className="line-clamp-2 font-semibold hover:text-primary"
-                          >
-                            {label}
-                          </Link>
-                        ) : (
-                          <p className="font-semibold">{label}</p>
-                        )}
-                        {table === "categories" && Boolean(row["parent_id"]) && (
-                          <p className="mt-1 text-xs text-muted-foreground">Subcategory</p>
-                        )}
-                        {table === "articles" && (
-                          <div className="record-tools mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                            {(canEdit || (canTrash && inTrash)) && (
-                              <input
-                                type="checkbox"
-                                aria-label={label + " Select"}
-                                checked={selected.includes(id)}
-                                disabled={rows.isFetching}
-                                onChange={(e) =>
-                                  setSelected(
-                                    e.target.checked
-                                      ? [...selected, id]
-                                      : selected.filter((k) => k !== id),
-                                  )
-                                }
-                              />
-                            )}
-                            <button
-                              className="min-h-10 px-1 font-semibold text-primary"
-                              title="Copy article ID"
-                              onClick={() =>
-                                navigator.clipboard
-                                  .writeText(String(row["article_number"]))
-                                  .then(() => toast.success("Article ID copied."))
-                                  .catch(() => toast.error("Unable to copy."))
-                              }
-                            >
-                              #{String(row["article_number"])}
-                            </button>
-                            {canEdit && (
-                              <Button
-                                variant="link"
-                                className="px-1"
+                    <tr key={id} className="record-row" data-selected={selected.includes(id)}>
+                      <td>
+                        <div className="record-identity">
+                          {table === "articles" && (
+                            <div className="record-identifiers">
+                              {(canEdit || (canTrash && inTrash)) && (
+                                <input
+                                  type="checkbox"
+                                  aria-label={label + " Select"}
+                                  checked={selected.includes(id)}
+                                  disabled={rows.isFetching}
+                                  onChange={(e) =>
+                                    setSelected(
+                                      e.target.checked
+                                        ? [...selected, id]
+                                        : selected.filter((k) => k !== id),
+                                    )
+                                  }
+                                />
+                              )}
+                              <button
+                                className="story-id"
+                                title="Copy article ID"
                                 onClick={() =>
-                                  setQuick({
-                                    id,
-                                    title: label,
-                                    version: String(row["updated_at"]),
-                                    is_featured: Boolean(row["is_featured"]),
-                                    is_breaking: Boolean(row["is_breaking"]),
-                                  })
+                                  navigator.clipboard
+                                    .writeText(String(row["article_number"]))
+                                    .then(() => toast.success("Article ID copied."))
+                                    .catch(() => toast.error("Unable to copy."))
                                 }
                               >
-                                Quick edit
-                              </Button>
+                                #{String(row["article_number"])}
+                              </button>
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            {table === "articles" && !inTrash ? (
+                              <Link
+                                to="/admin/articles/$id/edit"
+                                params={{ id }}
+                                className="record-headline"
+                                lang="hi"
+                              >
+                                {label}
+                              </Link>
+                            ) : (
+                              <p className="font-semibold">{label}</p>
                             )}
-                            {!inTrash && (
-                              <Button variant="ghost" size="icon" asChild>
-                                <Link
-                                  to="/admin/articles/$id/preview"
-                                  params={{ id }}
-                                  aria-label="Preview"
-                                >
-                                  <Eye />
-                                </Link>
-                              </Button>
+                            {table === "categories" && Boolean(row["parent_id"]) && (
+                              <p className="mt-1 text-xs text-muted-foreground">Subcategory</p>
                             )}
-                            {row["status"] === "published" && (
-                              <ShareStory number={Number(row["article_number"])} title={label} />
+                            {table === "articles" && (
+                              <div className="record-metadata">
+                                {Boolean(row["updated_at"]) && (
+                                  <span>
+                                    Updated{" "}
+                                    {new Date(String(row["updated_at"])).toLocaleDateString(
+                                      "en-IN",
+                                      {
+                                        day: "numeric",
+                                        month: "short",
+                                        year: "numeric",
+                                      },
+                                    )}
+                                  </span>
+                                )}
+                                {Boolean(row["is_featured"]) && (
+                                  <span>
+                                    <Star size={13} aria-hidden />
+                                    Featured
+                                  </span>
+                                )}
+                                {Boolean(row["is_breaking"]) && (
+                                  <span>
+                                    <Radio size={13} aria-hidden />
+                                    Breaking
+                                  </span>
+                                )}
+                              </div>
                             )}
-                            {Boolean(row["updated_at"]) && (
-                              <span>
-                                Updated{" "}
-                                {new Date(String(row["updated_at"])).toLocaleDateString("en-IN", {
-                                  day: "numeric",
-                                  month: "short",
-                                  year: "numeric",
-                                })}
-                              </span>
+                            {Boolean(row["slug"]) && table !== "articles" && (
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                /{String(row["slug"])}
+                              </p>
+                            )}
+                            {table === "contact_messages" && (
+                              <details className="mt-2">
+                                <summary className="cursor-pointer text-xs font-medium text-primary">
+                                  Read message
+                                </summary>
+                                <p className="mt-3 text-xs">
+                                  {String(row["name"])} · {String(row["email"])}
+                                </p>
+                                <p className="mt-2 whitespace-pre-wrap text-sm">
+                                  {String(row["message"])}
+                                </p>
+                              </details>
                             )}
                           </div>
-                        )}
-                        {Boolean(row["slug"]) && table !== "articles" && (
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            /{String(row["slug"])}
-                          </p>
-                        )}
-                        {table === "contact_messages" && (
-                          <details className="mt-2">
-                            <summary className="cursor-pointer text-xs font-medium text-primary">
-                              Read message
-                            </summary>
-                            <p className="mt-3 text-xs">
-                              {String(row["name"])} · {String(row["email"])}
-                            </p>
-                            <p className="mt-2 whitespace-pre-wrap text-sm">
-                              {String(row["message"])}
-                            </p>
-                          </details>
-                        )}
+                        </div>
                       </td>
-                      <td className="max-md:self-center max-md:pt-3">
+                      <td className="record-state">
                         {table === "articles" ? (
                           inTrash ? (
                             <Badge variant="outline">Trash</Badge>
@@ -827,7 +844,43 @@ export function RecordsPage({
                         )}
                       </td>
                       <td>
-                        <div className="flex flex-wrap justify-end gap-1 max-md:pt-2">
+                        <div className="record-actions">
+                          {table === "articles" && (
+                            <>
+                              {canEdit && (
+                                <Button
+                                  variant="ghost"
+                                  className="px-2 text-primary text-xs"
+                                  onClick={() =>
+                                    setQuick({
+                                      id,
+                                      title: label,
+                                      version: String(row["updated_at"]),
+                                      is_featured: Boolean(row["is_featured"]),
+                                      is_breaking: Boolean(row["is_breaking"]),
+                                    })
+                                  }
+                                >
+                                  Quick edit
+                                </Button>
+                              )}
+                              {!inTrash && (
+                                <Button variant="ghost" size="icon" asChild>
+                                  <Link
+                                    to="/admin/articles/$id/preview"
+                                    params={{ id }}
+                                    aria-label="Preview"
+                                    title="Preview"
+                                  >
+                                    <Eye />
+                                  </Link>
+                                </Button>
+                              )}
+                              {row["status"] === "published" && (
+                                <ShareStory number={Number(row["article_number"])} title={label} />
+                              )}
+                            </>
+                          )}
                           {inTrash && canTrash && (
                             <Button
                               variant="outline"

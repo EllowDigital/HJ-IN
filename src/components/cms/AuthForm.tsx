@@ -1,3 +1,4 @@
+import { StaffAuthLayout } from "./StaffAuthLayout";
 import {
   authFailureMessage,
   emailCooldownSeconds,
@@ -181,149 +182,145 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
         ? "Reset your password"
         : "Choose a new password";
   return (
-    <div className="min-h-screen bg-secondary flex flex-col">
-      <header className="border-b border-border bg-background px-6 py-5">
-        <Link to="/" className="font-serif text-xl font-bold text-primary">
-          HINDUSTAN JANMAT{" "}
-          <span className="font-sans text-xs text-muted-foreground">EDITORIAL</span>
-        </Link>
-      </header>
-      <main className="staff-auth">
-        <section className="w-full max-w-md border-t-4 border-primary bg-background p-7">
-          <LockKeyhole className="mb-5 size-7 text-primary" />
-          <h1 className="text-2xl">{title}</h1>
-          <p className="mb-7 mt-2 text-sm text-muted-foreground">HINDUSTAN JANMAT staff access</p>
-          {checking && (
-            <p role="status" className="mb-5 flex items-center gap-2 text-sm">
-              <LoaderCircle className="size-4 animate-spin" />
-              Checking your email link…
-            </p>
-          )}
-          <form onSubmit={submit} className="space-y-5">
-            {mode !== "reset" && (
-              <div className="space-y-2">
-                <Label htmlFor="email">Staff email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-            )}
-            {mode === "reset" && needsCurrentPassword && recovery && (
-              <div className="space-y-2">
-                <Label htmlFor="current-password">Current password</Label>
-                <Input
-                  id="current-password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={currentPassword}
-                  onChange={(event) => setCurrentPassword(event.target.value)}
-                />
-              </div>
-            )}
-            {mode !== "forgot" && (
-              <div className="space-y-2">
-                <Label htmlFor="password">{mode === "reset" ? "New password" : "Password"}</Label>
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  minLength={mode === "reset" ? 12 : 1}
-                  autoComplete={mode === "reset" ? "new-password" : "current-password"}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  aria-pressed={showPassword}
-                  onClick={() => setShowPassword((value) => !value)}
-                >
-                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  {showPassword ? "Hide" : "Show"}
-                </Button>
-              </div>
-            )}
-            {mode === "reset" && (
-              <div className="space-y-2">
-                <Label htmlFor="confirm">Confirm password</Label>
-                <Input
-                  id="confirm"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  required
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                />
-              </div>
-            )}
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            {message && (
-              <p role="status" className="text-sm text-foreground">
-                {message}
-              </p>
-            )}
-            <Button
-              className="w-full"
-              disabled={
-                pending ||
-                checking ||
-                (mode === "reset" && !recovery) ||
-                (mode === "forgot" && cooldown > 0)
-              }
-            >
-              {pending && <LoaderCircle className="size-4 animate-spin" />}
-              {pending
-                ? "Please wait…"
-                : mode === "login"
-                  ? "Sign in"
-                  : mode === "forgot"
-                    ? cooldown > 0
-                      ? `Resend in ${cooldown}s`
-                      : message
-                        ? "Send another reset link"
-                        : "Send reset link"
-                    : "Update password"}
-            </Button>
-          </form>
-          {mode === "reset" && !checking && !recovery && (
-            <Button asChild className="mt-5 w-full" variant="outline">
-              <Link to="/admin/forgot-password">Request a new email link</Link>
-            </Button>
-          )}
-          <div className="mt-6 flex justify-between text-sm">
-            {mode === "login" ? (
-              <Link to="/admin/forgot-password" className="text-primary">
-                Forgot password?
-              </Link>
-            ) : (
-              <Link to="/admin/login" className="text-primary">
-                Back to sign in
-              </Link>
-            )}
-            <Link to="/" className="flex items-center gap-1 text-muted-foreground">
-              <ArrowLeft className="size-3" />
-              Newsroom
-            </Link>
+    <StaffAuthLayout>
+      <LockKeyhole className="float-right size-6 text-primary" aria-hidden />
+      <h1 className="text-2xl">{title}</h1>
+      <p className="mb-7 mt-2 text-sm text-muted-foreground">
+        {mode === "login"
+          ? "Use your staff email and password."
+          : mode === "forgot"
+            ? "Enter your staff email to request a reset link."
+            : "Set a private password for your staff account."}
+      </p>
+      {checking && (
+        <p role="status" className="mb-5 flex items-center gap-2 text-sm">
+          <LoaderCircle className="size-4 animate-spin" />
+          Checking your email link…
+        </p>
+      )}
+      <form onSubmit={submit} className="space-y-5">
+        {mode !== "reset" && (
+          <div className="space-y-2">
+            <Label htmlFor="email">Staff email</Label>
+            <Input
+              id="email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
           </div>
-          {mode === "login" && (
-            <Link to="/admin/setup" className="mt-5 block text-sm text-muted-foreground">
-              First administrator setup
-            </Link>
-          )}
-        </section>
-      </main>
-    </div>
+        )}
+        {mode === "reset" && needsCurrentPassword && recovery && (
+          <div className="space-y-2">
+            <Label htmlFor="current-password">Current password</Label>
+            <Input
+              id="current-password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+            />
+          </div>
+        )}
+        {mode !== "forgot" && (
+          <div className="space-y-2">
+            <Label htmlFor="password">{mode === "reset" ? "New password" : "Password"}</Label>
+            <Input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              minLength={mode === "reset" ? 12 : 1}
+              autoComplete={mode === "reset" ? "new-password" : "current-password"}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((value) => !value)}
+            >
+              {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              {showPassword ? "Hide" : "Show"}
+            </Button>
+          </div>
+        )}
+        {mode === "reset" && (
+          <div className="space-y-2">
+            <Label htmlFor="confirm">Confirm password</Label>
+            <Input
+              id="confirm"
+              type={showPassword ? "text" : "password"}
+              autoComplete="new-password"
+              required
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+            />
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        {message && (
+          <p role="status" className="text-sm text-foreground">
+            {message}
+          </p>
+        )}
+        <Button
+          className="w-full"
+          disabled={
+            pending ||
+            checking ||
+            (mode === "reset" && !recovery) ||
+            (mode === "forgot" && cooldown > 0)
+          }
+        >
+          {pending && <LoaderCircle className="size-4 animate-spin" />}
+          {pending
+            ? "Please wait…"
+            : mode === "login"
+              ? "Sign in"
+              : mode === "forgot"
+                ? cooldown > 0
+                  ? `Resend in ${cooldown}s`
+                  : message
+                    ? "Send another reset link"
+                    : "Send reset link"
+                : "Update password"}
+        </Button>
+      </form>
+      {mode === "reset" && !checking && !recovery && (
+        <Button asChild className="mt-5 w-full" variant="outline">
+          <Link to="/admin/forgot-password">Request a new email link</Link>
+        </Button>
+      )}
+      <div className="mt-6 flex flex-wrap gap-3 justify-between text-sm">
+        {mode === "login" ? (
+          <Link to="/admin/forgot-password" className="text-primary">
+            Forgot password?
+          </Link>
+        ) : (
+          <Link to="/admin/login" className="text-primary">
+            Back to sign in
+          </Link>
+        )}
+        <Link to="/" className="flex items-center gap-1 text-muted-foreground">
+          <ArrowLeft className="size-3" />
+          Newsroom
+        </Link>
+      </div>
+      {mode === "login" && (
+        <Link to="/admin/setup" className="mt-5 block text-sm text-muted-foreground">
+          First administrator setup
+        </Link>
+      )}
+    </StaffAuthLayout>
   );
 }

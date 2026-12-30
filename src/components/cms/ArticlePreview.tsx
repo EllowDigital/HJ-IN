@@ -1,4 +1,6 @@
-import { articleStatusLabels } from "@/lib/cms/listing";
+import { ArticleStatusBadge } from "./WorkspaceUI";
+import { Button } from "@/components/ui/button";
+import { Pencil, LockKeyhole } from "lucide-react";
 import {
   coverageSummary,
   editorCoverageLabels,
@@ -24,12 +26,17 @@ export function ArticlePreview({ id }: { id: string }) {
   const body = a.content as { blocks?: ArticleNode[]; summary?: string };
   return (
     <article lang="hi" className="cms-panel story-page mx-auto w-full min-w-0 max-w-4xl p-4 sm:p-8">
-      <Link to="/admin/articles/$id/edit" params={{ id }} className="text-primary">
-        ← Edit article
-      </Link>
-      <p className="my-5 text-muted-foreground">
-        Private preview · {articleStatusLabels[a.status]} · #{a.article_number}
-      </p>
+      <div lang="en" className="private-preview">
+        <LockKeyhole aria-hidden size={16} />
+        Private preview <span className="story-id">#{a.article_number}</span>
+        <ArticleStatusBadge status={a.status} />
+        <Button asChild variant="outline" size="sm">
+          <Link to="/admin/articles/$id/edit" params={{ id }}>
+            <Pencil />
+            Edit article
+          </Link>
+        </Button>
+      </div>
       <p className="my-3 text-sm text-muted-foreground">
         {editorCoverageLabels[(a.coverage_level ?? "none") as CoverageLevel]} ·{" "}
         {coverageSummary(query.data.locations)}

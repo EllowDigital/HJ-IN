@@ -1,3 +1,4 @@
+import { StaffAuthLayout } from "./StaffAuthLayout";
 import { useState, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -27,56 +28,44 @@ export function FirstAdminSetup() {
     }
   }
   return (
-    <div className="min-h-screen bg-secondary">
-      <header className="border-b border-border bg-background px-6 py-5">
-        <Link to="/" className="font-serif text-xl font-bold text-primary">
-          HINDUSTAN JANMAT{" "}
-          <span className="font-sans text-xs text-muted-foreground">EDITORIAL</span>
-        </Link>
-      </header>
-      <main className="staff-auth">
-        <section className="border-t-4 border-primary bg-background p-7">
-          <ShieldCheck className="mb-5 size-7 text-primary" />
-          <h1 className="text-2xl">First administrator</h1>
-          {sent ? (
-            <div className="mt-6 space-y-5">
-              <MailCheck className="size-8 text-primary" />
-              <p role="status">
-                Invitation sent. Check your email to choose your password privately.
-              </p>
-              <Button asChild className="w-full">
-                <Link to="/admin/login">Staff sign in</Link>
-              </Button>
-            </div>
-          ) : (
-            <form onSubmit={submit} className="mt-7 space-y-5">
-              <div className="space-y-2">
-                <Label htmlFor="setup-email">Approved administrator email</Label>
-                <Input
-                  id="setup-email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  maxLength={254}
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                />
-              </div>
-              {error && (
-                <p role="alert" className="text-sm text-destructive">
-                  {error}
-                </p>
-              )}
-              <Button className="w-full" disabled={pending}>
-                {pending ? "Sending…" : "Send private invitation"}
-              </Button>
-            </form>
+    <StaffAuthLayout>
+      <ShieldCheck className="float-right size-6 text-primary" aria-hidden />
+      <h1 className="text-2xl">First administrator</h1>
+      {sent ? (
+        <div className="mt-6 space-y-5">
+          <MailCheck className="size-8 text-primary" />
+          <p role="status">Invitation sent. Check your email to choose your password privately.</p>
+          <Button asChild className="w-full">
+            <Link to="/admin/login">Staff sign in</Link>
+          </Button>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="mt-7 space-y-5">
+          <div className="space-y-2">
+            <Label htmlFor="setup-email">Approved administrator email</Label>
+            <Input
+              id="setup-email"
+              type="email"
+              autoComplete="email"
+              required
+              maxLength={254}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </div>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
           )}
-          <Link to="/admin/login" className="mt-6 block text-sm text-primary">
-            Back to sign in
-          </Link>
-        </section>
-      </main>
-    </div>
+          <Button className="w-full" disabled={pending}>
+            {pending ? "Sending…" : "Send private invitation"}
+          </Button>
+        </form>
+      )}
+      <Link to="/admin/login" className="mt-6 block text-sm text-primary">
+        Back to sign in
+      </Link>
+    </StaffAuthLayout>
   );
 }

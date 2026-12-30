@@ -1,6 +1,6 @@
 import { notifyPublicationChange } from "@/lib/public-cache";
 import { GridSkeleton } from "@/components/loading/Loaders";
-import { useEffect, useRef, useState } from "react";
+import { useId, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -19,9 +19,26 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Upload, Eye, ChevronLeft, ChevronRight, Trash2, Pencil, Check, Crop } from "lucide-react";
+import {
+  SlidersHorizontal,
+  Search,
+  LayoutGrid,
+  Table2,
+  List,
+  Rows4,
+  Images,
+  Film,
+  Upload,
+  Eye,
+  ChevronLeft,
+  ChevronRight,
+  Trash2,
+  Pencil,
+  Check,
+  Crop,
+} from "lucide-react";
 import { toast } from "sonner";
-import { CMSPageHeader, CMSEmptyState } from "./WorkspaceUI";
+import { CMSPageHeader, CMSEmptyState, CMSViewSwitch } from "./WorkspaceUI";
 
 type Asset = Awaited<ReturnType<typeof listMedia>>["rows"][number];
 
@@ -29,8 +46,13 @@ import { storySlug } from "@/lib/cms/slug";
 
 import { validateMedia } from "@/lib/cms/permissions";
 import { ImageCrop } from "./ImageCrop";
-const modes = { grid: "Grid", table: "Table", list: "List", compact: "Compact" } as const;
-type Mode = keyof typeof modes;
+const modes = [
+  { value: "grid", label: "Grid", icon: LayoutGrid },
+  { value: "table", label: "Table", icon: Table2 },
+  { value: "list", label: "List", icon: List },
+  { value: "compact", label: "Compact", icon: Rows4 },
+] as const;
+type Mode = (typeof modes)[number]["value"];
 const defaults = {
   article: "",
   category: "",
@@ -69,6 +91,7 @@ export function MediaLibrary({
   const client = useQueryClient(),
     input = useRef<HTMLInputElement>(null),
     lock = useRef(false);
+  const panelId = useId();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [mode, setMode] = useState<Mode>("grid"),
     [page, setPage] = useState(0),
@@ -87,7 +110,7 @@ export function MediaLibrary({
   useEffect(() => {
     try {
       const v = localStorage.getItem("hj-media-view");
-      if (v && Object.hasOwn(modes, v)) setMode(v as Mode);
+      if (v && modes.some(({ value }) => value === v)) setMode(v as Mode);
     } catch {
       /* storage is optional */
     }
@@ -314,7 +337,7 @@ export function MediaLibrary({
   }
   function controls(a: Asset) {
     return (
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="asset-actions flex flex-wrap items-center gap-1">
         {onSelect && (
           <Button type="button" disabled={busy} onClick={() => open(a, "pick")}>
             <Check />
@@ -325,6 +348,7 @@ export function MediaLibrary({
           type="button"
           variant="ghost"
           size="icon"
+          title="Preview"
           aria-label="Preview"
           onClick={() => open(a, "view")}
         >
@@ -335,6 +359,7 @@ export function MediaLibrary({
             type="button"
             variant="ghost"
             size="icon"
+            title="Edit details"
             aria-label="Edit details"
             onClick={() => setEditing(a)}
           >
@@ -346,6 +371,7 @@ export function MediaLibrary({
             type="button"
             variant="ghost"
             size="icon"
+            title="Crop or resize"
             aria-label="Crop or resize"
             onClick={() => open(a, "crop")}
           >
@@ -383,25 +409,43 @@ export function MediaLibrary({
           <img
             loading="lazy"
             decoding="async"
-            className="size-full object-contain"
+            className={mode === "grid" ? "size-full object-cover" : "size-full object-contain"}
             src={a.url}
             alt={a.alt_text_hi ?? ""}
           />
         ) : (
-          <span>Video</span>
+          <span className="grid gap-1 place-items-center text-xs font-semibold">
+            <Film aria-hidden size={22} />
+            Video
+          </span>
         )}
       </button>
     );
   }
   function summary(a: Asset) {
     return (
-      <div className="min-w-0 text-sm [overflow-wrap:anywhere]">
-        <p className="font-semibold">{a.title || a.filename}</p>
-        {a.title && <small>{a.filename}</small>}
-        <p className="text-xs text-muted-foreground">
-          {Math.ceil(a.bytes / 1024)} KB · {a.inUse ? "In use" : "Unused"}
+      <div className="asset-info min-w-0 text-sm [overflow-wrap:anywhere]">
+        <p title={a.title || a.filename} className="font-semibold">
+          {a.title || a.filename}
         </p>
-        {mode !== "compact" && <small>{new Date(a.created_at).toLocaleDateString("en-IN")}</small>}
+        {a.title && (
+          <small className="block truncate text-muted-foreground" title={a.filename}>
+            {a.filename}
+          </small>
+        )}
+        <div className="asset-meta">
+          <span>{Math.ceil(a.bytes / 1024)} KB</span>
+          {mode !== "compact" && (
+            <time dateTime={a.created_at}>
+              {new Date(a.created_at).toLocaleDateString("en-IN", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })}
+            </time>
+          )}
+          <span data-used={a.inUse}>{a.inUse ? "In use" : "Unused"}</span>
+        </div>
       </div>
     );
   }
@@ -418,274 +462,299 @@ export function MediaLibrary({
       />
     ) : null;
   }
+  const activeFilters = Object.keys(defaults).filter(
+    (key) => filters[key as keyof typeof filters] !== defaults[key as keyof typeof defaults],
+  ).length;
+  const uploadAction = (
+    <Button type="button" disabled={pending} onClick={() => input.current?.click()}>
+      <Upload />
+      Upload files
+    </Button>
+  );
+  const limits = [
+    ...(!videosOnly ? ["Images up to 10 MB"] : []),
+    ...(!imagesOnly ? ["Videos up to 50 MB and 120 seconds"] : []),
+  ].join(" · ");
   return (
     <div
-      className="media-library min-w-0 space-y-4"
+      className="media-library min-w-0"
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
         void upload(Array.from(e.dataTransfer.files));
       }}
     >
-      {!onSelect && (
+      {onSelect ? (
+        <div className="media-pick-header">
+          <p className="text-sm text-muted-foreground">Drop files here · {limits}</p>
+          {uploadAction}
+        </div>
+      ) : (
         <CMSPageHeader
-          title="Media Library"
-          description="Find images and videos, upload files and check where they appear."
+          icon={Images}
+          title="Media library"
+          description={"Drag files here to upload · " + limits}
+          actions={uploadAction}
         />
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-primary/50 bg-background p-5">
-        <div>
-          <strong>Drop files here</strong>
-          <p className="text-xs">Images up to 10 MB · Videos up to 50 MB and 120 seconds</p>
-        </div>
-        <input
-          type="file"
-          hidden
-          multiple
-          ref={input}
-          accept={[
-            ...(!videosOnly ? ["image/jpeg,image/png,image/webp,image/avif"] : []),
-            ...(!imagesOnly ? ["video/mp4,video/webm,video/quicktime"] : []),
-          ].join(",")}
-          onChange={(e) => {
-            void upload(Array.from(e.target.files ?? []));
-            e.target.value = "";
-          }}
+      <input
+        type="file"
+        hidden
+        multiple
+        ref={input}
+        accept={[
+          ...(!videosOnly ? ["image/jpeg,image/png,image/webp,image/avif"] : []),
+          ...(!imagesOnly ? ["video/mp4,video/webm,video/quicktime"] : []),
+        ].join(",")}
+        onChange={(e) => {
+          void upload(Array.from(e.target.files ?? []));
+          e.target.value = "";
+        }}
+      />
+      {pending && !editing && (
+        <progress
+          className="w-full"
+          aria-label="Upload progress"
+          max="100"
+          value={progress || undefined}
         />
-        <Button type="button" disabled={pending} onClick={() => input.current?.click()}>
-          <Upload />
-          Upload files
-        </Button>
-        {pending && !editing && (
-          <progress
-            className="w-full"
-            aria-label="Upload progress"
-            max="100"
-            value={progress || undefined}
-          />
-        )}
-      </div>
+      )}
       {error && (
         <p role="alert" className="break-words text-destructive">
           {error}
         </p>
       )}
-      <Input
-        type="search"
-        aria-label="Search media"
-        maxLength={120}
-        placeholder="Search files, articles, IDs, categories, tags or dates"
-        value={q}
-        onChange={(e) => {
-          reset();
-          setQ(e.target.value);
-        }}
-      />
-      <div className="flex flex-wrap items-center gap-2">
-        {!imagesOnly && !videosOnly && (
-          <select
-            aria-label="Media type"
-            value={type}
-            onChange={(e) => {
-              reset();
-              setType(e.target.value as typeof type);
-            }}
-          >
-            <option value="all">All types</option>
-            <option value="image">Image</option>
-            <option value="video">Video</option>
-          </select>
-        )}
-        {Object.entries(modes).map(([key, label]) => (
+      <div className="cms-panel asset-filters">
+        <div className="asset-toolbar">
+          <div className="asset-search relative">
+            <Search
+              size={17}
+              aria-hidden
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
+            />
+            <Input
+              type="search"
+              aria-label="Search media"
+              maxLength={120}
+              className="pl-10"
+              placeholder="Search by file, article, ID or tag…"
+              value={q}
+              onChange={(e) => {
+                reset();
+                setQ(e.target.value);
+              }}
+            />
+          </div>
+          {!imagesOnly && !videosOnly && (
+            <select
+              aria-label="Media type"
+              value={type}
+              onChange={(e) => {
+                reset();
+                setType(e.target.value as typeof type);
+              }}
+            >
+              <option value="all">All types</option>
+              <option value="image">Image</option>
+              <option value="video">Video</option>
+            </select>
+          )}
           <Button
             type="button"
-            key={key}
-            aria-pressed={mode === key}
-            variant={mode === key ? "default" : "outline"}
-            onClick={() => {
-              setMode(key as Mode);
+            variant="outline"
+            aria-controls={panelId}
+            aria-expanded={filtersOpen}
+            onClick={() => setFiltersOpen(!filtersOpen)}
+          >
+            <SlidersHorizontal /> Filters{activeFilters > 0 && " (" + activeFilters + ")"}
+          </Button>
+          <CMSViewSwitch
+            label="Media layout"
+            options={modes}
+            value={mode}
+            onChange={(next) => {
+              setMode(next);
               try {
-                localStorage.setItem("hj-media-view", key);
+                localStorage.setItem("hj-media-view", next);
               } catch {
                 /* optional */
               }
             }}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-      <details
-        className="cms-panel px-4"
-        onToggle={(event) => setFiltersOpen(event.currentTarget.open)}
-      >
-        <summary className="cursor-pointer py-3 font-semibold">
-          Filters
-          {Object.keys(defaults).some(
-            (key) =>
-              filters[key as keyof typeof filters] !== defaults[key as keyof typeof defaults],
-          )
-            ? " · Active"
-            : ""}
-        </summary>
-        {info.isFetching && <p role="status">Loading filter options…</p>}
-        {info.error && (
-          <p role="alert">
-            Filter options are unavailable.{" "}
-            <Button type="button" variant="link" onClick={() => info.refetch()}>
-              Retry
-            </Button>
-          </p>
-        )}
-        <div className="grid gap-3 py-3 sm:grid-cols-2 lg:grid-cols-3 [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1 [&_label]:text-sm">
-          <label>
-            Article ID
-            <Input
-              inputMode="numeric"
-              value={filters.article}
-              onChange={(e) => filter({ article: e.target.value.replace(/\D/g, "").slice(0, 15) })}
-            />
-          </label>
-          <label>
-            Category
-            <select value={filters.category} onChange={(e) => filter({ category: e.target.value })}>
-              <option value="">All</option>
-              {info.data?.categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name_hi}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Country, state, district or city
-            <Input
-              maxLength={80}
-              value={filters.location}
-              onChange={(e) => filter({ location: e.target.value })}
-            />
-          </label>
-          <label>
-            Upload date
-            <Input
-              type="date"
-              value={filters.date}
-              onChange={(e) => filter({ date: e.target.value })}
-            />
-          </label>
-          <label>
-            Uploaded by
-            <select value={filters.uploader} onChange={(e) => filter({ uploader: e.target.value })}>
-              <option value="">All</option>
-              {info.data?.uploaders.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Usage
-            <select
-              value={filters.used}
-              onChange={(e) => filter({ used: e.target.value as typeof filters.used })}
-            >
-              <option value="">All</option>
-              <option value="true">In use</option>
-              <option value="false">Unused</option>
-            </select>
-          </label>
-          <label>
-            File size
-            <select
-              value={filters.min}
-              onChange={(e) => {
-                const min = Number(e.target.value);
-                filter({
-                  min,
-                  max:
-                    min === 0
-                      ? 52428800
-                      : min === 1
-                        ? 1048575
-                        : min === 1048576
-                          ? 5242879
-                          : 52428800,
-                });
+          />
+        </div>
+        <div hidden={!filtersOpen} id={panelId} className="asset-extra">
+          {info.isFetching && <p role="status">Loading filter options…</p>}
+          {info.error && (
+            <p role="alert">
+              Filter options are unavailable.{" "}
+              <Button type="button" variant="link" onClick={() => info.refetch()}>
+                Retry
+              </Button>
+            </p>
+          )}
+          <div className="asset-filter-grid [&_label]:grid [&_label]:min-w-0 [&_label]:gap-1 [&_label]:text-sm">
+            <label>
+              Article ID
+              <Input
+                inputMode="numeric"
+                value={filters.article}
+                onChange={(e) =>
+                  filter({ article: e.target.value.replace(/\D/g, "").slice(0, 15) })
+                }
+              />
+            </label>
+            <label>
+              Category
+              <select
+                value={filters.category}
+                onChange={(e) => filter({ category: e.target.value })}
+              >
+                <option value="">All</option>
+                {info.data?.categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name_hi}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Country, state, district or city
+              <Input
+                maxLength={80}
+                value={filters.location}
+                onChange={(e) => filter({ location: e.target.value })}
+              />
+            </label>
+            <label>
+              Upload date
+              <Input
+                type="date"
+                value={filters.date}
+                onChange={(e) => filter({ date: e.target.value })}
+              />
+            </label>
+            <label>
+              Uploaded by
+              <select
+                value={filters.uploader}
+                onChange={(e) => filter({ uploader: e.target.value })}
+              >
+                <option value="">All</option>
+                {info.data?.uploaders.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Usage
+              <select
+                value={filters.used}
+                onChange={(e) => filter({ used: e.target.value as typeof filters.used })}
+              >
+                <option value="">All</option>
+                <option value="true">In use</option>
+                <option value="false">Unused</option>
+              </select>
+            </label>
+            <label>
+              File size
+              <select
+                value={filters.min}
+                onChange={(e) => {
+                  const min = Number(e.target.value);
+                  filter({
+                    min,
+                    max:
+                      min === 0
+                        ? 52428800
+                        : min === 1
+                          ? 1048575
+                          : min === 1048576
+                            ? 5242879
+                            : 52428800,
+                  });
+                }}
+              >
+                <option value={0}>All</option>
+                <option value={1}>Under 1 MB</option>
+                <option value={1048576}>1 to 5 MB</option>
+                <option value={5242880}>5 MB or more</option>
+              </select>
+            </label>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                reset();
+                setQ("");
+                setFilters(defaults);
+                setType(imagesOnly ? "image" : videosOnly ? "video" : "all");
               }}
             >
-              <option value={0}>All</option>
-              <option value={1}>Under 1 MB</option>
-              <option value={1048576}>1 to 5 MB</option>
-              <option value={5242880}>5 MB or more</option>
-            </select>
-          </label>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              reset();
-              setQ("");
-              setFilters(defaults);
-              setType(imagesOnly ? "image" : videosOnly ? "video" : "all");
-            }}
-          >
-            Clear filters
-          </Button>
-        </div>
-        {info.error && <p role="alert">Categories and uploaders could not be loaded.</p>}
-      </details>
-      {assets.data?.canDelete && !onSelect && queue.error && (
-        <p role="alert">
-          Incomplete deletions could not be checked.{" "}
-          <button onClick={() => queue.refetch()}>Retry</button>
-        </p>
-      )}
-      {assets.data?.canDelete && !onSelect && !!queue.data?.length && (
-        <details className="cms-panel p-4 text-sm">
-          <summary className="cursor-pointer font-semibold">
-            Incomplete deletions ({queue.data.length})
-          </summary>
-          <p className="my-2 text-muted-foreground">
-            Retry interrupted removals here. Older records marked deleted require a separate
-            verification before their database records are removed.
-          </p>
-          {queue.data.map((item) => (
-            <div
-              className="flex flex-wrap items-center justify-between gap-2 border-t py-2"
-              key={item.id}
-            >
-              <span className="break-all">
-                {item.name} · {item.legacy ? "Previously deleted" : "Pending"}
-              </span>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => erase([{ id: item.id, inUse: false }], item.name)}
-              >
-                {item.legacy ? "Verify and remove" : "Retry deletion"}
-              </Button>
-            </div>
-          ))}
-        </details>
-      )}
-      {assets.data?.canDelete && !onSelect && (
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <Button
-            variant="outline"
-            disabled={busy || !rows.some((a) => !a.inUse)}
-            onClick={() => setSelected(selected.length ? [] : rows.filter((a) => !a.inUse))}
-          >
-            {selected.length ? "Clear selection" : "Select unused files on this page"}
-          </Button>
-          {selected.length > 0 && (
-            <Button disabled={busy} onClick={() => erase(selected)}>
-              {selected.length} files to delete
+              Clear filters
             </Button>
-          )}
+          </div>
         </div>
-      )}
+      </div>
+      <div className="asset-bulk">
+        <strong className="text-sm">
+          {assets.data ? assets.data.count.toLocaleString("en-IN") + " files" : "Files"}
+        </strong>
+        {assets.data?.canDelete && !onSelect && (
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy || !rows.some((a) => !a.inUse)}
+              onClick={() => setSelected(selected.length ? [] : rows.filter((a) => !a.inUse))}
+            >
+              {selected.length ? "Clear selection" : "Select unused on this page"}
+            </Button>
+            {selected.length > 0 && (
+              <Button disabled={busy} onClick={() => erase(selected)}>
+                {selected.length} files to delete
+              </Button>
+            )}
+          </div>
+        )}
+        {assets.data?.canDelete && !onSelect && queue.error && (
+          <p role="alert">
+            Incomplete deletions could not be checked.{" "}
+            <button onClick={() => queue.refetch()}>Retry</button>
+          </p>
+        )}
+        {assets.data?.canDelete && !onSelect && !!queue.data?.length && (
+          <details className="asset-queue text-sm">
+            <summary className="cursor-pointer font-semibold">
+              Incomplete deletions ({queue.data.length})
+            </summary>
+            <p className="my-2 text-muted-foreground">
+              Retry interrupted removals here. Older records marked deleted require a separate
+              verification before their database records are removed.
+            </p>
+            {queue.data.map((item) => (
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 border-t py-2"
+                key={item.id}
+              >
+                <span className="break-all">
+                  {item.name} · {item.legacy ? "Previously deleted" : "Pending"}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => erase([{ id: item.id, inUse: false }], item.name)}
+                >
+                  {item.legacy ? "Verify and remove" : "Retry deletion"}
+                </Button>
+              </div>
+            ))}
+          </details>
+        )}
+      </div>
       {assets.isPending ? (
         <GridSkeleton />
       ) : assets.error ? (
@@ -695,7 +764,7 @@ export function MediaLibrary({
       ) : !rows.length ? (
         <CMSEmptyState title="No files found" description="Change the filters or upload a file." />
       ) : mode === "table" ? (
-        <table className="w-full table-fixed text-left text-sm">
+        <table className="cms-panel w-full table-fixed text-left text-sm">
           <thead>
             <tr>
               <th className="w-[27%]">Media</th>
@@ -717,24 +786,16 @@ export function MediaLibrary({
           </tbody>
         </table>
       ) : (
-        <div
-          className={
-            mode === "grid"
-              ? "grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-4"
-              : "grid gap-2"
-          }
-        >
+        <div className={mode === "grid" ? "asset-grid" : "grid gap-2"}>
           {rows.map((a) => (
             <article
               key={a.id}
-              className={
-                "min-w-0 gap-3 border p-2 " +
-                (mode === "grid" ? "grid content-start" : "flex flex-wrap items-center")
-              }
+              data-selected={selected.some((item) => item.id === a.id)}
+              className={mode === "grid" ? "asset-card" : "asset-row"}
             >
               {check(a)}
               {thumbnail(a)}
-              <div className="min-w-0 flex-1">{summary(a)}</div>
+              {summary(a)}
               {controls(a)}
             </article>
           ))}
