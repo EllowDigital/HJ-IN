@@ -23,6 +23,7 @@ export function ArticlePreview({ id }: { id: string }) {
   if (query.error) return <p role="alert">Article unavailable.</p>;
   if (!query.data) return <FormSkeleton fields={4} />;
   const a = query.data.article;
+  const coverage = coverageSummary(query.data.locations);
   const body = a.content as { blocks?: ArticleNode[]; summary?: string };
   return (
     <article lang="hi" className="cms-panel story-page mx-auto w-full min-w-0 max-w-4xl p-4 sm:p-8">
@@ -37,9 +38,9 @@ export function ArticlePreview({ id }: { id: string }) {
           </Link>
         </Button>
       </div>
-      <p className="my-3 text-sm text-muted-foreground">
-        {editorCoverageLabels[(a.coverage_level ?? "none") as CoverageLevel]} ·{" "}
-        {coverageSummary(query.data.locations)}
+      <p className="my-3 text-sm text-muted-foreground" lang="en">
+        {editorCoverageLabels[(a.coverage_level ?? "none") as CoverageLevel]}
+        {coverage && ` · ${coverage}`}
       </p>
       <h1 className="text-2xl leading-tight sm:text-4xl">{a.title}</h1>
       {a.subtitle && <p className="mt-3 text-xl font-semibold">{a.subtitle}</p>}

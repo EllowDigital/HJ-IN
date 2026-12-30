@@ -1055,7 +1055,7 @@
     gap: 0.35rem 0.6rem;
     padding: 0.5rem 0.85rem;
   }
-  .record-summary > span {
+  .record-summary .record-bulk + span {
     margin-left: auto;
   }
 }
@@ -1368,10 +1368,5 @@
   }
   .chart-readout {
     font-size: 0.8rem;
-  }
-  .analytics-report [role="group"] button {
-    flex: auto;
-    padding-inline: 0.6rem;
-    min-height: 2.625rem;
   }
 }

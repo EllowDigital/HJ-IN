@@ -123,6 +123,34 @@ describe("CMS list navigation", () => {
     );
   });
 
+  it("keeps the active filter count visible and preserves the list when expanding filters", async () => {
+    calls.list.mockResolvedValue({ rows: [], count: 0 });
+    const change = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RecordsPage
+          table="articles"
+          title="Articles"
+          articleFilters={{ q: "", status: "draft", page: 2, sort: "number" }}
+          onArticleFiltersChange={change}
+        />
+      </QueryClientProvider>,
+    );
+    const filters = screen.getByRole("button", { name: "Filters and sorting, 2 active" });
+    expect(filters).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(filters);
+    expect(filters).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("Published from")).toBeVisible();
+    fireEvent.click(filters);
+    expect(screen.getByLabelText("Published from")).not.toBeVisible();
+    await waitFor(() => expect(calls.list).toHaveBeenCalledTimes(1));
+    expect(change).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(change).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, status: "", sort: undefined }),
+    );
+  });
+
   it("shows contact-update failures and allows a retry without losing the message", async () => {
     calls.list.mockResolvedValue({
       rows: [
