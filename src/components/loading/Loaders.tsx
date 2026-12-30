@@ -1,5 +1,39 @@
+import { useEffect, useState } from "react";
 import { useHydrated, useRouterState } from "@tanstack/react-router";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+
+/** Brand splash shown on the first full page load; hidden after hydration, with a CSS fallback. */
+export function SplashScreen() {
+  const [phase, setPhase] = useState<"show" | "fade" | "gone">("show");
+  useEffect(() => {
+    const fade = window.setTimeout(() => setPhase("fade"), 450);
+    const gone = window.setTimeout(() => setPhase("gone"), 800);
+    return () => {
+      window.clearTimeout(fade);
+      window.clearTimeout(gone);
+    };
+  }, []);
+  if (phase === "gone") return null;
+  return (
+    <div
+      role="status"
+      aria-label="Loading Hindustan Janmat"
+      className={cn(
+        "splash-fallback fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background transition-opacity duration-300 motion-reduce:transition-none",
+        phase === "fade" && "pointer-events-none opacity-0",
+      )}
+    >
+      <div className="h-1 w-16 bg-primary" />
+      <p className="mt-5 font-display text-4xl font-bold text-primary sm:text-5xl">हिन्दुस्तान जनमत</p>
+      <p className="mt-2 text-sm font-semibold tracking-[0.35em] text-navy">HINDUSTAN JANMAT</p>
+      <p className="mt-4 text-xs text-muted-foreground">Your News. Your Voice. Your Nation.</p>
+      <div className="mt-8 h-0.5 w-40 overflow-hidden bg-border">
+        <div className="loading-bar h-full w-1/3 bg-primary" />
+      </div>
+    </div>
+  );
+}
 
 /** Thin top bar while a page is loading during navigation. */
 export function RouteProgress({ admin = false }: { admin?: boolean }) {

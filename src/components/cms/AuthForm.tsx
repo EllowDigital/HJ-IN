@@ -316,6 +316,11 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
           Newsroom
         </Link>
       </div>
+      {mode === "login" && (
+        <Link to="/admin/setup" className="mt-5 block text-sm text-muted-foreground">
+          First administrator setup
+        </Link>
+      )}
     </StaffAuthLayout>
   );
 }
