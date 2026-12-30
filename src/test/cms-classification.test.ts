@@ -10,18 +10,17 @@ import {
 } from "@/lib/cms/classification";
 import { getByCategory, type Article } from "@/data/news";
 const categories = [
-  { id: "a", parent_id: null, name_hi: "देश", name_en: "India" },
-  { id: "b", parent_id: "a", name_hi: "राज्य", name_en: "State" },
-  { id: "c", parent_id: "b", name_hi: "शहर", name_en: "City" },
-  { id: "d", parent_id: null, name_hi: "खेल", name_en: "Sports" },
+  { id: "a", parent_id: null, name_hi: "देश" },
+  { id: "b", parent_id: "a", name_hi: "राज्य" },
+  { id: "c", parent_id: "b", name_hi: "शहर" },
+  { id: "d", parent_id: null, name_hi: "खेल" },
 ];
 const location = { country: "India", state: "Uttar Pradesh", district: "Lucknow", city: "Lucknow" };
 describe("Category and coverage rules", () => {
   it("includes descendants but never unrelated categories", () =>
     expect(categoryDescendants(categories, "a")).toEqual(["a", "b", "c"]));
-  it("renders bilingual parent paths", () => {
-    expect(categoryPath(categories, "c", "en")).toBe("India › State › City");
-    expect(categoryPath(categories, "c", "hi")).toBe("देश › राज्य › शहर");
+  it("renders Hindi parent paths", () => {
+    expect(categoryPath(categories, "c")).toBe("देश › राज्य › शहर");
   });
   it("handles corrupt cycles without looping", () =>
     expect(
