@@ -10,6 +10,7 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <span>{children}</span>,
 }));
 vi.mock("@/lib/cms/records.functions", () => ({
+  changeStories: vi.fn(),
   listRecords: calls.list,
   listCategoryOptions: vi.fn().mockResolvedValue([]),
   saveRecord: vi.fn(),
@@ -17,6 +18,8 @@ vi.mock("@/lib/cms/records.functions", () => ({
   updateContact: calls.update,
 }));
 
+vi.mock("@/lib/cms/articles.functions", () => ({articleOptions: vi.fn().mockResolvedValue({authors:[],categories:[],tags:[]})}));
+vi.mock("@/lib/cms/access.functions", () => ({getStaffAccess: vi.fn().mockResolvedValue({role:"editor"})}));
 function wrap(client: QueryClient, table: "categories" | "tags" = "categories") {
   return (
     <QueryClientProvider client={client}>
@@ -80,21 +83,21 @@ describe("CMS list navigation", () => {
     client.clear();
   });
 
-  it("requests the selected article status and language before pagination", async () => {
+  it("requests the selected article status before pagination", async () => {
     calls.list.mockResolvedValue({ rows: [], count: 0 });
     render(
       <QueryClientProvider client={new QueryClient()}>
         <RecordsPage
           table="articles"
           title="Articles"
-          articleFilters={{ q: "", status: "in_review", language: "hi", page: 3 }}
+          articleFilters={{ q: "", status: "in_review", page: 3 }}
           onArticleFiltersChange={vi.fn()}
         />
       </QueryClientProvider>,
     );
     await waitFor(() =>
       expect(calls.list).toHaveBeenCalledWith({
-        data: { table: "articles", page: 2, q: "", status: "in_review", language: "hi" },
+        data: { table: "articles", page: 2, q: "", status: "in_review" },
       }),
     );
   });
