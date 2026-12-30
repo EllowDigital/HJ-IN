@@ -66,6 +66,12 @@ import { ArticleStatusBadge, CMSEmptyState, CMSPageHeader } from "./WorkspaceUI"
 
 type Editable = "categories" | "tags" | "authors" | "breaking_news";
 type Deletable = Editable | "contact_messages";
+const recordNames: Record<Editable, string> = {
+  categories: "category",
+  tags: "tag",
+  authors: "author",
+  breaking_news: "breaking news",
+};
 const fields: Record<Editable, string[]> = {
   categories: ["name_hi", "slug", "description_hi", "display_order"],
   tags: ["name_hi", "slug"],
@@ -334,6 +340,8 @@ export function RecordsPage({
   }
   const advancedActive = Boolean(extra.from || extra.to || Object.keys(geography).length);
   const [showAdvanced, setShowAdvanced] = useState(advancedActive);
+  const selectedFilterCount = [status, categoryFilter, extra.author, extra.from, extra.to,
+    extra.sort && extra.sort !== "updated", Object.keys(geography).length].filter(Boolean).length;
   const filtered = Boolean(
     q || status || Object.keys(extra).length || categoryFilter || Object.keys(geography).length,
   );
@@ -358,7 +366,7 @@ export function RecordsPage({
                 })
               }
             >
-              <Plus /> Add {title.toLowerCase()}
+              <Plus /> Add {recordNames[editable]}
             </Button>
           ) : table === "articles" ? (
             <div className="flex flex-wrap gap-2">
@@ -392,7 +400,7 @@ export function RecordsPage({
             <Input
               aria-label={`Search ${title}`}
               placeholder={
-                articleFilters ? "Search by headline or ID…" : `Search ${title.toLowerCase()}…`
+                articleFilters ? "Search title or ID…" : `Search ${title.toLowerCase()}…`
               }
               value={q}
               maxLength={120}
@@ -400,7 +408,23 @@ export function RecordsPage({
               className="pl-9"
             />
           </div>
-          <div className="record-selects">
+          {articleFilters && onArticleFiltersChange && (
+            <Button
+              className="record-filter-toggle"
+              type="button"
+              variant="outline"
+              title="Filters and sorting"
+              aria-label={selectedFilterCount ? `Filters and sorting, ${selectedFilterCount} active` : "Filters and sorting"}
+              aria-controls="record-selects record-coverage"
+              aria-expanded={showAdvanced}
+              onClick={() => setShowAdvanced(!showAdvanced)}
+            >
+              <SlidersHorizontal aria-hidden />
+              <span>Filters</span>
+              {selectedFilterCount > 0 && <strong>{selectedFilterCount}</strong>}
+            </Button>
+          )}
+          <div className="record-selects" id="record-selects">
             {articleFilters && onArticleFiltersChange && (
               <>
                 <select
@@ -462,6 +486,7 @@ export function RecordsPage({
                 </select>
               </>
             )}
+</div>
             <Button
               variant="outline"
               size="icon"
@@ -476,7 +501,6 @@ export function RecordsPage({
                 <RefreshCw />
               )}
             </Button>
-          </div>
         </div>
         <div className="record-summary">
           {canEdit && table === "articles" && (
@@ -708,7 +732,7 @@ export function RecordsPage({
               <thead className="record-columns">
                 <tr className="border-b border-border text-xs text-muted-foreground">
                   <th className="py-3 font-medium">{table === "articles" ? "Story" : "Record"}</th>
-                  <th className="font-medium">Status / details</th>
+                  <th className="font-medium">Status</th>
                   <th className="text-right font-medium">Actions</th>
                 </tr>
               </thead>
@@ -758,12 +782,13 @@ export function RecordsPage({
                                 to="/admin/articles/$id/edit"
                                 params={{ id }}
                                 className="record-headline"
+                                title={label}
                                 lang="hi"
                               >
                                 {label}
                               </Link>
                             ) : (
-                              <p className="font-semibold">{label}</p>
+                              <p className="record-name font-semibold" lang={table === "contact_messages" ? undefined : "hi"}>{label}</p>
                             )}
                             {table === "categories" && Boolean(row["parent_id"]) && (
                               <p className="mt-1 text-xs text-muted-foreground">Subcategory</p>
@@ -847,7 +872,7 @@ export function RecordsPage({
                         <div className="record-actions">
                           {table === "articles" && (
                             <>
-                              {canEdit && (
+                              {canEdit && !inTrash && (
                                 <Button
                                   variant="ghost"
                                   className="px-2 text-primary text-xs"
@@ -1022,11 +1047,10 @@ export function RecordsPage({
         <DialogContent className="cms-controls max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {record?.["id"] ? "Edit" : "Add"} {title.toLowerCase()}
+              {record?.["id"] ? "Edit" : "Add"} {editable && recordNames[editable]}
             </DialogTitle>
             <DialogDescription>
-              Write public names and descriptions in Hindi. Use lowercase Roman letters and hyphens
-              for slugs.
+              {editable === "breaking_news" ? "Write the alert in Hindi. Start and expiry times use your local time zone." : "Write public names and descriptions in Hindi. Use lowercase Roman letters and hyphens for slugs."}
             </DialogDescription>
           </DialogHeader>
           <form

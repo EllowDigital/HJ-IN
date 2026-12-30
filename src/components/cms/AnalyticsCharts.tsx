@@ -47,7 +47,7 @@ export function DailyChart({
   const x = (i: number) => width * (i + 0.5);
   const y = (v: number) => 180 - (165 * v) / high;
   const line = points.map(({ value }, i) => (i ? "L" : "M") + x(i) + "," + y(value)).join(" ");
-  const tickCount = Math.min(5, points.length);
+  const tickCount = points.length <= 7 ? points.length : 5;
   const ticks = Array.from({ length: tickCount }, (_, index) =>
     Math.round((index * (points.length - 1)) / Math.max(1, tickCount - 1)),
   );
@@ -167,7 +167,7 @@ export function DailyChart({
               </svg>
             </div>
           </div>
-          <div className="chart-dates">
+          <div className="chart-dates" data-count={ticks.length}>
             {ticks.map((index) => (
               <span key={index} style={{ left: x(index) / 6 + "%" }}>
                 {short(points[index]!.date)}

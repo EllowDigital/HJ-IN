@@ -375,7 +375,7 @@ export function AdminWorkspace({
               <span className="hidden sm:inline">View website</span>
               <ArrowUpRight size={17} />
             </Link>
-            {!editing && pathname !== "/admin/articles" && (
+            {!editing && (
               <Button className="lg:hidden" size="sm" asChild>
                 <Link
                   activeOptions={{ exact: true }}

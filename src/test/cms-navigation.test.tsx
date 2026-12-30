@@ -154,12 +154,12 @@ describe("CMS list navigation", () => {
       .mockResolvedValueOnce({ id: "saved-tag", updated_at: "returned" })
       .mockRejectedValueOnce(new Error("Tag is taken."));
     render(wrap(new QueryClient(), "tags"));
-    fireEvent.click(await screen.findByRole("button", { name: "Add tags" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add tag" }));
     const field = screen.getByLabelText("Name · Hindi");
     fireEvent.change(field, { target: { value: "नगर" } });
     fireEvent.change(screen.getByLabelText("URL slug"), { target: { value: "nagar" } });
     fireEvent.click(screen.getByRole("button", { name: "Save record" }));
-    await screen.findByRole("heading", { name: "Edit tags" });
+    await screen.findByRole("heading", { name: "Edit tag" });
     await waitFor(() => expect(field).toBeEnabled());
     expect(field).toHaveValue("नगर");
     fireEvent.change(field, { target: { value: "शहर" } });

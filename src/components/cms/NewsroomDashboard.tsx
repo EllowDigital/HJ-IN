@@ -53,13 +53,14 @@ export default function NewsroomDashboard() {
         actions={
           <Button
             variant="outline"
+            className="cms-refresh" title="Refresh overview" aria-label="Refresh"
             disabled={dashboard.isFetching}
             onClick={() => dashboard.refetch()}
           >
             <RefreshCw
               className={dashboard.isFetching ? "animate-spin motion-reduce:animate-none" : ""}
             />
-            Refresh
+            <span>Refresh</span>
           </Button>
         }
       />

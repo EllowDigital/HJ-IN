@@ -34,13 +34,14 @@ export function AnalyticsPage() {
         actions={
           <Button
             variant="outline"
+            className="cms-refresh" aria-label="Refresh report" title="Refresh report"
             disabled={!validRange || stats.isFetching}
             onClick={() => stats.refetch()}
           >
             <RefreshCw
               className={stats.isFetching ? "animate-spin motion-reduce:animate-none" : ""}
             />{" "}
-            Refresh report
+            <span>Refresh report</span>
           </Button>
         }
       />
@@ -90,7 +91,7 @@ export function AnalyticsPage() {
           </div>
         </div>
         <p className="report-note text-xs text-muted-foreground">
-          Choose dates up to 90 days apart. Reporting dates use UTC.
+          UTC dates · Up to 90 days apart
           {stats.isPlaceholderData && (
             <span role="status"> Updating the report. The previous range remains visible.</span>
           )}

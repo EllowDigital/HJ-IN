@@ -97,12 +97,12 @@ export function FormSkeleton({ fields = 5 }: { fields?: number }) {
 export function GridSkeleton({ items = 6 }: { items?: number }) {
   return (
     <div
-      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+      className="asset-grid"
       aria-busy="true"
       aria-label="Loading media"
     >
       {Array.from({ length: items }, (_, i) => (
-        <div key={i} className="border border-border bg-background">
+        <div key={i} className="overflow-hidden rounded-xl border border-border bg-background">
           <Skeleton className="aspect-video w-full rounded-none" />
           <div className="space-y-2 p-3">
             <Skeleton className="h-4 w-3/4" />
