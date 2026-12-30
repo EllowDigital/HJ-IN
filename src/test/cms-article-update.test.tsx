@@ -70,10 +70,10 @@ afterEach(() => {
   client.clear();
   vi.restoreAllMocks();
 });
-function openEditor() {
+function openEditor(newStory = false) {
   render(
     <QueryClientProvider client={client}>
-      <ArticleEditor articleId={id} />
+      <ArticleEditor articleId={newStory ? undefined : id} />
     </QueryClientProvider>,
   );
 }
@@ -162,5 +162,96 @@ describe("Published article update", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Schedule$/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Choose a future publication time.");
     expect(calls.save).not.toHaveBeenCalled();
+  });
+});
+
+describe("Compact article workspace", () => {
+  function click(name: string | RegExp) {
+    fireEvent.click(screen.getByRole("button", { name }));
+  }
+  it("opens the missing primary category on manual save and keeps draft edits across panels", async () => {
+    calls.save.mockResolvedValue({ ...article, published_at: null });
+    openEditor(true);
+    const title = await screen.findByRole("textbox", { name: "Article Title" });
+    fireEvent.change(title, { target: { value: "आज की ताजा खबर" } });
+    click("Intro & summary");
+    fireEvent.change(screen.getByRole("textbox", { name: "Subtitle" }), {
+      target: { value: "खबर का उपशीर्षक" },
+    });
+    click("Body");
+    click(/^Settings/);
+    click("SEO");
+    click("Write");
+    click("Save Draft");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Select a primary category.");
+    const primary = screen.getByRole("combobox", { name: "Primary category · required" });
+    expect(primary).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Details" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: /^Settings/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(calls.save).not.toHaveBeenCalled();
+    fireEvent.change(primary, { target: { value: article.category_id } });
+    click("Save Draft");
+    await screen.findByText("Article saved.");
+    expect(calls.save.mock.calls[0]?.[0].data).toMatchObject({
+      id: null,
+      title: "आज की ताजा खबर",
+      subtitle: "खबर का उपशीर्षक",
+      category_id: article.category_id,
+      status: "draft",
+    });
+    click("Write");
+    expect(screen.getByRole("textbox", { name: "Article Title" })).toBe(title);
+    click("Intro & summary");
+    expect(screen.getByRole("textbox", { name: "Subtitle" })).toHaveValue("खबर का उपशीर्षक");
+  });
+
+  it("brings back the hidden intro for a validation error without losing the article", async () => {
+    openEditor();
+    await screen.findByRole("button", { name: "Update" });
+    click("Intro & summary");
+    const excerpt = screen.getByRole("textbox", { name: "Short Description" });
+    fireEvent.change(excerpt, { target: { value: "wrong language" } });
+    click("Body");
+    click("Settings");
+    click("Coverage");
+    click("Update");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Short Description");
+    expect(excerpt).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Write" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("textbox", { name: "Article Title" })).toHaveValue(article.title);
+    expect(calls.save).not.toHaveBeenCalled();
+  });
+
+  it("keeps the selected panel and edited fields after saving and previewing", async () => {
+    calls.save.mockResolvedValue(article);
+    openEditor();
+    await screen.findByRole("button", { name: "Update" });
+    click("Settings");
+    click("SEO");
+    const seoTitle = screen.getByRole("textbox", { name: "SEO Title" });
+    fireEvent.change(seoTitle, { target: { value: "नया शीर्षक" } });
+    click("Update");
+    await screen.findByText("Article saved.");
+    expect(screen.getByRole("button", { name: "SEO" })).toHaveAttribute("aria-pressed", "true");
+    expect(seoTitle).toHaveValue("नया शीर्षक");
+    click("Preview");
+    expect(await screen.findByRole("dialog")).toHaveTextContent(article.title);
+    click("Close");
+    expect(seoTitle).toHaveValue("नया शीर्षक");
+    expect(calls.save).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not expose publishing, scheduling or administrator actions to journalists", async () => {
+    calls.access.mockResolvedValue({ role: "journalist" });
+    openEditor(true);
+    await screen.findByRole("button", { name: "Submit for review" });
+    for (const name of ["Publish", "Schedule", "Delete", "Archive"])
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    click(/^Settings/);
+    click("SEO");
+    expect(screen.queryByRole("button", { name: "Get AI suggestions" })).not.toBeInTheDocument();
   });
 });
