@@ -1,11 +1,15 @@
 # First administrator setup
 
-## Owner setup
+## Default state
 
-1. Explicitly choose the email receiving the first Super Admin invitation. Save it as the server-only `FIRST_ADMIN_EMAIL` configuration through Lovable Secrets. Never place passwords in configuration or chat.
+Setup is disabled. The login page has no setup link. With the default configuration, `/admin/setup` redirects to staff sign-in and the invitation handler rejects direct calls before any privileged access. Existing staff invitations and password recovery remain available through their separate workflows.
+
+## Owner setup for a fresh database only
+
+1. Explicitly choose the email receiving the first Super Admin invitation. Save it as the server-only `FIRST_ADMIN_EMAIL` configuration through Lovable Secrets. Temporarily set the server-only flag `ENABLE_FIRST_ADMIN_SETUP=true` for this first invitation. Never place passwords in configuration or chat.
 2. In external Supabase Authentication, confirm email/password sign-in is enabled and email delivery is configured. Add the exact preview `/admin/reset-password` URL to Authentication → URL Configuration → Redirect URLs, and the published equivalent when available.
 3. Open `/admin/setup`, enter that approved email, and send the invitation.
-4. Open the email link, choose a password of at least 12 characters privately, then sign in at `/admin/login`. Invite additional staff through the CMS staff page after signing in.
+4. Turn the flag off after the invitation. Open the email link, choose a password of at least 12 characters privately, then sign in at `/admin/login`. Invite additional staff through the CMS staff page after signing in.
 
 The first account is named Testing Administrator and explicitly assigned Super Admin. It is a real persistent account, not a shared demo login. Remove or demote testing accounts after establishing another active Super Admin through the existing staff controls.
 
@@ -18,7 +22,7 @@ The first account is named Testing Administrator and explicitly assigned Super A
 - Invitation delivery is external to the database transaction. If email succeeds but activation fails, the inactive account must be inspected by the owner in Supabase; setup does not automatically delete accounts or grant access to a replacement identity. Repeated invitations to an existing account may be rejected by Supabase.
 - Password updates use a verified recovery/invitation session. Supabase validates the invitation token; subsequent staff reads independently validate active roles server-side.
 
-## Verification
+## Historical verification before setup was disabled
 
 14 focused tests passed. Browser checks passed for the login → setup link, unapproved-email rejection, missing invitation rejection, and 411px phone layout with no horizontal overflow. Database checks confirm anonymous setup reads and client execution of setup functions are denied; zero staff roles existed at verification.
 

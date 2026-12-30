@@ -1,7 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
+import { canStartSetup } from "@/lib/cms/bootstrap.functions";
 import { FirstAdminSetup } from "@/components/cms/FirstAdminSetup";
 import { adminHead } from "@/lib/cms/metadata";
 export const Route = createFileRoute("/admin/setup")({
-  head: () => adminHead("First administrator setup"),
+  beforeLoad: async () => {
+    if (!(await canStartSetup())) throw redirect({ to: "/admin/login", replace: true });
+  },
+  head: () => adminHead("Staff access"),
   component: FirstAdminSetup,
 });
