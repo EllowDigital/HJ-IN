@@ -419,8 +419,8 @@ export async function readPublication(
                 ? [
                     {
                       src,
-                      alt: m.alt_text_hi || a.title,
-                      caption: m.caption_hi ?? "",
+                      alt:a.language==="en"? a.title : m.alt_text_hi || a.title,
+                      caption: a.language==="en"?"":m.caption_hi ?? "",
                       credit: m.credit ?? "",
                     },
                   ]
@@ -465,9 +465,9 @@ export async function readPublication(
       tags: [],
       image: image ? (delivery.get(image.id) ?? "") : "",
       ...(image && imageSets.has(image.id) ? { imageSet: imageSets.get(image.id)! } : {}),
-      imageCaption: a.editorial?.caption || image?.caption_hi || "",
+      imageCaption: a.editorial?.caption || (a.language==="hi" && image?.caption_hi) || "",
       imageCredit: image?.credit ?? "",
-      imageAlt: a.editorial?.alt || image?.alt_text_hi || a.title,
+      imageAlt: a.editorial?.alt || (a.language==="hi" && image?.alt_text_hi) || a.title,
       author: localName(author) ?? "",
       location: a.article_locations?.length
         ? coverageSummary(
@@ -477,8 +477,9 @@ export async function readPublication(
               district: l.district ?? "",
               city: l.city ?? "",
             })),
+            a.language==="en"
           )
-        : [a.location_city, a.location_state].filter(Boolean).map(placeLabel).join(", "),
+        : [a.location_city, a.location_state].filter(Boolean).map(v=>a.language==="en"?placeKey(v??""):placeLabel(v)).join(", "),
       publishedAt: a.published_at,
       readMins: Math.max(1, Math.ceil(body.join(" ").length / 1000)),
       isFeatured: a.is_featured,

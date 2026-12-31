@@ -27,7 +27,9 @@ export function publicFilters(input: Record<string, unknown>): PublicFilters {
         .filter(
           (k) =>
             /^\d{4}-\d{2}-\d{2}$/.test(String(input[k])) &&
-            Number.isFinite(Date.parse(String(input[k]))),
+            typeof input[k] === "string" &&
+            Number.isFinite(Date.parse(String(input[k]))) &&
+            new Date(String(input[k])).toISOString().slice(0,10)===input[k],
         )
         .map((k) => [k, input[k]]),
     ),
@@ -43,7 +45,7 @@ export function searchFilters(
   return {
     ...publicFilters(input),
     ...(typeof q === "string" && q
-      ? { q: q.slice(0, 120) }
+      ? { q: q.slice(0, 120).replace(/^#(?=\d+$)/,"") }
       : typeof q === "number" && Number.isSafeInteger(q)
         ? { q }
         : {}),

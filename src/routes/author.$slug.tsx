@@ -1,7 +1,7 @@
 import { createFileRoute, notFound, Link, redirect } from "@tanstack/react-router";
 import { authorPage } from "@/data/authors.functions";
 import { publicPageHeaders } from "@/lib/public-cache";
-import { absoluteSiteUrl } from "@/lib/site-url";
+import {editionLinks} from "@/data/edition-links";
 import { publicFilters } from "@/data/public-filters";
 import { NewsCard } from "@/components/news/NewsCard";
 import { CheckCircle2 } from "lucide-react";
@@ -23,18 +23,22 @@ export const Route = createFileRoute("/author/$slug")({
         search: deps,
         statusCode: 301,
       });
-    return a;
+    const links=editionLinks("/author/"+encodeURIComponent(a.slug),deps.lang==="en",true,{category:deps.category,page:deps.page});
+    return {...a,links,english:deps.lang==="en"};
   },
   head: ({ loaderData: a }) =>
     a
       ? {
           meta: [
             { title: a.name + " — Hindustan Janmat" },
+            {property:"og:type",content:"profile"},
+            {property:"og:locale",content:a.english?"en_IN":"hi_IN"},
+            {property:"og:title",content:a.name+" — Hindustan Janmat"},
+            {property:"og:url",content:a.links[0]!.href},
+            ...(a.photo?[{property:"og:image",content:a.photo}]:[]),
             { name: "description", content: a.fields.intro || a.bio?.slice(0, 160) || a.name },
           ],
-          links: [
-            { rel: "canonical", href: absoluteSiteUrl("/author/" + encodeURIComponent(a.slug)) },
-          ],
+          links:a.links,
           scripts: [
             {
               type: "application/ld+json",
@@ -47,7 +51,7 @@ export const Route = createFileRoute("/author/$slug")({
                 sameAs: a.fields.social,
                 description: a.fields.intro,
                 knowsAbout: a.fields.expertise,
-                url: absoluteSiteUrl("/author/" + encodeURIComponent(a.slug)),
+                url: a.links[0]!.href,
               }).replace(/</g, "\\u003c"),
             },
           ],

@@ -1,4 +1,4 @@
-import { placeLabel } from "@/data/locations";
+import { placeLabel,placeKey } from "@/data/locations";
 export const coverageLevels = [
   "none",
   "local",
@@ -94,9 +94,9 @@ export function categoryPath(categories: readonly CategoryNode[], id: string): s
 export function secondaryCategories(primary: string, ids: string[]) {
   return [...new Set(ids)].filter((id) => id !== primary);
 }
-export function coverageSummary(locations: CoverageLocation[]) {
+export function coverageSummary(locations: CoverageLocation[], english=false) {
   return locations
-    .map((l) => [l.city, l.district, l.state, l.country].filter(Boolean).map(placeLabel).join(", "))
+    .map((l) => [l.city, l.district, l.state, l.country].filter(Boolean).map(x=>english?placeKey(x):placeLabel(x)).join(", "))
     .join(" · ");
 }
 export type GeographicFilter = {

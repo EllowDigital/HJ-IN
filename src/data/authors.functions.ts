@@ -20,7 +20,7 @@ export const authorPage = createServerFn({ method: "GET" })
       id: string;
       slug: string;
       name_hi: string;
-      name_en: string;
+      name_en: string | null;
       avatar_media_id: string | null;
       designation: string | null;
       bio_hi: string | null;
@@ -65,7 +65,7 @@ export const authorPage = createServerFn({ method: "GET" })
       photo: portrait?.photo,
       designation: author.designation,
       verified: author.verified,
-      name: data.lang === "en" ? author.name_en : author.name_hi,
+      name: data.lang === "en" ? author.name_en || author.name_hi : author.name_hi,
       bio: data.lang === "en" ? author.bio_en : author.bio_hi,
       fields: { ...fields, social: author.verified ? fields.social : [] },
       articles: feed.articles,
@@ -73,3 +73,20 @@ export const authorPage = createServerFn({ method: "GET" })
       categories: feed.categories,
     };
   });
+
+// Only searchable public credits on released stories can appear in the reader's picker.
+export const publishedAuthors=createServerFn({method:"GET"})
+ .validator(z.object({q:z.string().max(80),lang:z.enum(["hi","en"]),page:z.number().int().min(0).max(100000)}))
+ .handler(async({data})=>{
+   if(!newsroomEnabled()) return {rows:[],more:false};
+   let query=publicDb().from("authors")
+     .select("id,name_hi,name_en,article_authors!inner(articles!inner(language))")
+     .eq("article_authors.articles.language",data.lang);
+   const q=data.q.replace(/[^\p{L}\p{M}\p{N} -]/gu,"").trim();
+   if(q)query=query.or(["name_hi","name_en","slug"].map(k=>k+".ilike.%"+q+"%").join(","));
+   const {data:rows,error}=await query.order(data.lang==="en"?"name_en":"name_hi").order("id")
+     .range(data.page*12,data.page*12+12).limit(1,{referencedTable:"article_authors"})
+     .returns<{id:string;name_hi:string;name_en:string|null}[]>();
+   if(error) throw new Error("Authors unavailable.");
+   return {rows:rows.slice(0,12).map(a=>({id:a.id,name:data.lang==="en"?a.name_en||a.name_hi:a.name_hi})),more:rows.length>12};
+ });

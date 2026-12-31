@@ -4,6 +4,7 @@ import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
+import { AuthorFilter } from "@/components/news/AuthorFilter";
 import { NewsCard } from "@/components/news/NewsCard";
 import { publishedListOptions } from "@/data/publication";
 import { useServerFn } from "@tanstack/react-start";
@@ -49,21 +50,22 @@ export const Route = createFileRoute("/search")({
         }),
       ),
     ]);
-    return results;
+    return {...results,english:deps.lang==="en"};
   },
-  head: () => ({
-    meta: [
-      { name: "robots", content: "noindex,follow" },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { title: "खोजें — हिन्दुस्तान जनमत" },
-      { name: "description", content: "हिन्दुस्तान जनमत की ख़बरें खोजें।" },
-      { property: "og:title", content: "खोजें — हिन्दुस्तान जनमत" },
-      { property: "og:description", content: "हिन्दुस्तान जनमत की ख़बरें खोजें।" },
-      { property: "og:url", content: absoluteSiteUrl("/search") },
-    ],
-    links: [{ rel: "canonical", href: absoluteSiteUrl("/search") }],
-  }),
+  head:({loaderData})=>{
+    const en=loaderData?.english;
+    const title=en?"Search — Hindustan Janmat":"खोजें — हिन्दुस्तान जनमत";
+    const description=en?"Search news from Hindustan Janmat.":"हिन्दुस्तान जनमत की ख़बरें खोजें।";
+    const href=absoluteSiteUrl(en?"/search?lang=en":"/search");
+    return {meta:[
+      {name:"robots",content:"noindex,follow"},
+      {property:"og:type",content:"website"},
+      {property:"og:locale",content:en?"en_IN":"hi_IN"},
+      {name:"twitter:card",content:"summary_large_image"},
+      {title},{name:"description",content:description},{property:"og:title",content:title},
+      {property:"og:description",content:description},{property:"og:url",content:href}
+    ],links:[{rel:"canonical",href}]};
+  },
   component: SearchPage,
 });
 
@@ -89,6 +91,7 @@ function SearchPage() {
   const [value, setValue] = useState(q);
   useEffect(() => setValue(q), [q]);
   const results = result.articles;
+  const filtered=!!(q||state||city||district||country||coverage||category||author||from||until);
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (value.trim()) {
@@ -135,7 +138,7 @@ function SearchPage() {
       {upgraded && (
         <div className="hj-tools mb-4 border rounded">
           <select
-            aria-label="Edition"
+            aria-label={english?"Edition":"भाषा"}
             value={lang ?? "hi"}
             onChange={(e) =>
               navigate({
@@ -149,7 +152,7 @@ function SearchPage() {
           </select>
           {q && (
             <select
-              aria-label="Sort results"
+              aria-label={english?"Sort results":"क्रम बदलें"}
               value={sort ?? "latest"}
               onChange={(e) =>
                 navigate({
@@ -168,9 +171,11 @@ function SearchPage() {
           )}
           {(["from", "until"] as const).map((key) => (
             <label key={key}>
-              {key === "from" ? "From" : "Through"}{" "}
+              {key === "from" ? (english?"From":"इस दिन से") : (english?"Through":"इस दिन तक")}{" "}
               <input
                 type="date"
+                min={key==="until"?from:undefined}
+                max={key==="from"?until:undefined}
                 value={current[key] ?? ""}
                 onChange={(e) =>
                   navigate({
@@ -188,11 +193,13 @@ function SearchPage() {
                 navigate({ to: "/search", search: { ...current, author: undefined, page: 1 } })
               }
             >
-              Remove author filter
+              {english?"Remove author filter":"लेखक फ़िल्टर हटाएँ"}
             </Button>
           )}
         </div>
       )}
+      {upgraded && <AuthorFilter key={lang??"hi"} selected={author} english={english}
+       onChange={id=>navigate({to:"/search",search:{...current,author:id,page:1}})}/>}
       <label className="mb-4 grid max-w-xl gap-2 text-sm font-semibold">
         {english ? "Category" : "श्रेणी"}
         <select
@@ -251,7 +258,7 @@ function SearchPage() {
           })
         }
       />
-      {(q || state || city || district || country || coverage || category) &&
+      {filtered &&
         results.length === 0 && (
           <p className="text-muted-foreground">
             {english
@@ -259,7 +266,7 @@ function SearchPage() {
               : "कोई परिणाम नहीं मिला। दूसरा शब्द आज़माएँ।"}
           </p>
         )}
-      {(q || state || city || district || country || coverage || category) && (
+      {filtered && (
         <p className="mb-5 text-sm text-muted-foreground">
           {result.total} {english ? "stories" : "ख़बरें"}
         </p>
