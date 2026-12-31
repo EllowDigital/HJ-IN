@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { profileColumns, withPhotos, type StaffProfile } from "./profiles.server";
+import {newsroomEnabled,deskAccess,effective} from "./desk.server";
 import { staffRoles, type StaffRole } from "./permissions";
 
 export const getStaffAccess = createServerFn({ method: "GET" })
@@ -26,6 +27,7 @@ export const getStaffAccess = createServerFn({ method: "GET" })
         "Your account does not have active staff access. Contact the publication administrator.",
       );
     return {
+      newsroom:newsroomEnabled(), ...(newsroomEnabled()?await deskAccess(context.supabase,assignment.role,context.userId):{permissions:effective(assignment.role,[]),choices:[],unread:0}),
       profile: (await withPhotos(context.supabase, [profile]))[0]!,
       role: assignment.role as StaffRole,
     };

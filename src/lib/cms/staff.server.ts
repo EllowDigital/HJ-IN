@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
-import { canAdminister, type StaffRole } from "./permissions";
+import { canAdminister,staffRoles, type StaffRole } from "./permissions";
 
 export async function requireStaff(
   client: SupabaseClient<Database>,
@@ -11,7 +11,7 @@ export async function requireStaff(
     client.from("profiles").select("id,is_active").eq("id", userId).maybeSingle(),
     client.from("user_roles").select("role").eq("user_id", userId).maybeSingle(),
   ]);
-  if (!profile?.is_active || !assignment || (adminOnly && !canAdminister(assignment.role)))
+  if (!profile?.is_active || !assignment || !staffRoles.includes(assignment.role) || (adminOnly && !canAdminister(assignment.role)))
     throw new Error("You do not have permission for this action.");
   return assignment.role as StaffRole;
 }

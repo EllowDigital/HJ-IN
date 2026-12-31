@@ -1,3 +1,4 @@
+import {byline,editorialFields} from "./desk";
 import { z } from "zod";
 import {
   coverageFields,
@@ -45,7 +46,11 @@ export const articleInputSchema = z
     id: z.string().uuid().nullable(),
     expected_updated_at: z.string().nullable(),
     video_id: z.string().uuid().nullable().optional(),
-    title: z.string().trim().min(1).max(500).regex(/[ऀ-ॿ]/),
+    title: z.string().trim().min(1).max(500),
+    language:z.enum(["hi","en"]).optional(),
+    translation_of:z.string().uuid().nullable().optional(),
+    credits:byline.optional(),
+    editorial:editorialFields.optional(),
     subtitle: z.string().max(500),
     slug: z
       .string()
@@ -81,7 +86,9 @@ export const articleInputSchema = z
   })
   .strict()
   .superRefine((data, ctx) => {
-    for (const [key, value] of Object.entries({
+    const script=data.language==="en"?/[a-zA-Z]/:/[ऄ-ह]/; const edition=data.language==="en"?"English":"Hindi";
+if(data.credits&&(data.credits[0]?.id??null)!==data.author_id)ctx.addIssue({code:"custom",path:["credits"],message:"Check the primary byline."});
+for (const [key, value] of Object.entries({
       title: data.title,
       subtitle: data.subtitle,
       excerpt: data.excerpt,
@@ -89,8 +96,8 @@ export const articleInputSchema = z
       seo_title: data.seo_title,
       seo_description: data.seo_description,
     })) {
-      if (value?.trim() && !/[ऄ-ह]/.test(value))
-        ctx.addIssue({ code: "custom", path: [key], message: "Use Hindi for this field." });
+      if (value?.trim() && !script.test(value))
+        ctx.addIssue({ code: "custom", path: [key], message: "Use "+edition+" for this field." });
     }
     function read(nodes: unknown[], depth = 0): string {
       if (depth > 20) return "";
@@ -108,13 +115,13 @@ export const articleInputSchema = z
     }
     const body = read(data.content.blocks);
     if (
-      (body && !/[ऄ-ह]/.test(body)) ||
+      (body && !script.test(body)) ||
       (!body && !data.video_id && ["scheduled", "published", "in_review"].includes(data.status))
     )
       ctx.addIssue({
         code: "custom",
         path: ["content"],
-        message: "Write the article body in Hindi.",
+        message: "Write the article body in "+edition+".",
       });
     if (data.coverage_level !== undefined && data.locations !== undefined) {
       const message = validateCoverage(data.coverage_level, data.locations);
