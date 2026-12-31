@@ -36,4 +36,5 @@ if(existsSync("docs/releases"))for(const file of readdirSync("docs/releases").fi
  await run(file,read("docs/releases/"+file));console.log(file,"OK");
 }
 if(existsSync("scripts/fixtures/newsroom.sql")) await run("verification",read("scripts/fixtures/newsroom.sql"));
+await run("mail verification",read("scripts/fixtures/mail.sql")); console.log("Editorial workflow, delivery and consent checks passed.");
 await db.close();
