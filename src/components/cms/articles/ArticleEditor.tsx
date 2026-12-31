@@ -1,7 +1,7 @@
 import { notifyPublicationChange } from "@/lib/public-cache";
 import { canAdminister } from "@/lib/cms/permissions";
 import { storySlug } from "@/lib/cms/slug";
-import { ArticleStatusBadge } from "./WorkspaceUI";
+import { ArticleStatusBadge } from "@/components/cms/workspace/WorkspaceUI";
 
 import { ArticleBody } from "@/components/news/ArticleBody";
 import { ShareStory } from "./ShareStory";
@@ -20,7 +20,7 @@ import {
   articleHistory,
   changeArticleTrash,
 } from "@/lib/cms/articles.functions";
-import { MediaPicker } from "./MediaPicker";
+import { MediaPicker } from "@/components/cms/media/MediaPicker";
 import { getStaffAccess } from "@/lib/cms/access.functions";
 import { RichEditor } from "./RichEditor";
 import { Button } from "@/components/ui/button";

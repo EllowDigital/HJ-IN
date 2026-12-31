@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
 import { getStaffAccess } from "@/lib/cms/access.functions";
-import { AdminWorkspace } from "@/components/cms/AdminWorkspace";
+import { AdminWorkspace } from "@/components/cms/workspace/AdminWorkspace";
 import { WorkspaceSkeleton } from "@/components/loading/Loaders";
 export const Route = createFileRoute("/_authenticated/admin")({
   pendingComponent: WorkspaceSkeleton,

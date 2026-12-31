@@ -2,23 +2,40 @@
 
 ## Organization
 
-The application is organized by responsibility rather than duplicating public and CMS code into new app roots. Routes stay thin and reference presentation under `src/components`; data access and authorization stay outside presentation files.
+Routes in `src/routes` connect page components to their loaders. Presentation lives under `src/components`. Data access and authorization stay outside the page components.
 
-- Public rendering: `components/news` and `components/layout`.
-- Staff screens: `components/cms`.
-- Shared controls: `components/ui`.
-- Public data: `data` with explicit news helper inputs and empty defaults.
-- Staff operations: `lib/cms`, with authorization validated in server handlers.
-- Generated integrations: `integrations/supabase` and `generated`.
-- Tests: `test`, kept separate from generated declarations.
+- Public pages use `components/news` and `components/layout`.
+- Staff screens live under `components/cms`, grouped by feature below.
+- Shared controls live in `components/ui`.
+- Public reads go through `data` with explicit news helper inputs and empty defaults.
+- Staff operations in `lib/cms` validate authorization in server handlers.
+- Generated integrations live in `integrations/supabase` and `generated`.
+- Tests live in `test`, separate from generated declarations.
 
-The `*.functions.ts` suffix identifies server-function boundaries; `*.server.ts` identifies server-only implementation. Preserve these boundaries when moving code.
+The `*.functions.ts` suffix identifies server functions. The `*.server.ts` suffix identifies server-only implementation. Preserve these boundaries when moving code.
+
+## CMS components
+
+| Directory under `src/components/cms` | Responsibility                                                  |
+| ------------------------------------ | --------------------------------------------------------------- |
+| `workspace`                          | Persistent shell, dashboard and shared page controls            |
+| `auth`                               | Sign-in, password recovery and opt-in first administrator setup |
+| `articles`                           | Composer, rich text, classification, previews and sharing       |
+| `records`                            | Record lists, quick edits, editorial management and trash       |
+| `media`                              | Library, file pickers and cropping                              |
+| `analytics`                          | Reports and accessible charts                                   |
+| `staff`                              | Staff management and profile editing                            |
+| `settings`                           | Publication settings and audit maintenance                      |
+
+Use `src/hooks/useWorkspacePreference.ts` for enumerated view choices. Each browser stores these under the signed-in staff ID and page. The sidebar preference applies across the workspace. The media library, pickers and trash have independent layouts. Keep content, credentials and permission decisions out of display preferences.
+
+Close a task dialog after its write succeeds. Preserve the underlying page, filters and selection context. On error, keep the form open and show the problem near the affected controls. Full-page editors stay open after saving.
 
 ## Cleanup scope
 
 Removed unused template controls and their exclusive packages, the unused template mobile hook, and nine unreferenced sample-news image files. Existing domain features, historical database migrations, tests, operational reports, authentication storage, and error reporting are retained.
 
-Bun is the repository package manager. Keep `bun.lock`; do not maintain a competing npm lockfile. Local incremental TypeScript cache files are disposable, not application source.
+Keep the Bun lockfile for Lovable and the npm lockfile for Netlify in sync when changing dependencies. Local incremental TypeScript cache files are disposable.
 
 Formatting excludes generated model/database declarations, historical migrations, platform metadata, and local caches. Format edited source and documentation rather than rewriting all operational history.
 

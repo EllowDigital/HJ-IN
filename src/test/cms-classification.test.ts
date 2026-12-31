@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
+import { validateCoverage } from "@/lib/cms/article-input";
 import {
   categoryDescendants,
   categoryPath,
   coverageFields,
   normalizeLocations,
-  validateCoverage,
   secondaryCategories,
   cleanGeographicFilter,
 } from "@/lib/cms/classification";

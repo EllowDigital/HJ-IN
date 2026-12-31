@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { AuthForm } from "@/components/cms/AuthForm";
+import { AuthForm } from "@/components/cms/auth/AuthForm";
 import {
   authFailureMessage,
   forgetPasswordEmail,

@@ -8,7 +8,7 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AdminWorkspace } from "@/components/cms/AdminWorkspace";
+import { AdminWorkspace } from "@/components/cms/workspace/AdminWorkspace";
 
 const access = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));

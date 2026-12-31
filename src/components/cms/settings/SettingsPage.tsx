@@ -10,9 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Loader2, Save, RefreshCw, Settings2 } from "lucide-react";
-import { MediaPicker } from "./MediaPicker";
+import { MediaPicker } from "@/components/cms/media/MediaPicker";
 import { LogMaintenance } from "./LogMaintenance";
-import { CMSPageHeader, CMSPanel } from "./WorkspaceUI";
+import { CMSPageHeader, CMSPanel } from "@/components/cms/workspace/WorkspaceUI";
 type Settings = Awaited<ReturnType<typeof getSettings>>;
 const fieldLabels: Record<string, string> = {
   name_hi: "Publication name · Hindi",

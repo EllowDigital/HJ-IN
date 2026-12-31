@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { useState } from "react";
-import { ArticleClassification, PrimaryCategory } from "@/components/cms/ArticleClassification";
+import {
+  ArticleClassification,
+  PrimaryCategory,
+} from "@/components/cms/articles/ArticleClassification";
 import { CoverageFilter } from "@/components/news/CoverageFilter";
 import type { CoverageLevel, CoverageLocation } from "@/lib/cms/classification";
 const categories = [

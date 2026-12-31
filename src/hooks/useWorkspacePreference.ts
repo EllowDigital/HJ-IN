@@ -4,7 +4,10 @@ export const WorkspaceScope = createContext({ staffId: "", page: "" });
 
 /** Group edit URLs by screen, never by article, query string, or search text. */
 export function workspacePage(pathname: string) {
-  return pathname.replace(/\/$/, "").replace(/\/articles\/[^/]+\/(edit|preview)$/, "/articles/$1");
+  return pathname
+    .replace(/[?#].*$/, "")
+    .replace(/\/$/, "")
+    .replace(/\/articles\/[^/]+\/(edit|preview)$/, "/articles/$1");
 }
 
 // Only allow enumerated display choices. Storage is optional and never grants access.
@@ -34,7 +37,10 @@ export function useWorkspacePreference<const T extends string>(
   const value = choices.find((item) => item === current) ?? fallback;
 
   useEffect(() => {
-    setStored({ key, value: read(key, legacy) });
+    const latest = read(key, legacy);
+    setStored((previous) =>
+      previous.key === key && previous.value === latest ? previous : { key, value: latest },
+    );
     if (!key) return;
     // Adopt the old device setting once, without sharing subsequent changes across accounts.
     if (legacy) {

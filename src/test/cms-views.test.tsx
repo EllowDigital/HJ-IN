@@ -1,9 +1,18 @@
 import { useState, type ReactNode } from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import NewsroomDashboard from "@/components/cms/NewsroomDashboard";
-import { CMSViewSwitch } from "@/components/cms/WorkspaceUI";
+import NewsroomDashboard from "@/components/cms/workspace/NewsroomDashboard";
+import { CMSViewSwitch } from "@/components/cms/workspace/WorkspaceUI";
+import { WorkspaceScope, workspacePage, useWorkspaceLayout } from "@/hooks/useWorkspacePreference";
 
 const fetchOverview = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -14,6 +23,8 @@ vi.mock("@/lib/cms/records.functions", () => ({ dashboardData: fetchOverview }))
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  localStorage.clear();
   vi.clearAllMocks();
 });
 
@@ -34,6 +45,46 @@ function Views() {
 }
 
 describe("Workspace views", () => {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <WorkspaceScope.Provider value={{ staffId: "demo", page: "/admin/articles" }}>
+      {children}
+    </WorkspaceScope.Provider>
+  );
+
+  it("keeps editor preferences independent of story IDs, query terms and fragments", () => {
+    expect(workspacePage("/admin/articles/story-id/edit/?q=private")).toBe("/admin/articles/edit");
+    expect(workspacePage("/admin/articles/another/preview#title")).toBe("/admin/articles/preview");
+    expect(workspacePage("/admin/articles/new")).toBe("/admin/articles/new");
+  });
+
+  it("ignores invalid choices and handles layout changes from other tabs", () => {
+    const key = "hj:cms:demo:/admin/articles:articles";
+    localStorage.setItem(key, "unknown");
+    const { result } = renderHook(() => useWorkspaceLayout("articles", "table"), { wrapper });
+    expect(result.current[0]).toBe("table");
+    localStorage.setItem(key, "list");
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+    });
+    expect(result.current[0]).toBe("list");
+    localStorage.clear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: null }));
+    });
+    expect(result.current[0]).toBe("table");
+  });
+
+  it("allows switching layouts even if the browser blocks storage", () => {
+    const blocked = () => {
+      throw new DOMException("Unavailable", "SecurityError");
+    };
+    vi.spyOn(localStorage, "getItem").mockImplementation(blocked);
+    vi.spyOn(localStorage, "setItem").mockImplementation(blocked);
+    const { result } = renderHook(() => useWorkspaceLayout("articles", "table"), { wrapper });
+    act(() => result.current[1]("compact"));
+    expect(result.current[0]).toBe("compact");
+  });
+
   it("keeps a single tab stop and moves focus and selection together", () => {
     render(<Views />);
     const group = within(screen.getByRole("radiogroup", { name: "Library view" }));

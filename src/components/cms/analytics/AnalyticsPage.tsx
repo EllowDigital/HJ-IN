@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RefreshCw, ChartNoAxesCombined, Newspaper, FolderTree, Activity } from "lucide-react";
-import { CMSPageHeader } from "./WorkspaceUI";
+import { CMSPageHeader } from "@/components/cms/workspace/WorkspaceUI";
 export function AnalyticsPage() {
   const fetch = useServerFn(analyticsData);
   const [period, setPeriod] = useWorkspacePreference("range", ["7", "30", "90"], "7");

@@ -1,17 +1,20 @@
-import { createFileRoute, getRouteApi } from "@tanstack/react-router";
-import { RecordsPage } from "@/components/cms/RecordsPage";
+import { createFileRoute, getRouteApi, type SearchSchemaInput } from "@tanstack/react-router";
+import { RecordsPage } from "@/components/cms/records/RecordsPage";
 import { adminHead } from "@/lib/cms/metadata";
-import { articleListSearchSchema, normalizeArticleFilters } from "@/lib/cms/listing";
+import { type ArticleListFilters, normalizeArticleFilters } from "@/lib/cms/listing";
+
+type ArticleSearch = SearchSchemaInput &
+  Partial<Omit<ArticleListFilters, "q">> & { q?: string | number };
 export const Route = createFileRoute("/_authenticated/admin/articles/")({
   ssr: false,
-  validateSearch: articleListSearchSchema,
+  validateSearch: (input: ArticleSearch) => normalizeArticleFilters(input),
   head: () => adminHead("Articles"),
   component: ArticlesPage,
 });
 
 function ArticlesPage() {
   const api = getRouteApi("/_authenticated/admin/articles/");
-  const filters = normalizeArticleFilters(api.useSearch());
+  const filters = api.useSearch();
   const navigate = api.useNavigate();
   return (
     <RecordsPage

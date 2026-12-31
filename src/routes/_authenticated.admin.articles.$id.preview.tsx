@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArticlePreview } from "@/components/cms/ArticlePreview";
+import { ArticlePreview } from "@/components/cms/articles/ArticlePreview";
 import { adminHead } from "@/lib/cms/metadata";
 export const Route = createFileRoute("/_authenticated/admin/articles/$id/preview")({
   head: () => adminHead("Private article preview"),

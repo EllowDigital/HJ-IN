@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { StaffPage } from "@/components/cms/StaffPage";
+import { StaffPage } from "@/components/cms/staff/StaffPage";
 import { canDeleteStaff } from "@/lib/cms/permissions";
 
 const api = vi.hoisted(() => ({
@@ -11,7 +11,7 @@ const api = vi.hoisted(() => ({
   access: vi.fn(),
 }));
 vi.mock("@tanstack/react-router", () => ({ useBlocker: vi.fn() }));
-vi.mock("@/components/cms/MediaPicker", () => ({ MediaPicker: () => null }));
+vi.mock("@/components/cms/media/MediaPicker", () => ({ MediaPicker: () => null }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/cms/access.functions", () => ({ getStaffAccess: api.access }));
 vi.mock("@/lib/cms/staff.functions", () => ({

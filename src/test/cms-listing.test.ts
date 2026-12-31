@@ -1,25 +1,33 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  applyArticleFilters,
-  articleListSearchSchema,
-  normalizeArticleFilters,
-} from "@/lib/cms/listing";
+import { applyArticleFilters, normalizeArticleFilters } from "@/lib/cms/listing";
 
 describe("Article list filters", () => {
   it("keeps status and page and ignores the legacy language parameter", () => {
     expect(
-      normalizeArticleFilters(
-        articleListSearchSchema.parse({
-          status: "in_review",
-          language: "en",
-          page: 3,
-          q: "Lucknow",
-        }),
-      ),
+      normalizeArticleFilters({
+        status: "in_review",
+        language: "en",
+        page: 3,
+        q: "Lucknow",
+      }),
     ).toEqual({ status: "in_review", page: 3, q: "Lucknow" });
   });
   it("preserves numeric search parameters on reload", () => {
-    expect(articleListSearchSchema.parse({ q: 1026 }).q).toBe("1026");
+    expect(normalizeArticleFilters({ q: 1026 }).q).toBe("1026");
+  });
+  it("drops malformed URL values and keeps valid filters", () => {
+    expect(
+      normalizeArticleFilters({
+        q: [],
+        page: "all",
+        status: null,
+        from: false,
+        category: {},
+        country: " भारत ",
+        sort: "number",
+        author: "editor",
+      }),
+    ).toEqual({ q: "", page: 1, status: "", country: "भारत", sort: "number", author: "editor" });
   });
   it("bounds invalid pagination and ignores unsupported filters", () => {
     expect(normalizeArticleFilters({ status: "deleted", page: -5, q: "x".repeat(130) })).toEqual({

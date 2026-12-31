@@ -26,7 +26,7 @@ import { LoaderCircle, Mail, Trash2, Search, ShieldAlert, Users } from "lucide-r
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useWorkspaceLayout } from "@/hooks/useWorkspacePreference";
-import { CMSPageHeader, LayoutSwitch } from "./WorkspaceUI";
+import { CMSPageHeader, LayoutSwitch } from "@/components/cms/workspace/WorkspaceUI";
 export function StaffPage() {
   const [layout, setLayout] = useWorkspaceLayout("staff", "table");
   const remove = useServerFn(deleteStaff);

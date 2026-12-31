@@ -1,5 +1,4 @@
 import { placeLabel } from "@/data/locations";
-import { z } from "zod";
 export const coverageLevels = [
   "none",
   "local",
@@ -31,13 +30,7 @@ export const editorPlaceFields = {
   district: "District",
   city: "City",
 };
-export const coverageLocationSchema = z.object({
-  country: z.string().trim().min(1).max(80),
-  state: z.string().trim().max(80),
-  district: z.string().trim().max(80),
-  city: z.string().trim().max(80),
-});
-export type CoverageLocation = z.infer<typeof coverageLocationSchema>;
+export type CoverageLocation = Record<keyof typeof editorPlaceFields, string>;
 export const emptyLocation = (): CoverageLocation => ({
   country: "भारत",
   state: "",
@@ -64,26 +57,6 @@ export function normalizeLocations(
     city: fields.city ? l.city.trim() : "",
   }));
   return [...new Map(normalized.map((l) => [JSON.stringify(l).toLowerCase(), l])).values()];
-}
-export function validateCoverage(
-  level: CoverageLevel,
-  locations: CoverageLocation[],
-): string | null {
-  if (level === "none")
-    return locations.length ? "Remove locations for no specific coverage." : null;
-  if (!locations.length) return "Add at least one coverage location.";
-  if (locations.length > 20) return "Choose at most 20 coverage locations.";
-  for (const location of locations) {
-    if (!coverageLocationSchema.safeParse(location).success)
-      return "Enter a country and keep location names under 80 characters.";
-    if (coverageFields(level).state && !location.state.trim())
-      return "Choose a state for each coverage location.";
-    if (level === "district" && !location.district.trim())
-      return "Enter a district for each coverage location.";
-    if (level === "local" && !location.city.trim())
-      return "Enter a city for each coverage location.";
-  }
-  return null;
 }
 export type CategoryNode = {
   id: string;

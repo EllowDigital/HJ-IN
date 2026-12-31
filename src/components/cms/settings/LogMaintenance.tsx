@@ -13,18 +13,23 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 
+function entries(count: number) {
+  return count === 1 ? "entry" : "entries";
+}
+
 export function LogMaintenance() {
   const client = useQueryClient();
   const countFn = useServerFn(getAuditLogCount);
   const clearFn = useServerFn(clearAuditLogs);
-  const [open, setOpen] = useState(false);
+  const [reviewed, setReviewed] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const logs = useQuery({ queryKey: ["cms-audit-count"], queryFn: () => countFn(), retry: false });
   const clear = useMutation({
-    mutationFn: () => clearFn({ data: { confirmed: true } }),
+    mutationFn: (expectedCount: number) => clearFn({ data: { confirmed: true, expectedCount } }),
+    onError: () => void logs.refetch(),
     onSuccess: async (result) => {
-      setOpen(false);
-      setMessage(`${result.deleted} log entries deleted.`);
+      setReviewed(null);
+      setMessage(`${result.deleted} log ${entries(result.deleted)} deleted.`);
       await Promise.all([
         client.invalidateQueries({ queryKey: ["cms-audit-count"] }),
         client.invalidateQueries({ queryKey: ["cms-dashboard"] }),
@@ -42,16 +47,17 @@ export function LogMaintenance() {
               ? "Checking logs…"
               : logs.error
                 ? "Log count unavailable."
-                : `${logs.data?.count ?? 0} saved entries`}
+                : `${logs.data.count} saved ${entries(logs.data.count)}`}
           </p>
         </div>
         {logs.data?.canClear && (
           <Button
             variant="outline"
-            disabled={!logs.data?.count || clear.isPending}
+            disabled={!logs.data.count || logs.isFetching || logs.isError || clear.isPending}
             onClick={() => {
               clear.reset();
-              setOpen(true);
+              setMessage("");
+              setReviewed(logs.data.count);
             }}
           >
             <Trash2 /> Clear logs
@@ -68,29 +74,41 @@ export function LogMaintenance() {
         </p>
       )}
       <Dialog
-        open={open}
+        open={reviewed !== null}
         onOpenChange={(next) => {
-          if (!clear.isPending) setOpen(next);
+          if (!next && !clear.isPending) setReviewed(null);
         }}
       >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Permanently clear activity logs?</DialogTitle>
             <DialogDescription>
-              This removes existing editorial audit history and cannot be undone. New activity will
-              continue to be logged.
+              This permanently deletes {reviewed} audit {entries(reviewed ?? 0)}. A cleanup receipt
+              will remain. This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
-          {clear.error && (
+          {reviewed !== logs.data?.count || logs.isError ? (
             <p role="alert" className="text-sm text-destructive">
-              {clear.error instanceof Error ? clear.error.message : "Could not clear logs."}
+              Activity changed or could not be verified. Cancel and review the log count again.
             </p>
+          ) : (
+            clear.error && (
+              <p role="alert" className="text-sm text-destructive">
+                {clear.error instanceof Error ? clear.error.message : "Could not clear logs."}
+              </p>
+            )
           )}
           <DialogFooter className="gap-2">
-            <Button variant="outline" disabled={clear.isPending} onClick={() => setOpen(false)}>
+            <Button variant="outline" disabled={clear.isPending} onClick={() => setReviewed(null)}>
               Cancel
             </Button>
-            <Button variant="destructive" disabled={clear.isPending} onClick={() => clear.mutate()}>
+            <Button
+              variant="destructive"
+              disabled={
+                clear.isPending || logs.isFetching || logs.isError || reviewed !== logs.data?.count
+              }
+              onClick={() => reviewed && clear.mutate(reviewed)}
+            >
               {clear.isPending ? (
                 <Loader2 className="animate-spin motion-reduce:animate-none" />
               ) : (

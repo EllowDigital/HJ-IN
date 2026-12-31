@@ -35,7 +35,7 @@ import {
   Crop,
 } from "lucide-react";
 import { toast } from "sonner";
-import { CMSPageHeader, CMSEmptyState, LayoutSwitch } from "./WorkspaceUI";
+import { CMSPageHeader, CMSEmptyState, LayoutSwitch } from "@/components/cms/workspace/WorkspaceUI";
 
 type Asset = Awaited<ReturnType<typeof listMedia>>["rows"][number];
 

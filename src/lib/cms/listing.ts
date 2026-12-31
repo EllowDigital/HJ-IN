@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { cleanGeographicFilter } from "./classification";
+import { cleanGeographicFilter, type GeographicFilter } from "./classification";
 
 export const articleStatusLabels: Record<string, string> = {
   draft: "Draft",
@@ -18,44 +17,35 @@ export const articleStatuses = [
   "trash",
 ] as const;
 
-export const articleListSearchSchema = z.object({
-  category: z.string().optional(),
-  coverage: z.string().optional(),
-  country: z.string().optional(),
-  state: z.string().optional(),
-  district: z.string().optional(),
-  city: z.string().optional(),
-  q: z
-    .union([z.string(), z.number().int().safe().transform(String)])
-    .default("")
-    .catch(""),
-  status: z.string().default("").catch(""),
-  author: z.string().optional(),
-  from: z.string().optional(),
-  to: z.string().optional(),
-  sort: z.enum(["updated", "published", "oldest", "number"]).optional().catch(undefined),
-  page: z.number().default(1).catch(1),
-});
-export type ArticleListFilters = z.infer<typeof articleListSearchSchema>;
-export function normalizeArticleFilters(filters: ArticleListFilters): ArticleListFilters {
+const sortOptions = ["updated", "published", "oldest", "number"] as const;
+export type ArticleListFilters = GeographicFilter & {
+  q: string;
+  status: string;
+  page: number;
+  category?: string | undefined;
+  author?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  sort?: (typeof sortOptions)[number] | undefined;
+};
+
+/** Eager route parsing stays small. The authenticated list handler validates its own input. */
+export function normalizeArticleFilters(input: Record<string, unknown>): ArticleListFilters {
+  const { q, page, status, category, author, from, to, sort } = input;
+  const order = sortOptions.find((option) => option === sort);
   return {
-    ...cleanGeographicFilter({
-      coverage: filters.coverage,
-      country: filters.country,
-      state: filters.state,
-      district: filters.district,
-      city: filters.city,
-    }),
-    ...(filters.category ? { category: filters.category } : {}),
-    q: filters.q.slice(0, 120),
-    status: articleStatuses.some((s) => s === filters.status) ? filters.status : "",
-    ...(filters.author ? { author: filters.author } : {}),
-    ...(filters.from ? { from: filters.from } : {}),
-    ...(filters.to ? { to: filters.to } : {}),
-    ...(filters.sort ? { sort: filters.sort } : {}),
-    page: Number.isFinite(filters.page)
-      ? Math.min(10001, Math.max(1, Math.floor(filters.page)))
-      : 1,
+    ...cleanGeographicFilter(input),
+    q: typeof q === "string" ? q.slice(0, 120) : Number.isSafeInteger(q) ? String(q) : "",
+    status: articleStatuses.find((item) => item === status) ?? "",
+    page:
+      typeof page === "number" && Number.isFinite(page)
+        ? Math.min(10001, Math.max(1, Math.floor(page)))
+        : 1,
+    ...(typeof category === "string" && category ? { category } : {}),
+    ...(typeof author === "string" && author ? { author } : {}),
+    ...(typeof from === "string" && from ? { from } : {}),
+    ...(typeof to === "string" && to ? { to } : {}),
+    ...(order ? { sort: order } : {}),
   };
 }
 

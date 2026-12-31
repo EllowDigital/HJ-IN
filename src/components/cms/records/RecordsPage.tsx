@@ -4,7 +4,7 @@ import { changeStories } from "@/lib/cms/records.functions";
 import { articleOptions, changeArticleTrash } from "@/lib/cms/articles.functions";
 import { getStaffAccess } from "@/lib/cms/access.functions";
 import { TrashActions } from "./TrashActions";
-import { ShareStory } from "./ShareStory";
+import { ShareStory } from "@/components/cms/articles/ShareStory";
 import { Eye } from "lucide-react";
 import { TableSkeleton } from "@/components/loading/Loaders";
 import { useEffect, useState, useRef } from "react";
@@ -63,7 +63,12 @@ import { toast } from "sonner";
 import { CoverageFilter } from "@/components/news/CoverageFilter";
 import { categoryDescendants, categoryPath, cleanGeographicFilter } from "@/lib/cms/classification";
 import { useWorkspaceLayout } from "@/hooks/useWorkspacePreference";
-import { ArticleStatusBadge, CMSEmptyState, CMSPageHeader, LayoutSwitch } from "./WorkspaceUI";
+import {
+  ArticleStatusBadge,
+  CMSEmptyState,
+  CMSPageHeader,
+  LayoutSwitch,
+} from "@/components/cms/workspace/WorkspaceUI";
 
 type Editable = "categories" | "tags" | "authors" | "breaking_news";
 type Deletable = Editable | "contact_messages";

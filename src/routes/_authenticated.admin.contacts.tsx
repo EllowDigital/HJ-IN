@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { RecordsPage } from "@/components/cms/RecordsPage";
+import { RecordsPage } from "@/components/cms/records/RecordsPage";
 import { adminHead } from "@/lib/cms/metadata";
 export const Route = createFileRoute("/_authenticated/admin/contacts")({
   ssr: false,

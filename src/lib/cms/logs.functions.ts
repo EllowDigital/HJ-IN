@@ -2,24 +2,20 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireStaff } from "./staff.server";
-import { clearAuditHistory } from "./logs.server";
+import { auditCount, clearAuditHistory } from "./logs.server";
 
 export const getAuditLogCount = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const role = await requireStaff(context.supabase, context.userId, true);
-    const { count, error } = await context.supabase
-      .from("audit_logs")
-      .select("id", { count: "exact", head: true });
-    if (error) throw new Error("Log count unavailable.");
-    return { canClear: role === "super_admin", count: count ?? 0 };
+    return { canClear: role === "super_admin", count: await auditCount(context.supabase) };
   });
 
 export const clearAuditLogs = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ confirmed: z.literal(true) }))
-  .handler(async ({ context }) =>
-    clearAuditHistory(context.supabase, context.userId, async () => {
+  .validator(z.object({ confirmed: z.literal(true), expectedCount: z.number().int().positive() }))
+  .handler(async ({ context, data }) =>
+    clearAuditHistory(context.supabase, context.userId, data.expectedCount, async () => {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       return supabaseAdmin;
     }),

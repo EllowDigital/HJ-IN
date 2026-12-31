@@ -7,7 +7,7 @@ import { updateProfile } from "@/lib/cms/staff.functions";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import { MediaPicker } from "./MediaPicker";
+import { MediaPicker } from "@/components/cms/media/MediaPicker";
 import { toast } from "sonner";
 type Profile = Awaited<ReturnType<typeof getStaffAccess>>["profile"];
 export function ProfilePortrait({ profile }: { profile: Profile }) {

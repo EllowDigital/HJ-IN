@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { ArticleEditor } from "@/components/cms/ArticleEditor";
+import { ArticleEditor } from "@/components/cms/articles/ArticleEditor";
 
 const calls = vi.hoisted(() => ({
   save: vi.fn(),
@@ -26,8 +26,8 @@ vi.mock("@/lib/cms/articles.functions", () => ({
 }));
 vi.mock("@/lib/cms/access.functions", () => ({ getStaffAccess: calls.access }));
 vi.mock("@/lib/cms/seo-ai.functions", () => ({ suggestSeo: vi.fn() }));
-vi.mock("@/components/cms/MediaPicker", () => ({ MediaPicker: () => null }));
-vi.mock("@/components/cms/RichEditor", () => ({ RichEditor: () => null }));
+vi.mock("@/components/cms/media/MediaPicker", () => ({ MediaPicker: () => null }));
+vi.mock("@/components/cms/articles/RichEditor", () => ({ RichEditor: () => null }));
 
 const id = "d17160fe-4437-45c7-9a47-cc3f98affced";
 const article = {

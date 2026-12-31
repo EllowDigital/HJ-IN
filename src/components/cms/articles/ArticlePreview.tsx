@@ -1,4 +1,4 @@
-import { ArticleStatusBadge } from "./WorkspaceUI";
+import { ArticleStatusBadge } from "@/components/cms/workspace/WorkspaceUI";
 import { Button } from "@/components/ui/button";
 import { Pencil, LockKeyhole } from "lucide-react";
 import {

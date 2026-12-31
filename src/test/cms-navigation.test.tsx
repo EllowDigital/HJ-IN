@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { WorkspaceScope } from "@/hooks/useWorkspacePreference";
-import { RecordsPage } from "@/components/cms/RecordsPage";
+import { RecordsPage } from "@/components/cms/records/RecordsPage";
 
 const calls = vi.hoisted(() => ({
   list: vi.fn(),

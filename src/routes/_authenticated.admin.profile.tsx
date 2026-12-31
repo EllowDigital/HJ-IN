@@ -3,8 +3,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getStaffAccess } from "@/lib/cms/access.functions";
-import { CMSPageHeader, CMSPanel } from "@/components/cms/WorkspaceUI";
-import { ProfileForm } from "@/components/cms/ProfileForm";
+import { CMSPageHeader, CMSPanel } from "@/components/cms/workspace/WorkspaceUI";
+import { ProfileForm } from "@/components/cms/staff/ProfileForm";
 import { adminHead } from "@/lib/cms/metadata";
 export const Route = createFileRoute("/_authenticated/admin/profile")({
   head: () => adminHead("My profile"),

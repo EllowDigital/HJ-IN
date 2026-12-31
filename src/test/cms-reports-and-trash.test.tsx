@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AnalyticsPage } from "@/components/cms/AnalyticsPage";
-import { DailyChart } from "@/components/cms/AnalyticsCharts";
-import { TrashActions } from "@/components/cms/TrashActions";
+import { AnalyticsPage } from "@/components/cms/analytics/AnalyticsPage";
+import { DailyChart } from "@/components/cms/analytics/AnalyticsCharts";
+import { TrashActions } from "@/components/cms/records/TrashActions";
 const api = vi.hoisted(() => ({ report: vi.fn(), trash: vi.fn(), remove: vi.fn(), file: vi.fn() }));
 vi.mock("@/lib/cms/media.functions", () => ({ deleteMedia: api.file }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
