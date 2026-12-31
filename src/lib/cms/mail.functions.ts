@@ -218,22 +218,50 @@ export const readMail = createServerFn({ method: "GET" })
   });
 export const mailStories = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ lang: z.enum(["hi", "en"]), q: z.string().max(120) }))
+  .validator(
+    z.object({
+      lang: z.enum(["hi", "en"]),
+      q: z.string().max(120),
+      mode: z.enum(["daily", "weekly", "breaking"]).optional(),
+      category: uuid.optional(),
+      numbers: z.array(z.number().int().positive()).max(16).optional(),
+    }),
+  )
   .handler(async ({ context, data }) => {
     const db = await authorized(context);
+    if (data.numbers)
+      return (await eligible(db, data.numbers, data.lang)).map(({ article_number, title }) => ({
+        article_number,
+        title,
+      }));
     let query = db
       .from("articles")
-      .select("article_number,title")
+      .select(
+        data.category
+          ? "article_number,title,article_categories!inner(category_id)"
+          : "article_number,title",
+      )
       .eq("status", "published")
       .is("trashed_at", null)
       .eq("language", data.lang)
       .lte("published_at", new Date().toISOString());
     if (data.lang === "en") query = query.eq("edition_ready" as never, true);
+    if (data.category) query = query.eq("article_categories.category_id", data.category);
+    if (data.mode === "breaking") query = query.eq("is_breaking", true);
+    if (data.mode === "daily" || data.mode === "weekly")
+      query = query.gte(
+        "published_at",
+        new Date(Date.now() - (data.mode === "weekly" ? 7 : 1) * 86400000).toISOString(),
+      );
     if (data.q)
       query = /^\d+$/.test(data.q)
         ? query.eq("article_number", Number(data.q))
         : query.ilike("title", "%" + data.q.replace(/[%_]/g, "") + "%");
-    const { data: rows, error } = await query.order("published_at", { ascending: false }).limit(40);
+    const { data: rows, error } = await query
+      .order("published_at", { ascending: false })
+      .order("article_number", { ascending: false })
+      .limit(data.mode ? 16 : 40)
+      .returns<{ article_number: number; title: string }[]>();
     if (error) throw new Error("Published stories unavailable.");
     return rows;
   });
@@ -249,7 +277,7 @@ export const writeMail = createServerFn({ method: "POST" })
     const marketing = campaignKinds.includes(data.kind);
     if (send && (!mailReady() || (!test && marketing && !subscriptionsReady())))
       throw new Error("Delivery is not configured.");
-    const content = { ...data.content };
+    const content = { ...data.content, layout: data.kind };
     if (
       !richMail(content.body, "reader")
         .replace(/<[^>]*>/g, "")
@@ -257,7 +285,7 @@ export const writeMail = createServerFn({ method: "POST" })
       !content.articles.length
     )
       throw new Error("Write a message first.");
-    if (marketing) {
+    if (marketing || template) {
       content.to = [];
       content.cc = [];
       content.bcc = [];

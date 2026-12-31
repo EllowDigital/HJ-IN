@@ -107,6 +107,26 @@ begin
  perform public.hj_trash(founder,linked,(select updated_at from public.articles where id=linked),false);
  perform public.hj_trash(founder,linked,(select updated_at from public.articles where id=linked),true);
  if not exists(select from public.articles where id=linked and status='draft' and trashed_at is null) then raise exception 'Restore failed';end if;
+
+ -- A contributor works on the assigned edition and cannot impersonate its original byline.
+ select jsonb_build_object('id',linked,'expected_updated_at',updated_at) into result from public.hj_desk where article_id=linked;
+ begin perform public.hj_story(guest,'save',second||result||jsonb_build_object('author_id',other));raise exception 'Assigned byline replaced';exception when insufficient_privilege then null;end;
+ result=public.hj_story(guest,'submit',second||result);
+ result=public.hj_story(manager,'review',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));
+ result=public.hj_story(manager,'changes',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at','note','Check attribution'));
+ result=public.hj_story(guest,'submit',second||jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at','title','Attribution confirmed'));
+ if result->>'stage'<>'resubmitted' then raise exception 'Lost correction cycle';end if;
+ result=public.hj_story(manager,'review',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));
+ result=public.hj_story(manager,'check',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));
+ result=public.hj_story(manager,'approve',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));
+ result=public.hj_story(guest,'save',second||jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at','title','Further changes'));
+ if result->>'stage'<>'draft' or exists(select from public.hj_desk where article_id=linked and (checked or approved_revision is not null)) then raise exception 'Approval survived material edit';end if;
+ result=public.hj_story(guest,'lock',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));
+ begin perform public.hj_story(manager,'restore',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at','revision',1));raise exception 'Lock ignored';exception when lock_not_available then null;end;
+ result=public.hj_story(guest,'unlock',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));
+ result=public.hj_story(guest,'restore',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at','revision',1));
+ if (select body->>'title' from public.hj_versions where article_id=linked order by revision desc limit 1)<>'English edition' then raise exception 'Revision restore failed';end if;
+
  reset role;
 
 end$$;

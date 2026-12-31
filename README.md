@@ -48,7 +48,7 @@ bun run dev
 | :------------------------------- | :--------------- |
 | `bun run test -- --maxWorkers=2` | Regression tests |
 | `bun run lint`                   | Lint checks      |
-| `bunx tsc --noEmit` | Type checking |
+| `bunx tsc --noEmit`              | Type checking    |
 | `bun run format`                 | Format source    |
 | `bun run build`                  | Production build |
 | `bun run preview`                | Preview build    |

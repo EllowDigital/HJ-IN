@@ -23,7 +23,9 @@ export function Composer({
   const draft = m?.state === "draft";
   const [id] = useState(() => (draft ? m.id : crypto.randomUUID()));
   const [lang, setLang] = useState<"hi" | "en">(m?.lang ?? "hi");
-  const [kind, setKind] = useState<Compose["kind"]>(kinds.find((k) => k === m?.kind) ?? "direct");
+  const [kind, setKind] = useState<Compose["kind"]>(
+    kinds.find((k) => k === m?.kind) ?? c?.layout ?? "direct",
+  );
   const [preview, setPreview] = useState(false),
     [subject, setSubject] = useState(m?.subject ?? ""),
     [signature, setSignature] = useState(c?.signature ?? "Hindustan Janmat");
@@ -41,6 +43,22 @@ export function Composer({
   const stories = useQuery({
     queryKey: ["mail-stories", q, lang],
     queryFn: () => mailStories({ data: { q, lang } }),
+  });
+  const pick = kind === "daily" || kind === "weekly" || kind === "breaking" ? kind : null;
+  const suggestion = useQuery({
+    queryKey: ["mail-stories", "digest", pick, lang, category],
+    queryFn: () =>
+      mailStories({
+        data: { q: "", lang, ...(pick ? { mode: pick } : {}), ...(category ? { category } : {}) },
+      }),
+    enabled: !!pick,
+    staleTime: 30000,
+  });
+  const previewStories = useQuery({
+    queryKey: ["mail-stories", "preview", lang, selected],
+    queryFn: () => mailStories({ data: { q: "", lang, numbers: selected } }),
+    enabled: preview && selected.length > 0,
+    retry: false,
   });
   const cache = useQueryClient();
   const editor = useEditor({
@@ -96,13 +114,7 @@ export function Composer({
         signature,
         recipient: addresses(recipients.to)[0] ?? "reader@example.invalid",
         body: JSON.stringify(editor?.getJSON()),
-        stories: selected.map(
-          (n) =>
-            stories.data?.find((a) => a.article_number === n) ?? {
-              article_number: n,
-              title: "Article #" + n,
-            },
-        ),
+        stories: previewStories.data ?? [],
       });
     } catch {
       return "Check links and formatting.";
@@ -153,12 +165,20 @@ export function Composer({
           </Button>
         </div>
         {preview ? (
-          <iframe
-            sandbox=""
-            className="w-full h-[50dvh] border"
-            title="Message preview"
-            srcDoc={markup()}
-          />
+          selected.length > 0 && previewStories.isPending ? (
+            <p role="status">Loading selected stories…</p>
+          ) : selected.length > 0 && previewStories.error ? (
+            <p role="alert">
+              A selected story is unavailable in this edition. Check your selection.
+            </p>
+          ) : (
+            <iframe
+              sandbox=""
+              className="w-full h-[50dvh] border"
+              title="Message preview"
+              srcDoc={markup()}
+            />
+          )
         ) : (
           <div className="hj-split">
             <div className="hj-form">
@@ -273,6 +293,41 @@ export function Composer({
                   onChange={(e) => setTerm(e.target.value)}
                 />
               </label>
+              {pick && (
+                <div className="grid gap-1">
+                  <Button
+                    variant="outline"
+                    disabled={
+                      suggestion.isPending || !suggestion.data?.length || selected.length >= 16
+                    }
+                    onClick={() =>
+                      setSelected((previous) =>
+                        [
+                          ...new Set([
+                            ...previous,
+                            ...(suggestion.data ?? []).map((a) => a.article_number),
+                          ]),
+                        ].slice(0, 16),
+                      )
+                    }
+                  >
+                    {pick === "daily"
+                      ? "Add last 24 hours"
+                      : pick === "weekly"
+                        ? "Add last 7 days"
+                        : "Add breaking stories"}
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    {suggestion.error
+                      ? "Could not load suggestions."
+                      : suggestion.isPending
+                        ? "Finding published articles…"
+                        : suggestion.data.length
+                          ? "Adds the latest matching stories, up to 16 in total."
+                          : "No matching stories in this edition and category."}
+                  </p>
+                </div>
+              )}
               <div className="flex flex-wrap gap-1">
                 {selected.map((n) => (
                   <Button
@@ -309,7 +364,7 @@ export function Composer({
             </aside>
           </div>
         )}
-        <div className="hj-tools sticky bottom-0 bg-background px-0">
+        <div className="hj-tools sm:sticky bottom-0 bg-background px-0">
           <Button variant="outline" disabled={busy} onClick={() => submit.mutate("draft")}>
             Save draft
           </Button>

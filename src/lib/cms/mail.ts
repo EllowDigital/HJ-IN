@@ -12,6 +12,7 @@ export const mailContent = z
     category: z.string().uuid().nullable(),
     articles: z.array(z.number().int().positive()).max(16),
     template: z.string().uuid().nullable(),
+    layout: z.enum(kinds).optional(),
   })
   .strict();
 export type MailContent = z.infer<typeof mailContent>;
