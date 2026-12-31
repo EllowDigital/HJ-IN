@@ -175,10 +175,7 @@ function SearchPage() {
           <NewsCard key={a.id} article={a} priority={i === 0} variant="compact" showExcerpt />
         ))}
       </div>
-      <nav
-        aria-label="खोज परिणाम के पन्ने"
-        className="mt-8 flex items-center justify-between gap-4"
-      >
+      <nav aria-label="खोज परिणाम के पन्ने" className="mt-8 flex items-center justify-between gap-4">
         <Button
           variant="outline"
           disabled={page <= 1}

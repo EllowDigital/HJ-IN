@@ -63,8 +63,7 @@ function Contact() {
         <aside className="min-w-0">
           <p className="text-xl font-semibold">आपकी बात, न्यूज़रूम तक।</p>
           <p className="mt-3 max-w-md text-base leading-relaxed text-muted-foreground">
-            किसी ख़बर के बारे में सुझाव, सुधार या अपने क्षेत्र की जानकारी साझा करने के लिए हमें
-            लिखें।
+            किसी ख़बर के बारे में सुझाव, सुधार या अपने क्षेत्र की जानकारी साझा करने के लिए हमें लिखें।
           </p>
           <div className="mt-6 space-y-4 border-t border-border pt-5 text-sm">
             {settings?.contact_email && (
@@ -154,9 +153,7 @@ function Contact() {
                   {error}
                 </p>
               )}
-              <Button disabled={pending || !startedAt}>
-                {pending ? "भेज रहे हैं…" : "संदेश भेजें"}
-              </Button>
+              <Button disabled={pending || !startedAt}>{pending ? "भेज रहे हैं…" : "संदेश भेजें"}</Button>
             </form>
           )}
         </div>

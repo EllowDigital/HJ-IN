@@ -107,9 +107,7 @@ function CategoryPage() {
         }
       />
       {!lead ? (
-        <p className="py-16 text-center text-muted-foreground">
-          {"इस खंड में अभी कोई ख़बर नहीं है।"}
-        </p>
+        <p className="py-16 text-center text-muted-foreground">{"इस खंड में अभी कोई ख़बर नहीं है।"}</p>
       ) : (
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-8">
