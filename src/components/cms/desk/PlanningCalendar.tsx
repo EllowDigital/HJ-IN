@@ -70,13 +70,15 @@ export function PlanningCalendar() {
                 </p>
                 {data.team.map((p) => (
                   <div
-                    className="flex items-center flex-wrap gap-x-4 gap-y-1 border-b py-2 text-sm"
+                    className="flex items-center flex-wrap gap-3 border-b py-2 text-sm"
                     key={p.writer || "none"}
                   >
                     <strong className="break-words min-w-0">{p.name}</strong>
                     <span>{p.published} published</span>
                     <span>{p.scheduled} scheduled</span>
-                    <span>{p.deadlines} deadlines</span>
+                    <span>
+                      {p.deadlines} {p.deadlines === 1 ? "deadline" : "deadlines"}
+                    </span>
                     {!!p.overdue && <span className="text-primary">{p.overdue} overdue</span>}
                   </div>
                 ))}
@@ -100,7 +102,7 @@ export function PlanningCalendar() {
                 <Button variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
                   Previous
                 </Button>
-                {data.total} entries · page {page + 1}
+                {data.total} {data.total === 1 ? "entry" : "entries"} · page {page + 1}
                 <Button
                   variant="outline"
                   disabled={(page + 1) * 30 >= data.total}

@@ -896,6 +896,18 @@ export function RecordsPage({
                         {table === "articles" ? (
                           inTrash ? (
                             <Badge variant="outline">Trash</Badge>
+                          ) : access?.newsroom && row["desk_stage"] ? (
+                            <div className="flex flex-wrap items-center gap-1">
+                              <Badge variant="outline" className="capitalize">
+                                {String(row["desk_stage"]).replaceAll("_", " ")}
+                              </Badge>
+                              {row["status"] === "published" &&
+                                row["desk_stage"] !== "published" && (
+                                  <span className="text-xs text-emerald-800">
+                                    Earlier version live
+                                  </span>
+                                )}
+                            </div>
                           ) : (
                             <ArticleStatusBadge status={String(row["status"])} />
                           )

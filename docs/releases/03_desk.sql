@@ -32,7 +32,7 @@ begin
  if new.status<>'ready' and exists(select from public.hj_version_media where media_id=old.id) then raise exception 'Media in an editorial version';end if;return new;
 end$$;
 create trigger hj_work_media before update of status on public.media_assets for each row execute function private.hj_protect_work();
-insert into public.hj_desk(article_id,stage,writer,updated_at) select id,case when status='in_review' then 'submitted' else status::text end,created_by,updated_at from public.articles;
+insert into public.hj_desk(article_id,stage,writer,updated_at) select id,case when language='en' and status='published' and not edition_ready then 'draft' when status='in_review' then 'submitted' else status::text end,created_by,updated_at from public.articles;
 do $$declare t text;begin
  foreach t in array array['hj_contacts','article_authors','hj_desk','hj_versions','hj_version_media'] loop
   execute format('alter table public.%I enable row level security',t);

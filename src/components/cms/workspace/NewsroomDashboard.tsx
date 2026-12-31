@@ -80,38 +80,40 @@ export default function NewsroomDashboard() {
       ) : (
         data && (
           <>
-            <section
-              aria-label="Article workflow"
-              aria-busy={dashboard.isFetching}
-              className="dashboard-counts"
-            >
-              {data.counts.map((item) => {
-                const Icon = {
-                  draft: FileText,
-                  in_review: ClipboardCheck,
-                  scheduled: Clock3,
-                  published: CheckCircle2,
-                }[item.status];
-                return (
-                  <Link
-                    key={item.status}
-                    to="/admin/articles"
-                    search={{ status: item.status }}
-                    className="cms-panel count-card"
-                    data-state={item.status}
-                  >
-                    <span className="count-symbol">
-                      <Icon size={19} aria-hidden />
-                    </span>
-                    <div className="count-info">
-                      <span>{articleStatusLabels[item.status]}</span>
-                      <strong>{item.count.toLocaleString("en-IN")}</strong>
-                    </div>
-                    <ArrowUpRight size={16} className="text-muted-foreground" aria-hidden />
-                  </Link>
-                );
-              })}
-            </section>
+            {data.counts.length > 0 && (
+              <section
+                aria-label="Article workflow"
+                aria-busy={dashboard.isFetching}
+                className="dashboard-counts"
+              >
+                {data.counts.map((item) => {
+                  const Icon = {
+                    draft: FileText,
+                    in_review: ClipboardCheck,
+                    scheduled: Clock3,
+                    published: CheckCircle2,
+                  }[item.status];
+                  return (
+                    <Link
+                      key={item.status}
+                      to="/admin/articles"
+                      search={{ status: item.status }}
+                      className="cms-panel count-card"
+                      data-state={item.status}
+                    >
+                      <span className="count-symbol">
+                        <Icon size={19} aria-hidden />
+                      </span>
+                      <div className="count-info">
+                        <span>{articleStatusLabels[item.status]}</span>
+                        <strong>{item.count.toLocaleString("en-IN")}</strong>
+                      </div>
+                      <ArrowUpRight size={16} className="text-muted-foreground" aria-hidden />
+                    </Link>
+                  );
+                })}
+              </section>
+            )}
             <div className="dashboard-lists">
               <section className="cms-panel dashboard-stories">
                 <div className="cms-heading-row cms-panel-title">

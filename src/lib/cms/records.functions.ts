@@ -63,7 +63,7 @@ export const listRecords = createServerFn({ method: "GET" })
       Boolean(data.country || data.state || data.district || data.city);
     const columns =
       data.table === "articles"
-        ? `id,language,${newsroomEnabled() && data.status !== "trash" ? "hj_desk!inner(stage,revision,updated_at)," : ""}title,slug,article_number,status,updated_at,published_at,is_breaking,is_featured,article_categories${data.category ? "!inner" : ""}(category_id),article_locations${geo ? "!inner" : ""}(country,state,district,city)`
+        ? `id,language,${newsroomEnabled() && data.status !== "trash" ? "hj_desk!inner(stage,revision,updated_at,working_title)," : ""}title,slug,article_number,status,updated_at,published_at,is_breaking,is_featured,article_categories${data.category ? "!inner" : ""}(category_id),article_locations${geo ? "!inner" : ""}(country,state,district,city)`
         : ((
             {
               categories:
@@ -134,7 +134,9 @@ export const listRecords = createServerFn({ method: "GET" })
     else if (data.q) {
       const field =
         data.table === "articles"
-          ? "title"
+          ? newsroomEnabled() && data.status !== "trash"
+            ? "hj_desk.working_title"
+            : "title"
           : data.table === "media_assets"
             ? "cloudinary_public_id"
             : data.table === "contact_messages"
@@ -159,6 +161,7 @@ export const listRecords = createServerFn({ method: "GET" })
           string,
           Json
         >;
+        if (task["working_title"]) row["title"] = task["working_title"];
         row["desk_version"] = task["updated_at"] ?? null;
         row["desk_stage"] = task["stage"] ?? null;
         row["revision"] = task["revision"] ?? 0;
@@ -339,7 +342,7 @@ export const dashboardData = createServerFn({ method: "GET" })
     setResponseHeader("Cache-Control", "no-store");
     const statuses = ["published", "draft", "in_review", "scheduled"] as const;
     const countsPromise = Promise.all(
-      statuses.map(async (status) => {
+      (newsroomEnabled() ? [] : statuses).map(async (status) => {
         const { count, error } = await context.supabase
           .from("articles")
           .select("id", { count: "exact", head: true })
@@ -367,6 +370,8 @@ export const dashboardData = createServerFn({ method: "GET" })
       .in("language", newsroomEnabled() ? ["hi", "en"] : ["hi"])
       .order("updated_at", { ascending: false })
       .limit(8);
+    if (newsroomEnabled())
+      recentPromise = recentPromise.or("language.eq.hi,edition_ready.eq.true,status.neq.published");
     if (!isReviewer(role)) recentPromise = recentPromise.eq("created_by", context.userId);
     const [counts, totals, recentResult, views, published, activity] = await Promise.all([
       countsPromise,
@@ -378,6 +383,8 @@ export const dashboardData = createServerFn({ method: "GET" })
         .select("id,title,article_number,published_at")
         .in("language", newsroomEnabled() ? ["hi", "en"] : ["hi"])
         .eq("status", "published")
+        .lte("published_at", new Date().toISOString())
+        .or(newsroomEnabled() ? "language.eq.hi,edition_ready.eq.true" : "language.eq.hi")
         .is("trashed_at", null)
         .order("published_at", { ascending: false })
         .limit(8),
