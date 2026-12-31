@@ -85,6 +85,11 @@ begin
  if not exists(select from public.hj_desk where article_id=sid) then raise exception 'Assigned writer denied';end if;
  reset role;
  set local role service_role;
+ if (select working_title from public.hj_desk where article_id=sid)<>'नया संस्करण' then raise exception 'Old working title';end if;
+ begin perform public.hj_plan(writer,date_trunc('month',now())::date,0);raise exception 'Writer saw the whole team';exception when insufficient_privilege then null;end;
+ if (public.hj_plan(manager,date_trunc('month',now() at time zone 'Asia/Kolkata')::date,0)->>'total')::int<1 then raise exception 'Missing publications';end if;
+ begin perform public.hj_announce(reviewer,sid,'Team');raise exception 'Editor announced';exception when insufficient_privilege then null;end;
+ if public.hj_announce(founder,sid,'Editorial update')<1 or public.hj_announce(founder,sid,'Editorial update')<>0 then raise exception 'Duplicate announcement';end if;
  perform public.hj_trash(founder,linked,(select updated_at from public.articles where id=linked),false);
  perform public.hj_trash(founder,linked,(select updated_at from public.articles where id=linked),true);
  if not exists(select from public.articles where id=linked and status='draft' and trashed_at is null) then raise exception 'Restore failed';end if;

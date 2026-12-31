@@ -14,11 +14,11 @@ const SearchDialog = lazy(() =>
   import("./SearchDialog").then(({ SearchDialog }) => ({ default: SearchDialog })),
 );
 
-function TodayDate({english}:{english:boolean}) {
+function TodayDate({ english }: { english: boolean }) {
   const [text, setText] = useState("");
   useEffect(() => {
     setText(
-      new Intl.DateTimeFormat(english?"en-IN":"hi-IN", {
+      new Intl.DateTimeFormat(english ? "en-IN" : "hi-IN", {
         weekday: "long",
         day: "numeric",
         month: "long",
@@ -39,7 +39,8 @@ export function NavLinks({
   className?: string;
   itemClassName?: string;
 }) {
-  const edition=useEdition();const publication = useQuery(publicationOptions(edition==="en")).data;
+  const edition = useEdition();
+  const publication = useQuery(publicationOptions(edition === "en")).data;
   const english = edition === "en" && !!publication?.upgraded;
   const sections = getSectionLinks(
     (publication?.categories ?? []).map((c) =>
@@ -68,16 +69,17 @@ export function NavLinks({
         </li>
       )}
       <li className="shrink-0">
-          <Link
-            to="/" search={english?{lang:"en"}:{}}
-            onClick={onNavigate}
-            activeOptions={{ exact: true }}
-            className={itemClassName}
-            activeProps={{ "data-active": "true" }}
-          >
-            {english?"Home":"होम"}
-          </Link>
-        </li>
+        <Link
+          to="/"
+          search={english ? { lang: "en" } : {}}
+          onClick={onNavigate}
+          activeOptions={{ exact: true }}
+          className={itemClassName}
+          activeProps={{ "data-active": "true" }}
+        >
+          {english ? "Home" : "होम"}
+        </Link>
+      </li>
       <li className="shrink-0">
         <Link
           to="/category/$slug"
@@ -109,7 +111,7 @@ export function NavLinks({
 }
 
 export function Header() {
-  const english=useEdition()==="en";
+  const english = useEdition() === "en";
   const settings = useQuery(publicationOptions(english)).data?.settings;
 
   useEffect(() => {
@@ -146,13 +148,18 @@ export function Header() {
         <div className="masthead-left">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
             <SheetTrigger asChild>
-              <Button type="button" variant="outline" aria-label={english?"Menu":"मेनू"} className="masthead-button">
+              <Button
+                type="button"
+                variant="outline"
+                aria-label={english ? "Menu" : "मेनू"}
+                className="masthead-button"
+              >
                 <Menu aria-hidden />
-                <span>{english?"Menu":"मेनू"}</span>
+                <span>{english ? "Menu" : "मेनू"}</span>
               </Button>
             </SheetTrigger>
             <SheetContent
-              closeLabel={english?"Close":"बंद करें"}
+              closeLabel={english ? "Close" : "बंद करें"}
               side="left"
               aria-describedby={undefined}
               className="w-80 max-w-[88vw] overflow-y-auto p-0"
@@ -170,13 +177,13 @@ export function Header() {
                 className="mx-6 block py-3 text-primary"
                 onClick={() => setMenuOpen(false)}
               >
-                {english?"Contact":"संपर्क करें"}
+                {english ? "Contact" : "संपर्क करें"}
               </Link>
             </SheetContent>
           </Sheet>
           <TodayDate english={english} />
         </div>
-        <Link to="/" search={english?{lang:"en"}:{}} className="publication-brand">
+        <Link to="/" search={english ? { lang: "en" } : {}} className="publication-brand">
           <span className="brand-line">
             {settings?.logo_url && (
               <img src={settings.logo_url} alt="" width="56" height="56" decoding="async" />
@@ -195,28 +202,28 @@ export function Header() {
         </Link>
         <div className="masthead-right">
           <Link to="/contact" className="hover:text-primary">
-            {english?"Contact":"संपर्क करें"}
+            {english ? "Contact" : "संपर्क करें"}
           </Link>
           <Button
             type="button"
             variant="outline"
             onClick={() => setSearchOpen(true)}
-            aria-label={english?"Search":"खोजें"}
+            aria-label={english ? "Search" : "खोजें"}
             className="masthead-button"
           >
             <Search aria-hidden />
-            <span>{english?"Search":"खोजें"}</span>
+            <span>{english ? "Search" : "खोजें"}</span>
           </Button>
         </div>
       </div>
-      <nav aria-label={english?"Primary navigation":"मुख्य नेविगेशन"} className="section-nav">
+      <nav aria-label={english ? "Primary navigation" : "मुख्य नेविगेशन"} className="section-nav">
         <NavLinks className="container-news" itemClassName="section-link" />
       </nav>
       {searchOpen && (
         <Suspense
           fallback={
             <span role="status" className="search-wait">
-              {english?"Opening search…":"खोज खुल रही है…"}
+              {english ? "Opening search…" : "खोज खुल रही है…"}
             </span>
           }
         >

@@ -25,5 +25,8 @@ begin
  update public.hj_deliveries set status='sent',provider_id='copy-event' where message_id=m.id;
  perform public.hj_delivery_event('evt3','copy-event','email.bounced',array['copy@example.invalid','stranger@example.invalid']);
  if not exists(select from public.hj_suppression where email='copy@example.invalid') or exists(select from public.hj_suppression where email in ('first@example.invalid','stranger@example.invalid')) then raise exception 'Unrelated recipient suppressed';end if;
+ perform public.hj_delivery_event('evt4','copy-event','email.opened');
+ perform public.hj_delivery_event('evt5','copy-event','email.opened');
+ if public.hj_message_stats(m.id)->>'opens'<>'1' then raise exception 'Duplicate engagement';end if;
  reset role;
 end$$;
