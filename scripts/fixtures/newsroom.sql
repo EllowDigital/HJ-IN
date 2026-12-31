@@ -64,6 +64,9 @@ begin
  insert into public.hj_preferences(user_id,page,choice,value) values(writer,'/admin/desk','size','20'),(senior,'/admin/desk','size','50');
  reset role;
  set local role anon;
+ perform id,slug,name_hi,name_en,designation,bio_hi,bio_en,verified,public_profile,avatar_media_id,merged_into from public.authors where id=author;
+ perform id,language,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,location_scope,location_state,location_city,coverage_level,published_at,updated_at,is_featured,is_breaking,translation_group_id,editorial,content,social_media_id,seo_title,seo_description from public.articles where id=linked;
+ if not exists(select from public.article_categories where article_id=linked) then raise exception 'English category unavailable';end if;
  if (select count(*) from public.article_authors where article_id=linked)<>2 then raise exception 'Internal credit exposed';end if;
  if not exists(select id from public.articles where id=linked and language='en') then raise exception 'English not visible';end if;
  if (public.hj_rank('English','en',null,null,null,null,'{}',0,12)->>'total')::int<>1 then raise exception 'Ranking unavailable';end if;
