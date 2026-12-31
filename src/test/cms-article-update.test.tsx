@@ -63,7 +63,7 @@ beforeEach(() => {
     authors: [],
     tags: [],
   });
-  calls.access.mockResolvedValue({ role: "editor" });
+  calls.access.mockResolvedValue({ role: "admin" });
 });
 afterEach(() => {
   cleanup();
@@ -78,6 +78,23 @@ function openEditor(newStory = false) {
   );
 }
 describe("Published article update", () => {
+ it("keeps editorial approval separate from the public byline in the review desk",async()=>{
+ calls.access.mockResolvedValue({role:"editor",newsroom:true,profile:{id:"user"}});
+ const author="9b56aa94-298c-45ed-a908-6376759b692d";
+ const credits=[{id:author,kind:"primary",visible:true}];
+ calls.get.mockResolvedValue({article:{...article,author_id:author},credits,stage:"published",tags:[]});
+ calls.options.mockResolvedValue({authors:[{id:author,name_hi:"Original reporter",mine:false}],categories:[{id:article.category_id,name_hi:"समाचार"}],tags:[]});
+ calls.save.mockResolvedValue({...article,stage:"draft"});
+ openEditor();
+ const field=await screen.findByRole("textbox",{name:"Article Title"});
+ expect(screen.queryByRole("button",{name:"Update"})).not.toBeInTheDocument();
+ expect(screen.queryByLabelText("Add byline")).not.toBeInTheDocument();
+ expect(screen.getByText("Original reporter")).toBeInTheDocument();
+ fireEvent.change(field,{target:{value:"ताज़ा खबर"}});
+ fireEvent.click(screen.getByRole("button",{name:"Save Draft"}));
+ await screen.findByText("Article saved.");
+ expect(calls.save.mock.calls[0]?.[0].data).toMatchObject({credits,author_id:author,status:"draft"});
+ });
   it("saves an edited headline with the original publication instant and concurrency version", async () => {
     calls.save.mockResolvedValue(article);
     openEditor();

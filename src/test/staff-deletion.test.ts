@@ -2,7 +2,7 @@ import { beforeEach, describe, it, expect, vi } from "vitest";
 import { deleteStaff } from "@/lib/cms/staff.functions";
 
 const api = vi.hoisted(() => ({
-  check: vi.fn(),
+  check: vi.fn(),owner:vi.fn(),
   result: vi.fn(),
   actor: "29c00cec-9d61-47a2-94e9-ccfb903ed84d",
 }));
@@ -24,7 +24,7 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/cms/staff.server", () => ({ requireStaff: api.check }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { rpc: api.result } }));
+vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { rpc: api.result,from:()=>({select:()=>({eq:()=>({single:api.owner})})}) } }));
 const data = {
   id: "c813bb08-f411-4254-b746-4fb117141850",
   role: "editor" as const,
@@ -35,9 +35,14 @@ const data = {
 describe("Staff deletion handler", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    api.check.mockResolvedValue("admin");
+    api.check.mockResolvedValue("admin");api.owner.mockResolvedValue({data:{completed_user_id:"owner"}});
   });
-  it("deletes just the confirmed role after live administrator authorization", async () => {
+  it("rejects an ownership mismatch before the privileged operation",async()=>{
+ api.owner.mockResolvedValue({data:{completed_user_id:data.id}});
+ await expect(deleteStaff({data})).rejects.toThrow("protected");
+ expect(api.result).not.toHaveBeenCalled();
+ });
+ it("deletes just the confirmed role after live administrator authorization", async () => {
     api.result.mockResolvedValue({ data: { id: data.assignment }, error: null });
     await expect(deleteStaff({ data })).resolves.toEqual({ ok: true });
     expect(api.check).toHaveBeenCalledWith({}, api.actor, true);

@@ -158,7 +158,7 @@ export function AdminWorkspace({
         { to: "/admin/media", label: "Media library", icon: Image },
         ...(newsroom?[{to:"/admin/desk",label:"Review desk",icon:ClipboardCheck} as const]:[]),
  ...(newsroom&&!manager?[{to:"/admin/authors",label:"My byline",icon:Users} as const]:[]),
- ...(newsroom?!access.data.permissions.includes("analytics"):role === "journalist"
+ ...((newsroom?!access.data.permissions.includes("analytics"):role === "journalist")
           ? []
           : [{ to: "/admin/analytics", label: "Analytics", icon: BarChart3 } as const]),
       ],
