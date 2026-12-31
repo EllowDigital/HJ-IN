@@ -22,10 +22,12 @@ import {
 export function CoverageFilter({
   value,
   staff = false,
+  english = staff,
   onChange,
 }: {
   value: GeographicFilter;
   staff?: boolean;
+  english?: boolean;
   onChange: (next: GeographicFilter) => void;
 }) {
   const [draft, setDraft] = useState(value);
@@ -36,10 +38,10 @@ export function CoverageFilter({
     ? (draft.coverage as CoverageLevel)
     : null;
   const fields = level ? coverageFields(level) : { state: true, district: true, city: true };
-  const labels = staff ? editorPlaceFields : placeFields;
+  const labels = english ? editorPlaceFields : placeFields;
   return (
     <form
-      aria-label={staff ? "News coverage filters" : "समाचार क्षेत्र फ़िल्टर"}
+      aria-label={english ? "News coverage filters" : "समाचार क्षेत्र फ़िल्टर"}
       onSubmit={(e) => {
         e.preventDefault();
         onChange(cleanGeographicFilter(draft));
@@ -47,7 +49,7 @@ export function CoverageFilter({
       className="mb-6 grid min-w-0 gap-3 border-y border-rule py-4 sm:grid-cols-2 lg:grid-cols-3"
     >
       <label className="grid gap-1 text-xs font-semibold">
-        {staff ? "Coverage" : "समाचार क्षेत्र"}
+        {english ? "Coverage" : "समाचार क्षेत्र"}
         <select
           className="h-10 min-w-0 w-full border border-input bg-background px-2 text-sm"
           value={draft.coverage ?? ""}
@@ -66,10 +68,10 @@ export function CoverageFilter({
             });
           }}
         >
-          <option value="">{staff ? "All coverage levels" : "सभी क्षेत्र"}</option>
+          <option value="">{english ? "All coverage levels" : "सभी क्षेत्र"}</option>
           {coverageLevels.map((level) => (
             <option key={level} value={level}>
-              {staff ? editorCoverageLabels[level] : coverageLabels[level]}
+              {english ? editorCoverageLabels[level] : coverageLabels[level]}
             </option>
           ))}
         </select>
@@ -81,7 +83,7 @@ export function CoverageFilter({
             {labels[key]}
             <Input
               maxLength={80}
-              placeholder={staff ? "All" : "सभी"}
+              placeholder={english ? "All" : "सभी"}
               value={placeLabel(draft[key])}
               list={
                 key === "state"
@@ -106,7 +108,7 @@ export function CoverageFilter({
           </label>
         ))}
       <div className="flex flex-wrap items-end gap-2">
-        <Button type="submit">{staff ? "Apply filters" : "फ़िल्टर लागू करें"}</Button>
+        <Button type="submit">{english ? "Apply filters" : "फ़िल्टर लागू करें"}</Button>
         <Button
           type="button"
           variant="outline"
@@ -115,7 +117,7 @@ export function CoverageFilter({
             onChange({});
           }}
         >
-          {staff ? "Clear coverage" : "फ़िल्टर हटाएँ"}
+          {english ? "Clear coverage" : "फ़िल्टर हटाएँ"}
         </Button>
       </div>
       <datalist id="filter-countries">

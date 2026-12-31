@@ -34,7 +34,7 @@ export const Route = createFileRoute("/search")({
   }),
   loader: async ({ context, deps }) => {
     const [, results] = await Promise.all([
-      context.queryClient.fetchQuery(publicationOptions()),
+      context.queryClient.fetchQuery(publicationOptions(deps.lang === "en")),
       context.queryClient.fetchQuery(
         publishedListOptions({
           lang: deps.lang,
@@ -82,7 +82,7 @@ function SearchPage() {
   const { lang, from, until, author, sort } = current;
   const english = lang === "en";
   const q = String(rawTerm);
-  const { categories, upgraded } = usePublication();
+  const { categories, upgraded } = usePublication(english);
   const result = Route.useLoaderData();
   const record = useServerFn(recordSearch);
   const navigate = useNavigate();
@@ -123,13 +123,13 @@ function SearchPage() {
           maxLength={120}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder={"ख़बरें, शहर या विषय खोजें…"}
-          aria-label={"खोजें"}
+          placeholder={english ? "Search news, cities or topics…" : "ख़बरें, शहर या विषय खोजें…"}
+          aria-label={english ? "Search" : "खोजें"}
           className="min-w-0 flex-1 bg-transparent px-4 py-3 outline-hidden"
         />
         <Button type="submit" className="h-auto shrink-0 px-4">
           <Search className="h-4 w-4" />
-          {"खोजें"}
+          {english ? "Search" : "खोजें"}
         </Button>
       </form>
       {upgraded && (
@@ -194,7 +194,7 @@ function SearchPage() {
         </div>
       )}
       <label className="mb-4 grid max-w-xl gap-2 text-sm font-semibold">
-        {"श्रेणी"}
+        {english ? "Category" : "श्रेणी"}
         <select
           className="min-w-0 border border-input bg-background p-2"
           value={category}
@@ -215,15 +215,16 @@ function SearchPage() {
             })
           }
         >
-          <option value="">{"सभी श्रेणियाँ"}</option>
+          <option value="">{english ? "All categories" : "सभी श्रेणियाँ"}</option>
           {categories.map((c) => (
             <option key={c.id} value={c.slug}>
-              {english ? c.name_en : c.name_hi}
+              {english ? c.name_en || c.name_hi : c.name_hi}
             </option>
           ))}
         </select>
       </label>
       <LocationFilter
+        english={english}
         state={state}
         city={city}
         country={country}
@@ -260,7 +261,7 @@ function SearchPage() {
         )}
       {(q || state || city || district || country || coverage || category) && (
         <p className="mb-5 text-sm text-muted-foreground">
-          {result.total} {"ख़बरें"}
+          {result.total} {english ? "stories" : "ख़बरें"}
         </p>
       )}
       <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
@@ -268,7 +269,10 @@ function SearchPage() {
           <NewsCard key={a.id} article={a} priority={i === 0} variant="compact" showExcerpt />
         ))}
       </div>
-      <nav aria-label="खोज परिणाम के पन्ने" className="mt-8 flex items-center justify-between gap-4">
+      <nav
+        aria-label={english ? "Search pages" : "खोज परिणाम के पन्ने"}
+        className="mt-8 flex items-center justify-between gap-4"
+      >
         <Button
           variant="outline"
           disabled={page <= 1}
@@ -294,7 +298,7 @@ function SearchPage() {
           }
         >
           <ChevronLeft />
-          {"पिछला"}
+          {english ? "Previous" : "पिछला"}
         </Button>
         <span className="text-sm">
           {Math.max(1, Math.floor(page))} / {Math.max(1, Math.ceil(result.total / result.pageSize))}
@@ -323,7 +327,7 @@ function SearchPage() {
             })
           }
         >
-          {"अगला"}
+          {english ? "Next" : "अगला"}
           <ChevronRight />
         </Button>
       </nav>

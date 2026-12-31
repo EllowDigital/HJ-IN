@@ -25,7 +25,7 @@ export const Route = createFileRoute("/category/$slug")({
   loader: async ({ params, context, deps }) => {
     if (params.slug.length > 300) throw notFound();
     const [publication, result] = await Promise.all([
-      context.queryClient.fetchQuery(publicationOptions()),
+      context.queryClient.fetchQuery(publicationOptions(deps.lang === "en")),
       context.queryClient.fetchQuery(
         publishedListOptions({
           lang: deps.lang,
@@ -42,7 +42,7 @@ export const Route = createFileRoute("/category/$slug")({
   headers: () => publicPageHeaders,
   head: ({ params, loaderData }) => {
     const label = loaderData?.english
-      ? loaderData.category?.name_en || "Latest English news"
+      ? loaderData.category?.name_en || loaderData.category?.name_hi || "Latest English news"
       : params.slug === "latest"
         ? "ताज़ा ख़बरें"
         : loaderData?.category
@@ -52,10 +52,23 @@ export const Route = createFileRoute("/category/$slug")({
       meta: [
         { property: "og:type", content: "website" },
         { name: "twitter:card", content: "summary_large_image" },
-        { title: `${label} — हिन्दुस्तान जनमत` },
-        { name: "description", content: `${label} — हिन्दुस्तान जनमत का समाचार खंड।` },
-        { property: "og:title", content: `${label} — हिन्दुस्तान जनमत` },
-        { property: "og:description", content: `${label} की ख़बरें पढ़ें।` },
+        { title: loaderData?.english ? label + " — Hindustan Janmat" : label + " — हिन्दुस्तान जनमत" },
+        {
+          name: "description",
+          content: loaderData?.english
+            ? "Read " + label + " from Hindustan Janmat."
+            : `${label} — हिन्दुस्तान जनमत का समाचार खंड।`,
+        },
+        {
+          property: "og:title",
+          content: loaderData?.english ? label + " — Hindustan Janmat" : label + " — हिन्दुस्तान जनमत",
+        },
+        {
+          property: "og:description",
+          content: loaderData?.english
+            ? "Read " + label + " from Hindustan Janmat."
+            : `${label} की ख़बरें पढ़ें।`,
+        },
         {
           property: "og:url",
           content: absoluteSiteUrl(
@@ -88,10 +101,10 @@ function CategoryPage() {
   } = Route.useSearch();
   const { articles: list, total, pageSize } = initial;
   const navigate = useNavigate();
-  const { articles } = usePublication();
+  const { articles } = usePublication(english);
 
   const title = english
-    ? category?.name_en || "Latest English news"
+    ? category?.name_en || category?.name_hi || "Latest English news"
     : slug === "latest"
       ? "ताज़ा ख़बरें"
       : category
@@ -109,6 +122,7 @@ function CategoryPage() {
         {total} {english ? "stories" : "ख़बरें"}
       </p>
       <LocationFilter
+        english={english}
         state={state}
         city={city}
         country={country}
@@ -150,7 +164,10 @@ function CategoryPage() {
           )}
         </div>
       )}
-      <nav aria-label="समाचार के पन्ने" className="mt-8 flex items-center justify-between gap-4">
+      <nav
+        aria-label={english ? "Story pages" : "समाचार के पन्ने"}
+        className="mt-8 flex items-center justify-between gap-4"
+      >
         <Button
           variant="outline"
           disabled={page <= 1}
@@ -171,7 +188,7 @@ function CategoryPage() {
           }
         >
           <ChevronLeft />
-          {"पिछला"}
+          {english ? "Previous" : "पिछला"}
         </Button>
         <span className="text-sm">
           {Math.max(1, Math.floor(page))} / {Math.max(1, Math.ceil(total / pageSize))}
@@ -195,7 +212,7 @@ function CategoryPage() {
             })
           }
         >
-          {"अगला"}
+          {english ? "Next" : "अगला"}
           <ChevronRight />
         </Button>
       </nav>
