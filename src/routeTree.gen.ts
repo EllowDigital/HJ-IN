@@ -29,6 +29,7 @@ import { Route as AuthenticatedAdminAuthorsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAdminBreakingNewsRouteImport } from './routes/_authenticated.admin.breaking-news'
 import { Route as AuthenticatedAdminCategoriesRouteImport } from './routes/_authenticated.admin.categories'
 import { Route as AuthenticatedAdminContactsRouteImport } from './routes/_authenticated.admin.contacts'
+import { Route as AuthenticatedAdminDeskRouteImport } from './routes/_authenticated.admin.desk'
 import { Route as AuthenticatedAdminMediaRouteImport } from './routes/_authenticated.admin.media'
 import { Route as AuthenticatedAdminProfileRouteImport } from './routes/_authenticated.admin.profile'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated.admin.settings'
@@ -144,6 +145,11 @@ const AuthenticatedAdminContactsRoute =
     path: '/contacts',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminDeskRoute = AuthenticatedAdminDeskRouteImport.update({
+  id: '/desk',
+  path: '/desk',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
 const AuthenticatedAdminMediaRoute = AuthenticatedAdminMediaRouteImport.update({
   id: '/media',
   path: '/media',
@@ -215,6 +221,7 @@ export interface FileRoutesByFullPath {
   '/admin/breaking-news': typeof AuthenticatedAdminBreakingNewsRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/admin/contacts': typeof AuthenticatedAdminContactsRoute
+  '/admin/desk': typeof AuthenticatedAdminDeskRoute
   '/admin/media': typeof AuthenticatedAdminMediaRoute
   '/admin/profile': typeof AuthenticatedAdminProfileRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -243,6 +250,7 @@ export interface FileRoutesByTo {
   '/admin/breaking-news': typeof AuthenticatedAdminBreakingNewsRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/admin/contacts': typeof AuthenticatedAdminContactsRoute
+  '/admin/desk': typeof AuthenticatedAdminDeskRoute
   '/admin/media': typeof AuthenticatedAdminMediaRoute
   '/admin/profile': typeof AuthenticatedAdminProfileRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -275,6 +283,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/breaking-news': typeof AuthenticatedAdminBreakingNewsRoute
   '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/_authenticated/admin/contacts': typeof AuthenticatedAdminContactsRoute
+  '/_authenticated/admin/desk': typeof AuthenticatedAdminDeskRoute
   '/_authenticated/admin/media': typeof AuthenticatedAdminMediaRoute
   '/_authenticated/admin/profile': typeof AuthenticatedAdminProfileRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -307,6 +316,7 @@ export interface FileRouteTypes {
     | '/admin/breaking-news'
     | '/admin/categories'
     | '/admin/contacts'
+    | '/admin/desk'
     | '/admin/media'
     | '/admin/profile'
     | '/admin/settings'
@@ -335,6 +345,7 @@ export interface FileRouteTypes {
     | '/admin/breaking-news'
     | '/admin/categories'
     | '/admin/contacts'
+    | '/admin/desk'
     | '/admin/media'
     | '/admin/profile'
     | '/admin/settings'
@@ -366,6 +377,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/breaking-news'
     | '/_authenticated/admin/categories'
     | '/_authenticated/admin/contacts'
+    | '/_authenticated/admin/desk'
     | '/_authenticated/admin/media'
     | '/_authenticated/admin/profile'
     | '/_authenticated/admin/settings'
@@ -535,6 +547,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminContactsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/desk': {
+      id: '/_authenticated/admin/desk'
+      path: '/desk'
+      fullPath: '/admin/desk'
+      preLoaderRoute: typeof AuthenticatedAdminDeskRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/media': {
       id: '/_authenticated/admin/media'
       path: '/media'
@@ -630,6 +649,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminBreakingNewsRoute: typeof AuthenticatedAdminBreakingNewsRoute
   AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRoute
   AuthenticatedAdminContactsRoute: typeof AuthenticatedAdminContactsRoute
+  AuthenticatedAdminDeskRoute: typeof AuthenticatedAdminDeskRoute
   AuthenticatedAdminMediaRoute: typeof AuthenticatedAdminMediaRoute
   AuthenticatedAdminProfileRoute: typeof AuthenticatedAdminProfileRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
@@ -645,6 +665,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminBreakingNewsRoute: AuthenticatedAdminBreakingNewsRoute,
   AuthenticatedAdminCategoriesRoute: AuthenticatedAdminCategoriesRoute,
   AuthenticatedAdminContactsRoute: AuthenticatedAdminContactsRoute,
+  AuthenticatedAdminDeskRoute: AuthenticatedAdminDeskRoute,
   AuthenticatedAdminMediaRoute: AuthenticatedAdminMediaRoute,
   AuthenticatedAdminProfileRoute: AuthenticatedAdminProfileRoute,
   AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
