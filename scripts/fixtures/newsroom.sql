@@ -35,4 +35,4 @@ begin
  if public.publish_due_articles()<>0 then raise exception 'Double publication';end if;
  if (select title from public.articles where id=sid)<>'नया संस्करण' then raise exception 'Wrong replacement';end if;
 reset role;
-end$;
+end$$;
