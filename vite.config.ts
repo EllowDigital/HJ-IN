@@ -18,6 +18,26 @@ const lovableConfig = defineLovableConfig({
   nitro: { preset: "netlify" },
   vite: {
     resolve: { tsconfigPaths: true },
+    // Keep React and TanStack cacheable across releases. Load validation with the editor.
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                groups: [
+                  {
+                    name: "ui-runtime",
+                    test: /[\\/]node_modules[\\/](react|react-dom|scheduler|@tanstack[\\/](react-router|router-core|query-core|react-query|react-store|store))[\\/]/,
+                  },
+                  { name: "validation", test: /[\\/]node_modules[\\/]zod[\\/]/ },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
     css: { transformer: "postcss" },
   },
   tanstackStart: {
