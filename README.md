@@ -4,7 +4,7 @@
 
 <h1>Hindustan Janmat</h1>
 
-<strong>हिन्दुस्तान जनमत · Hindi news and English editorial workspace</strong>
+<strong>हिन्दुस्तान जनमत · Hindi and English publishing</strong>
 
 <p>आपकी खबर। आपकी आवाज़। आपका देश।</p>
 
@@ -19,7 +19,7 @@
 
 ## Overview
 
-- Hindi public news, permanent article numbers, section search and geographic filters.
+- Hindi news with permanent article numbers, section search and geographic filters. The staged newsroom upgrade adds an independent English edition.
 - Staff CMS for articles, media, editorial management and authorized SEO operations.
 - External Supabase for authentication and structured records; Cloudinary for media.
 - AI Gateway SEO suggestions through authorized server handlers.
@@ -27,6 +27,8 @@
 Only staff-published stories appear publicly. An empty database deliberately produces empty news pages, not sample reporting.
 
 See the [newsroom guide](docs/newsroom.md) for database versions, Cloudinary folder verification and recovery.
+
+The [newsroom upgrade report and runbook](docs/releases/README.md) covers seven roles, linked bylines, approvals, editions, the publishing calendar, notifications and Resend. The three release switches in `.env.example` default to off. Stage the SQL and application together. Later grants close the legacy write path, so do not run the scripts against an active legacy editor.
 
 ## Quick start
 
@@ -46,6 +48,7 @@ bun run dev
 | :------------------------------- | :--------------- |
 | `bun run test -- --maxWorkers=2` | Regression tests |
 | `bun run lint`                   | Lint checks      |
+| `bunx tsc --noEmit` | Type checking |
 | `bun run format`                 | Format source    |
 | `bun run build`                  | Production build |
 | `bun run preview`                | Preview build    |
@@ -79,7 +82,7 @@ Use project Secrets for private credentials. Supabase stores media references, n
 | [Project structure](docs/project-structure.md)                               | Maintenance guidance        |
 | [Roadmap](roadmap.md)                                                        | Remaining work              |
 
-Outstanding authenticated workflow checks and implementation gaps remain; documentation and folder cleanup do not establish production readiness.
+See the [release verification checklist](docs/releases/README.md#verification) for database replay, account tests, delivery checks and outstanding sign-off.
 
 ## Development workflow
 

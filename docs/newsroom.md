@@ -1,5 +1,18 @@
 # Hindustan Janmat newsroom release
 
+## Staged newsroom upgrade
+
+See the [implementation report, access matrix and database runbook](releases/README.md) before enabling `NEWSROOM_V2`. The guide below describes the existing release. With the upgrade enabled, Hindi and English have separate article numbers, URLs, reviews and publication dates. The language switch opens the corresponding homepage. Only explicitly published English editions appear in the English feed.
+
+1. A Founder or Developer links each writer's author record in Authors. An external byline can exist without a staff login. Contributors open assigned drafts in Review desk.
+2. In Articles, choose the edition and optional original article number before the first save. Set the category, write the story, check the byline, add source information and preview it. Saving preserves the editor. Submit for review when ready.
+3. In Review desk, assign a writer, reviewer, deadline and priority. Use the monthly calendar for deadlines and releases. Independent reviewers check the facts, request changes with feedback or approve the exact version. Private notes stay with the editorial team.
+4. An authorized publisher releases an approved version or schedules it. Any administrator override needs a recorded reason. Revisions of a published article stay private until released. Use a correction notice to explain material changes to readers.
+5. The bell opens assignment and decision history. In My profile, choose notification preferences and enable account verification. The search control also opens staff activity for administrators. Only Developers see integration checks. A configured key does not establish that a provider is reachable.
+6. Use Mailing centre to save and preview templates or campaigns. Sending requires separate provider, worker and consent configuration. Never use production recipients during testing.
+
+## Existing release
+
 The publication uses Hindi content and an English staff interface. The persistent share URL is `/n/<article_number>`. The current canonical URL is `/news/<slug>-<article_number>`. Historical slugs, UUIDs and obsolete canonical slugs resolve through a published-story check. Private drafts and scheduled stories remain protected. Article numbers start at 1001 and can contain gaps. They are permanent identifiers, not a count of published stories.
 
 ## Database and recovery
