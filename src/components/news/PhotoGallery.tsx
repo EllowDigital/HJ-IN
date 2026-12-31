@@ -48,8 +48,8 @@ export function PhotoCard({
   );
 }
 
-export function PhotoGallery() {
-  const photoGallery: Photo[] = usePublication()
+export function PhotoGallery({ english = false }: { english?: boolean } = {}) {
+  const photoGallery: Photo[] = usePublication(english)
     .articles.filter((article) => Boolean(article.image) && !article.isVideo)
     .slice(0, 5)
     .map((article) => ({
@@ -66,7 +66,7 @@ export function PhotoGallery() {
   if (!photoGallery.length) return null;
   return (
     <section>
-      <SectionHeader title={"फ़ोटो गैलरी"} />
+      <SectionHeader title={english ? "Photo gallery" : "फ़ोटो गैलरी"} />
       <div
         className={cn(
           "grid grid-cols-2 gap-3",
@@ -86,7 +86,7 @@ export function PhotoGallery() {
       </div>
       <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent
-          closeLabel="बंद करें"
+          closeLabel={english ? "Close" : "बंद करें"}
           aria-describedby={undefined}
           className="max-w-4xl border-0 bg-navy p-0 text-navy-foreground"
         >
@@ -110,7 +110,7 @@ export function PhotoGallery() {
                   <button
                     type="button"
                     onClick={() => step(-1)}
-                    aria-label="पिछला"
+                    aria-label={english ? "Previous" : "पिछला"}
                     className="border border-navy-foreground/30 p-2 hover:bg-primary"
                   >
                     <ChevronLeft className="h-4 w-4" />
@@ -118,7 +118,7 @@ export function PhotoGallery() {
                   <button
                     type="button"
                     onClick={() => step(1)}
-                    aria-label="अगला"
+                    aria-label={english ? "Next" : "अगला"}
                     className="border border-navy-foreground/30 p-2 hover:bg-primary"
                   >
                     <ChevronRight className="h-4 w-4" />

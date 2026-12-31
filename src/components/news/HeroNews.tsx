@@ -41,7 +41,7 @@ export function HeroNews({
         </Link>
       )}
       <div className={cn(lead.image && !split && "mt-5")}>
-        <CategoryLabel slug={lead.category} />
+        <CategoryLabel language={lead.language} slug={lead.category} />
         <h1
           className={cn(
             "headline mt-2 font-extrabold",
@@ -63,7 +63,9 @@ export function HeroNews({
           <p className="min-w-0 text-[13px] leading-relaxed text-muted-foreground">
             {lead.author && <span className="font-semibold text-foreground">{lead.author} · </span>}
             {shortPlace(lead.location) && <>{shortPlace(lead.location)} · </>}
-            <time dateTime={lead.publishedAt}>{formatShortDate(lead.publishedAt)}</time>
+            <time dateTime={lead.publishedAt}>
+              {formatShortDate(lead.publishedAt, lead.language)}
+            </time>
           </p>
           <ShareButton path={articleSharePath(lead.articleNumber)} title={lead.title} />
         </div>

@@ -5,6 +5,9 @@ import { readPublication, resolvePublishedId } from "./publication.server";
 export const getPublication = createServerFn({ method: "GET" }).handler(async () =>
   readPublication(),
 );
+export const getEnglishPublication = createServerFn({ method: "GET" }).handler(async () =>
+  readPublication({ lang: "en" }),
+);
 export const getPublishedArticle = createServerFn({ method: "GET" })
   .validator(z.object({ number: z.number().int().positive() }))
   .handler(

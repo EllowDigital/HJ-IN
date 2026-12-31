@@ -24,15 +24,12 @@ export const Route = createFileRoute("/news/$slug")({
   loader: async ({ params, context }) => {
     const number = parseNewsSlug(params.slug);
     if (!number) throw notFound();
-    const [article, home] = await Promise.all([
-      context.queryClient.fetchQuery({
-        queryKey: ["story", number],
-        queryFn: () => getPublishedArticle({ data: { number } }),
-        staleTime: 0,
-        retry: false,
-      }),
-      context.queryClient.fetchQuery(publicationOptions()),
-    ]);
+    const article = await context.queryClient.fetchQuery({
+      queryKey: ["story", number],
+      queryFn: () => getPublishedArticle({ data: { number } }),
+      staleTime: 0,
+      retry: false,
+    });
     if (!article) {
       context.queryClient.removeQueries({ queryKey: ["story", number] });
       throw notFound();
@@ -40,13 +37,12 @@ export const Route = createFileRoute("/news/$slug")({
     const slug = canonicalSlug(article);
     if (slug !== params.slug)
       throw redirect({ to: "/news/$slug", params: { slug }, statusCode: 301 });
+    const home = await context.queryClient.fetchQuery(
+      publicationOptions(article.language === "en"),
+    );
     // Selected links can point beyond the homepage's most recent stories.
     const numbers = [...new Set(article.related ?? [])]
-      .filter(
-        (n) =>
-          n !== number &&
-          (article.language === "en" || !home.articles.some((a) => a.articleNumber === n)),
-      )
+      .filter((n) => n !== number && !home.articles.some((a) => a.articleNumber === n))
       .slice(0, 10);
     const selected = numbers.length
       ? await getRelatedStories({
@@ -197,8 +193,8 @@ export const Route = createFileRoute("/news/$slug")({
 function ArticlePage() {
   const { article: a, selected } = Route.useLoaderData();
   const english = a.language === "en";
-  const { articles: hindi } = usePublication();
-  const articles = english ? selected : [...selected, ...hindi];
+  const { articles: recent } = usePublication(english);
+  const articles = [...selected, ...recent];
   const names = a.credits?.filter((c) => ["primary", "coauthor"].includes(c.kind)) ?? [];
   const team = a.credits?.filter((c) => !["primary", "coauthor"].includes(c.kind)) ?? [];
   const record = useServerFn(recordArticleView);

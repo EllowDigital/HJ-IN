@@ -22,7 +22,12 @@ export function SectionHeader({
       <h2 className="min-w-0 text-xl font-bold leading-relaxed">{title}</h2>
       {slug && (
         <div className="flex shrink-0 items-center gap-1">
-          {share && <ShareButton path={sectionSharePath(slug)} title={title} />}
+          {share && (
+            <ShareButton
+              path={sectionSharePath(slug) + (english ? "?lang=en" : "")}
+              title={title}
+            />
+          )}
           {viewAll && (
             <Link
               to="/category/$slug"

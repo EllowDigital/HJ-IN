@@ -1,11 +1,11 @@
 import { queryOptions, useSuspenseQuery } from "@tanstack/react-query";
-import { getPublication } from "./publication.functions";
+import { getPublication, getEnglishPublication } from "./publication.functions";
 import { listPublished } from "./search.functions";
 
-export const publicationOptions = () =>
+export const publicationOptions = (english = false) =>
   queryOptions({
-    queryKey: ["published-news"],
-    queryFn: () => getPublication(),
+    queryKey: english ? ["published-news", "en"] : ["published-news"],
+    queryFn: () => (english ? getEnglishPublication() : getPublication()),
     staleTime: 20_000,
     refetchOnWindowFocus: true,
   });
@@ -21,6 +21,6 @@ export const publishedListOptions = (data: Parameters<typeof listPublished>[0]["
     refetchOnWindowFocus: true,
   });
 
-export function usePublication() {
-  return useSuspenseQuery(publicationOptions()).data;
+export function usePublication(english = false) {
+  return useSuspenseQuery(publicationOptions(english)).data;
 }

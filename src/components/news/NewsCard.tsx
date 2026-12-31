@@ -42,7 +42,7 @@ export function NewsCard({
             </Link>
           </h3>
           <time dateTime={article.publishedAt} className="mt-2 block text-xs text-muted-foreground">
-            {formatShortDate(article.publishedAt)}
+            {formatShortDate(article.publishedAt, article.language)}
           </time>
         </div>
         {article.image && (
@@ -148,7 +148,9 @@ export function NewsCard({
         <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
           <p className="min-w-0 text-xs leading-relaxed text-muted-foreground">
             {shortPlace(article.location) && <>{shortPlace(article.location)} · </>}
-            <time dateTime={article.publishedAt}>{formatShortDate(article.publishedAt)}</time>
+            <time dateTime={article.publishedAt}>
+              {formatShortDate(article.publishedAt, article.language)}
+            </time>
           </p>
           <ShareButton
             path={articleSharePath(article.articleNumber)}

@@ -17,7 +17,7 @@ export function CategorySection({
   const rest = articles.slice(1, 7);
   return (
     <section id={slug ? `section-${slug}` : undefined} className="scroll-mt-6">
-      <SectionHeader title={title} slug={slug} share />
+      <SectionHeader title={title} english={lead.language === "en"} slug={slug} share />
       <div className="grid gap-5">
         <NewsCard
           article={lead}

@@ -20,9 +20,10 @@ const socialLabels: Record<string, string> = {
   linkedin: "लिंक्डइन",
 };
 export function Footer() {
-  const publication = useQuery(publicationOptions()).data;
+  const edition = useEdition();
+  const publication = useQuery(publicationOptions(edition === "en")).data;
   const settings = publication?.settings;
-  const english = useEdition() === "en" && !!publication?.upgraded;
+  const english = edition === "en" && !!publication?.upgraded;
   const sections = getSectionLinks(
     (publication?.categories ?? []).map((c) =>
       english ? { ...c, name_hi: c.name_en || c.name_hi } : c,
@@ -37,14 +38,20 @@ export function Footer() {
       )}
       <div className="container-news grid gap-8 py-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-16">
         <div className="min-w-0">
-          <Link to="/" className="font-display text-3xl font-bold">
+          <Link
+            to="/"
+            search={english ? { lang: "en" } : {}}
+            className="font-display text-3xl font-bold"
+          >
             {settings?.name_hi ?? publicationName}
           </Link>
 
           <p className="mt-3 font-semibold">{settings?.tagline ?? publicationTagline}</p>
           <p className="mt-3 max-w-md text-sm text-navy-foreground/70">
-            {settings?.footer ||
-              "हिन्दुस्तान जनमत एक स्वतंत्र हिंदी समाचार मंच है। यहाँ पढ़ें देश, प्रदेश और अपने शहर की ख़बरें।"}
+            {english
+              ? "Hindustan Janmat covers national, state and local news."
+              : settings?.footer ||
+                "हिन्दुस्तान जनमत एक स्वतंत्र हिंदी समाचार मंच है। यहाँ पढ़ें देश, प्रदेश और अपने शहर की ख़बरें।"}
           </p>
           {settings?.contact_email && (
             <a className="mt-3 block break-all text-sm" href={`mailto:${settings.contact_email}`}>
@@ -67,14 +74,14 @@ export function Footer() {
             ))}
           </div>
         </div>
-        <nav aria-label={"फ़ुटर नेविगेशन"} className="min-w-0">
+        <nav aria-label={english ? "Footer links" : "फ़ुटर नेविगेशन"} className="min-w-0">
           <h3 className="mb-4 border-b border-navy-foreground/20 pb-3 font-sans text-sm font-semibold">
-            समाचार खंड
+            {english ? "Sections" : "समाचार खंड"}
           </h3>
           <ul className="grid grid-cols-2 gap-x-6 gap-y-2 font-semibold">
             <li>
-              <Link to="/" className="hover:underline">
-                {"होम"}
+              <Link to="/" search={english ? { lang: "en" } : {}} className="hover:underline">
+                {english ? "Home" : "होम"}
               </Link>
             </li>
             <li>
@@ -84,7 +91,7 @@ export function Footer() {
                 params={{ slug: "latest" }}
                 className="hover:underline"
               >
-                {"ताज़ा"}
+                {english ? "Latest" : "ताज़ा"}
               </Link>
             </li>
             {sections.map((section) => (
@@ -106,14 +113,14 @@ export function Footer() {
         <div className="container-news flex flex-col gap-3 py-4 text-xs text-navy-foreground/70 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <span>
             © {new Date().getFullYear()} {settings?.name_hi ?? publicationName}.{" "}
-            {"सर्वाधिकार सुरक्षित।"}
+            {english ? "All rights reserved." : "सर्वाधिकार सुरक्षित।"}
           </span>
           <div className="flex flex-wrap gap-5">
             <Link to="/contact" className="hover:underline">
-              {"संपर्क करें"}
+              {english ? "Contact" : "संपर्क करें"}
             </Link>
             <Link to="/admin/login" className="hover:underline">
-              {"स्टाफ प्रवेश"}
+              {english ? "Staff login" : "स्टाफ प्रवेश"}
             </Link>
           </div>
         </div>

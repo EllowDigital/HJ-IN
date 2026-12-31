@@ -18,7 +18,8 @@ export function SearchDialog({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
-  const lang = useEdition() === "en" ? ("en" as const) : undefined;
+  const english = useEdition() === "en";
+  const lang = english ? ("en" as const) : undefined;
   const [q, setQ] = useState("");
   const navigate = useNavigate();
   const record = useServerFn(recordSearch);
@@ -47,11 +48,11 @@ export function SearchDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        closeLabel="बंद करें"
+        closeLabel={english ? "Close" : "बंद करें"}
         aria-describedby={undefined}
         className="top-[10%] w-[calc(100%_-_1.5rem)] max-h-[78dvh] max-w-2xl translate-y-0 gap-0 p-0 sm:p-0"
       >
-        <DialogTitle className="sr-only">{"खोजें"}</DialogTitle>
+        <DialogTitle className="sr-only">{english ? "Search" : "खोजें"}</DialogTitle>
         <form
           onSubmit={submit}
           className="flex min-w-0 w-full items-center gap-3 border-b-2 border-rule pl-4 pr-12 py-3"
@@ -62,29 +63,31 @@ export function SearchDialog({
             maxLength={120}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={"ख़बरें, शहर या विषय खोजें…"}
-            aria-label={"खोजें"}
+            placeholder={english ? "Search news, cities or topics…" : "ख़बरें, शहर या विषय खोजें…"}
+            aria-label={english ? "Search" : "खोजें"}
             className="min-w-0 flex-1 bg-transparent py-1 text-lg outline-hidden placeholder:text-muted-foreground"
           />
           <Button type="submit" className="shrink-0 px-3">
-            {"खोजें"}
+            {english ? "Search" : "खोजें"}
           </Button>
         </form>
         {q.trim() && (
           <ul className="max-h-80 overflow-y-auto p-2">
             {waiting && (
               <li role="status" className="p-3 animate-pulse">
-                ख़बरें खोजी जा रही हैं…
+                {english ? "Searching…" : "ख़बरें खोजी जा रही हैं…"}
               </li>
             )}
             {!waiting && publication.error && (
               <li role="alert" className="p-3 text-sm text-destructive">
-                {"ख़बरें लोड नहीं हो सकीं।"}
+                {english ? "Cannot load results." : "ख़बरें लोड नहीं हो सकीं।"}
               </li>
             )}
             {!waiting && !publication.error && results.length === 0 && (
               <li className="p-3 text-sm text-muted-foreground">
-                {"कोई परिणाम नहीं मिला। दूसरा शब्द आज़माएँ।"}
+                {english
+                  ? "No results. Try a different search."
+                  : "कोई परिणाम नहीं मिला। दूसरा शब्द आज़माएँ।"}
               </li>
             )}
             {results.map((a) => (

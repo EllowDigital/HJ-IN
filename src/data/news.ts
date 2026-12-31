@@ -108,8 +108,15 @@ const shortDate = new Intl.DateTimeFormat("hi-IN", {
   timeZone: "Asia/Kolkata",
 });
 /** Card timestamp without the year, for tight columns. */
-export function formatShortDate(iso: string) {
-  return shortDate.format(new Date(iso));
+const shortEnglishDate = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+export function formatShortDate(iso: string, language = "hi") {
+  return (language === "en" ? shortEnglishDate : shortDate).format(new Date(iso));
 }
 /** Card-sized place: drops repeated names and the country when a closer place is known. */
 export function shortPlace(location: string) {

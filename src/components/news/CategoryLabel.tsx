@@ -15,7 +15,7 @@ export function CategoryLabel({
   className?: string;
 }) {
   const { data: label } = useQuery({
-    ...publicationOptions(),
+    ...publicationOptions(language === "en"),
     select: (data) =>
       data.categories.find((c) => c.slug === slug)?.[language === "en" ? "name_en" : "name_hi"] ??
       slug,
