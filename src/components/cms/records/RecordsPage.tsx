@@ -177,7 +177,7 @@ export function RecordsPage({
   const canEdit = Boolean(
     access &&
     (access.newsroom
-      ? table !== "articles" && canAdminister(access.role)
+      ? canAdminister(access.role)
       : access.role !== "journalist") &&
     !inTrash,
   );
@@ -261,7 +261,7 @@ export function RecordsPage({
     if (["tags", "authors", "categories"].includes(table)) keys.push(["article-options"]);
     if (table === "categories") keys.push(["cms-category-options"], ["media-options"]);
     if (table === "articles")
-      keys.push(["cms-media"], ["article-history"], ["cms-analytics"], ["cms-cleanup"]);
+      keys.push(["desk"],["cms-media"], ["article-history"], ["cms-analytics"], ["cms-cleanup"]);
     await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
   }
   const saveMutation = useMutation({
@@ -563,7 +563,12 @@ export function RecordsPage({
                               "?",
                           )
                         )
-                          mutation.mutate({ action, ids: selected });
+                          {
+ const note=access?.newsroom?window.prompt("Reason for this editorial decision")?.trim():undefined;
+ if(access?.newsroom&&!note)return;
+ const changes=rows.data?.rows.filter(r=>selected.includes(String(r["id"]))).map(r=>({id:String(r["id"]),version:String(r["desk_version"])}));
+ mutation.mutate({action,ids:selected,...(note?{note,changes}:{})});
+ }
                       }}
                     >
                       Move to {articleStatusLabels[action]}
@@ -907,7 +912,7 @@ export function RecordsPage({
                           {table === "articles" && (
                             <>
                               {access?.newsroom&&!inTrash&&<Link className="text-primary font-semibold text-xs" to="/admin/desk" search={{story:id}}>{String(row["language"]??"hi").toUpperCase()} · Review</Link>}
-                              {canEdit && (
+                              {canEdit && (!access?.newsroom||(row["language"]==="hi"&&row["status"]==="draft"&&row["desk_stage"]==="draft"&&Number(row["revision"])>0)) && (
                                 <Button
                                   variant="ghost"
                                   className="px-2 text-primary text-xs"
@@ -915,7 +920,7 @@ export function RecordsPage({
                                     setQuick({
                                       id,
                                       title: label,
-                                      version: String(row["updated_at"]),
+                                      version: String(row["desk_version"]??row["updated_at"]),
                                       is_featured: Boolean(row["is_featured"]),
                                       is_breaking: Boolean(row["is_breaking"]),
                                     })

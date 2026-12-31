@@ -182,7 +182,7 @@ export async function readPublication(
  const location:Record<string,string>={};
  for(const key of ["country","state","district","city"] as const)if(filter[key])location[key]=placeKey(filter[key]);
  if(filter.coverage)location["coverage"]=filter.coverage;
- const order=await db.rpc("hj_rank" as never,{_q:filter.q.trim(),_lang:english?"en":"hi",_author:filter.author??null,_geo:location,_categories:category&&tree?.data?categoryDescendants(tree.data,category.id):null,_offset:from,_limit:pageSize,_from:filter.from?filter.from+"T00:00:00+05:30":null,_until:filter.until?new Date(Date.parse(filter.until+"T00:00:00+05:30")+86400000).toISOString():null} as never);
+ const order:{data:unknown;error:unknown}=await db.rpc("hj_rank" as never,{_q:filter.q.trim(),_lang:english?"en":"hi",_author:filter.author??null,_geo:location,_categories:category&&tree?.data?categoryDescendants(tree.data,category.id):null,_offset:from,_limit:pageSize,_from:filter.from?filter.from+"T00:00:00+05:30":null,_until:filter.until?new Date(Date.parse(filter.until+"T00:00:00+05:30")+86400000).toISOString():null} as never);
  if(order.error||!order.data)throw new Error("Search unavailable.");
  ranked=order.data as {total:number;ids:string[]};
  articleQuery=articleQuery.in("id",ranked.ids).range(0,pageSize-1);

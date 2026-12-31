@@ -1,3 +1,4 @@
+import {service,act} from "./desk.server";
 import { canAdminister, isReviewer } from "./permissions";
 import { newsroomEnabled } from "./desk.server";
 import { placeKey } from "@/data/locations";
@@ -153,7 +154,11 @@ export const listRecords = createServerFn({ method: "GET" })
     if (error?.code === "PGRST103") return { rows: [], count: 0 };
     if (error) throw new Error("Records could not be loaded.");
     const safeRows = (rows ?? []).map((row) => {
-      if ("search_vector" in row) {
+      if(data.table==="articles"&&newsroomEnabled()&&row["hj_desk"]){
+ const task=(Array.isArray(row["hj_desk"])?row["hj_desk"][0]:row["hj_desk"]) as Record<string,Json>;
+ row["desk_version"]=task["updated_at"]??null;row["desk_stage"]=task["stage"]??null;row["revision"]=task["revision"]??0;
+ }
+ if ("search_vector" in row) {
         const { search_vector, ...dto } = row;
         void search_vector;
         return dto;
@@ -416,13 +421,26 @@ export const changeStories = createServerFn({ method: "POST" })
       }),
       z.object({
         action: z.enum(["draft", "archived"]),
-        ids: z.array(z.string().uuid()).min(1).max(20),
+        ids: z.array(z.string().uuid()).min(1).max(20),changes:z.array(z.object({id:z.string().uuid(),version:z.string().datetime({offset:true})})).min(1).max(20).optional(),note:z.string().trim().min(1).max(3000).optional(),
       }),
     ]),
   )
   .handler(async ({ context, data }) => {
     const role = await requireStaff(context.supabase, context.userId);
-    if (newsroomEnabled() || !isReviewer(role)) throw new Error("Editor permission required.");
+    if(newsroomEnabled()){
+ if(!canAdminister(role))throw new Error("Administrator required.");
+ if(data.action==="edit"){
+ const {data:source}=await context.supabase.from("articles").select("status,language").eq("id",data.id).single();
+ if(source?.status!=="draft"||source.language!=="hi")throw new Error("Open the full editor.");
+ const saved=await act(context.userId,"quick",{id:data.id,title:data.title,expected_updated_at:data.version,is_featured:data.is_featured,is_breaking:data.is_breaking});
+ return {count:1,version:saved.updated_at};
+ }
+ if(!data.note||!data.changes||data.changes.length!==data.ids.length||data.changes.some(item=>!data.ids.includes(item.id)))throw new Error("Select the current stories and supply a reason.");
+ const {data:count,error}=await (await service()).rpc("hj_batch" as never,{_actor:context.userId,_changes:data.changes,_note:data.note,_action:data.action==="draft"?"unpublish":"archive"} as never);
+ if(error)throw new Error("Selection changed. Review the latest versions and retry.");
+ return {count:Number(count),version:undefined};
+ }
+ if (!isReviewer(role)) throw new Error("Editor permission required.");
     const db = context.supabase.from("articles");
     const request =
       data.action === "edit"

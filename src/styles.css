@@ -133,6 +133,13 @@
   }
 }
 
+.desk-shell[data-theme=navy] .desk-nav{background:#102039;color:white;border-color:#213554}
+.desk-shell[data-theme=navy] .desk-nav :is(.desk-account,.desk-profile,.desk-brand,.desk-nav-link,.desk-nav-link svg){color:#f7fafc}
+.desk-shell[data-theme=navy] .desk-nav :is(.desk-group p,.desk-brand small,.text-slate-500){color:#bdcce1}
+.desk-shell[data-theme=navy] .desk-nav :is(.desk-profile,.desk-nav-link):is(:hover,[aria-current=page]){background:#283c58;box-shadow:inset 3px 0 #ff5d74}
+@media(max-width:43rem){.desk-shell .desk-toolbar .desk-website{display:none}.desk-shell .desk-toolbar button{padding-inline:.5rem}}
+@media(max-width:24rem){.desk-toolbar .desk-search{display:none}.desk-toolbar .desk-mail-count{font-size:.7rem}}
+
 /* Editorial desk, people and correspondence */
 .hj-split {
   display: grid;

@@ -1,6 +1,7 @@
 import { canAdminister, roleLabels } from "@/lib/cms/permissions";
 import { ClipboardCheck, Mail } from "lucide-react";
-const Notices = lazy(() => import("./Notices"));
+const DeskUtility=lazy(()=>import("./DeskUtility"));
+ const Notices = lazy(() => import("./Notices"));
 const ReviewQueue = lazy(() => import("../desk/ReviewQueue"));
 import {
   WorkspaceScope,
@@ -131,6 +132,7 @@ export function AdminWorkspace({
   });
   const staffId = access.data?.profile.id ?? "";
   const newsroom = !!access.data?.newsroom;
+ const [theme,setTheme]=useWorkspacePreference("theme",["light","navy"],"light",{sidebarOwner:staffId});
   useSyncPreferences(staffId, newsroom, access.data?.choices);
   const { open, setOpen, compact, toggle } = useSidebar(staffId);
   useEffect(() => setOpen(false), [pathname, setOpen]);
@@ -330,7 +332,7 @@ export function AdminWorkspace({
   );
 
   return (
-    <div className="cms-workspace desk-shell" data-compact={compact}>
+    <div className="cms-workspace desk-shell" data-theme={theme} data-compact={compact}>
       <a
         href="#cms-content"
         className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-background focus:p-3"
@@ -391,7 +393,7 @@ export function AdminWorkspace({
           <div className="flex shrink-0 items-center gap-2">
             {newsroom && (
               <Suspense fallback={null}>
-                <Notices unread={access.data.unread} />
+                <DeskUtility admin={manager} items={all.map(({to,label})=>({to,label}))} theme={theme} toggle={()=>setTheme(theme==="light"?"navy":"light")}/><Notices unread={access.data.unread} />
               </Suspense>
             )}
             <Link
