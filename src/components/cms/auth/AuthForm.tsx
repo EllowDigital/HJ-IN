@@ -29,7 +29,19 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
   const [checking, setChecking] = useState(mode === "reset");
   const [currentPassword, setCurrentPassword] = useState("");
   const [needsCurrentPassword, setNeedsCurrentPassword] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
+  const [factor,setFactor]=useState("");
+ const [otp,setOtp]=useState("");
+ async function challenge(){
+ if(!supabase.auth.mfa)return false;
+ const {data,error}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+ if(error)throw new Error("Unable to verify your security settings.");
+ if(data.currentLevel!=="aal2"&&data.nextLevel==="aal2"){
+ const {data:enabled}=await supabase.auth.mfa.listFactors();
+ const totp=enabled?.totp.find(f=>f.status==="verified");if(!totp)throw new Error("Your authenticator is unavailable.");
+ setFactor(totp.id);return true}
+ return false;
+ }
+ const [showPassword, setShowPassword] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const navigate = useNavigate();
   const checkAccess = useServerFn(getStaffAccess);
@@ -39,8 +51,7 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
     // Keep staff signed in: an existing session goes straight to the CMS until they log out.
     void supabase.auth.getUser().then(({ data }) => {
       if (!active || !data.user) return;
-      void checkAccess()
-        .then(() => {
+      void challenge().then(async needed=>{if(needed)return;await checkAccess();
           if (active) void navigate({ to: "/admin", replace: true });
         })
         .catch(() => undefined);
@@ -128,7 +139,12 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
     setMessage("");
     try {
       if (mode === "login") {
-        const { error: failure } = await supabase.auth.signInWithPassword({
+        if(factor){
+ const {error}=await supabase.auth.mfa.challengeAndVerify({factorId:factor,code:otp});
+ if(error)throw new Error("Code rejected. Check your authenticator and retry.");
+ setOtp("");setFactor("");
+ }else{
+ const { error: failure } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
         });
@@ -138,6 +154,7 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
               ? "Email or password is incorrect."
               : authFailureMessage(failure),
           );
+        if(await challenge())return;}
         try {
           await checkAccess();
         } catch (failure) {
@@ -199,7 +216,8 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
         </p>
       )}
       <form onSubmit={submit} className="space-y-5">
-        {mode !== "reset" && (
+ {factor&&<><label>Authenticator code<Input value={otp} required inputMode="numeric" pattern="[0-9]{6}" autoComplete="one-time-code" onChange={e=>setOtp(e.target.value)}/></label><Button type="button" variant="ghost" onClick={async()=>{await supabase.auth.signOut();setFactor("");setOtp("")}}>Cancel</Button></>}
+        {!factor&&mode !== "reset" && (
           <div className="space-y-2">
             <Label htmlFor="email">Staff email</Label>
             <Input
@@ -225,7 +243,7 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
             />
           </div>
         )}
-        {mode !== "forgot" && (
+        {!factor&&mode !== "forgot" && (
           <div className="space-y-2">
             <Label htmlFor="password">{mode === "reset" ? "New password" : "Password"}</Label>
             <Input

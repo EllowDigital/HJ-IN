@@ -92,7 +92,7 @@ export const listRecords = createServerFn({ method: "GET" })
       .order("id", { ascending: false })
       .range(data.page * 20, data.page * 20 + 19);
     if (data.table === "articles") {
-      query = applyArticleFilters(query, data);
+      query = applyArticleFilters(query, data,newsroomEnabled());
       query =
         data.status === "trash"
           ? query.not("trashed_at", "is", null)

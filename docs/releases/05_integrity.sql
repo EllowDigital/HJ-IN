@@ -36,3 +36,15 @@ do $$declare t text;op text;begin
  execute format('create policy hj_admin_%s on public.%I as restrictive for %s to authenticated %s (private.has_staff_role(array[''admin'',''super_admin'']::public.app_role[]))',op,t,op,case when op='insert' then 'with check' else 'using' end);
  end loop;end loop;
 end$$;
+
+-- Reads only the caller's verification state. No factor secrets or target argument.
+create function private.hj_secure_session() returns boolean language sql stable security definer set search_path='' as $$
+ select coalesce((select auth.jwt()->>'aal')='aal2',false) or not exists(select from auth.mfa_factors where user_id=(select auth.uid()) and status='verified')
+$$;
+revoke all on function private.hj_secure_session() from public,anon;
+grant execute on function private.hj_secure_session() to authenticated,service_role;
+do $$declare t text;begin
+ foreach t in array array['profiles','user_roles','articles','authors','categories','tags','breaking_news','media_assets','media_catalog','site_settings','audit_logs','contact_messages','hj_desk','hj_notifications','hj_preferences','hj_permissions'] loop
+ execute format('create policy hj_mfa on public.%I as restrictive for all to authenticated using ((select private.hj_secure_session())) with check ((select private.hj_secure_session()))',t);
+ end loop;
+end$$;

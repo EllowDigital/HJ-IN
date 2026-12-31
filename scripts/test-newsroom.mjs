@@ -15,6 +15,8 @@ grant usage on schema auth,extensions to anon,authenticated,service_role;
 alter default privileges in schema public grant all on tables to service_role;
 alter default privileges in schema public grant all on sequences to service_role;
 create table auth.users(id uuid primary key,email text,invited_at timestamptz);
+create table auth.mfa_factors(user_id uuid,status text);
+create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('aal',current_setting('hj.fixture.aal',true))$$;
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 create function public.rls_auto_enable() returns event_trigger language plpgsql as $$begin return;end$$;
 create table cron.job(jobname text,jobid int,schedule text, command text,active boolean);

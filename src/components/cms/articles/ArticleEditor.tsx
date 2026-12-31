@@ -80,7 +80,6 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
   const [phone,setPhone]=useState(false);
   const [focus,setFocus]=useState(false);
   const own=options.data?.authors.find(a=>a.mine);
-  const bylines:Credit[]=!id&&!assigns?(own?[{id:own.id,kind:"primary",visible:true}]:[]):credits;
   const loaded = useQuery({
     queryKey: ["editorial-article", articleId],
     queryFn: () => getFn({ data: { id: articleId ?? "" } }),
@@ -119,7 +118,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     [preview, setPreview] = useState(false),
     [publishedAt, setPublishedAt] = useState<string | null>(null),
     [status, setStatus] = useState<Status>("draft");
-  const [featuredMedia, setFeaturedMedia] = useState<string | null>(null),
+  const bylines:Credit[]=!id&&!assigns?(own?[{id:own.id,kind:"primary",visible:true}]:[]):credits;
+ const [featuredMedia, setFeaturedMedia] = useState<string | null>(null),
     [socialMedia, setSocialMedia] = useState<string | null>(null),
     [featuredUrl, setFeaturedUrl] = useState(""),
     [dirty, setDirty] = useState(false);
