@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { createHmac } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { staffRoles, hasRight, canAssignRole, canDeleteStaff } from "@/lib/cms/permissions";
