@@ -1,7 +1,7 @@
 // Standalone in-memory PostgreSQL test. Never reads an environment file or connects to a live DB.
-import { PGlite } from "../.output/hj-db/node_modules/@electric-sql/pglite/dist/index.js";
-import { pg_trgm } from "../.output/hj-db/node_modules/@electric-sql/pglite/dist/contrib/pg_trgm.js";
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { PGlite } from "@electric-sql/pglite";
+import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
+import { readFileSync, readdirSync } from "node:fs";
 const db = new PGlite({ extensions: { pg_trgm } });
 const read = (p) => readFileSync(p, "utf8").replaceAll("\r", "");
 async function run(label, sql) {
@@ -48,15 +48,14 @@ for (const doc of ["supabase-newsroom-release", "newsroom-controls-release"]) {
   for (const [i, block] of blocks.entries()) await run(doc + i, block.split("```")[0]);
 }
 console.log("Baseline loaded");
-if (existsSync("docs/releases"))
-  for (const file of readdirSync("docs/releases")
-    .filter((f) => f.endsWith(".sql"))
-    .sort()) {
-    await run(file, read("docs/releases/" + file));
-    console.log(file, "OK");
-  }
-if (existsSync("scripts/fixtures/newsroom.sql"))
-  await run("verification", read("scripts/fixtures/newsroom.sql"));
+const releases = readdirSync("docs/releases").filter((f) => f.endsWith(".sql")).sort();
+if (releases.length < 10 || releases.some((name,i) => !name.startsWith(String(i+1).padStart(2,"0")+"_")))
+  throw new Error("Missing or out-of-order newsroom release file.");
+for (const file of releases) {
+  await run(file, read("docs/releases/" + file));
+  console.log(file, "OK");
+}
+await run("verification", read("scripts/fixtures/newsroom.sql"));
 await run("mail verification", read("scripts/fixtures/mail.sql"));
 console.log("Editorial workflow, delivery and consent checks passed.");
 await db.close();

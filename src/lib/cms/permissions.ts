@@ -9,6 +9,21 @@ export const roleLabels = {
 } as const;
 export type StaffRole = keyof typeof roleLabels;
 export const staffRoles = Object.keys(roleLabels) as StaffRole[];
+export const dashboardTitles:Record<StaffRole,string>={
+  super_admin:"Platform & publishing",
+  admin:"Newsroom operations",
+  managing_editor:"Assignments & deadlines",
+  editor:"Reviews & decisions",
+  senior_journalist:"Reporting & collaboration",
+  journalist:"My stories",
+  contributor:"My assignments"
+};
+
+export function dashboardStages(role:StaffRole){
+  if(canAdminister(role)) return ["draft","submitted","under_review","approved","scheduled","published"] as const;
+  if(isReviewer(role)) return ["submitted","resubmitted","under_review","changes_requested","approved",role==="editor"?"published":"scheduled"] as const;
+  return ["draft","submitted","changes_requested","resubmitted","approved","published"] as const;
+}
 export const legacyRoles: StaffRole[] = ["journalist", "editor", "admin", "super_admin"];
 export const rights = {
   super_admin: [
