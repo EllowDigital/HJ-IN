@@ -474,6 +474,7 @@ export type Database = {
         Row: {
           action: string
           actor_id: string | null
+          changed_fields: string[]
           created_at: string
           entity_id: string
           entity_type: string
@@ -483,6 +484,7 @@ export type Database = {
         Insert: {
           action: string
           actor_id?: string | null
+          changed_fields?: string[]
           created_at?: string
           entity_id: string
           entity_type: string
@@ -491,6 +493,7 @@ export type Database = {
         Update: {
           action?: string
           actor_id?: string | null
+          changed_fields?: string[]
           created_at?: string
           entity_id?: string
           entity_type?: string
@@ -892,30 +895,45 @@ export type Database = {
       profiles: {
         Row: {
           avatar_media_id: string | null
+          biography: string
+          contact_phone: string
           created_at: string
+          designation: string
           email: string | null
           full_name: string
           id: string
           is_active: boolean
+          staff_location: string
+          suspended_at: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
           avatar_media_id?: string | null
+          biography?: string
+          contact_phone?: string
           created_at?: string
+          designation?: string
           email?: string | null
           full_name?: string
           id: string
           is_active?: boolean
+          staff_location?: string
+          suspended_at?: string | null
           updated_at?: string
         }
         Update: {
           avatar_media_id?: string | null
+          biography?: string
+          contact_phone?: string
           created_at?: string
+          designation?: string
           email?: string | null
           full_name?: string
           id?: string
           is_active?: boolean
+          staff_location?: string
+          suspended_at?: string | null
           updated_at?: string
         }
         Relationships: [
@@ -1132,6 +1150,47 @@ export type Database = {
       finalize_news_upload: {
         Args: { _actor: string; _asset: Json; _request: string }
         Returns: string
+      }
+      hj_claim_media: { Args: { _actor: string; _id: string }; Returns: string }
+      hj_clear_audit: { Args: { _actor: string }; Returns: number }
+      hj_finish_media: {
+        Args: { _actor: string; _asset_id: string; _id: string }
+        Returns: undefined
+      }
+      hj_purge_trash: {
+        Args: {
+          _actor: string
+          _empty: boolean
+          _items: Json
+          _with_media: boolean
+        }
+        Returns: Json
+      }
+      hj_save_profile: {
+        Args: {
+          _actor: string
+          _bio: string
+          _designation: string
+          _location: string
+          _name: string
+          _phone: string
+          _photo: string
+          _target: string
+          _version: string
+        }
+        Returns: string
+      }
+      hj_staff_action: {
+        Args: {
+          _action: string
+          _active: boolean
+          _actor: string
+          _assignment: string
+          _role: Database["public"]["Enums"]["app_role"]
+          _target: string
+          _version: string
+        }
+        Returns: undefined
       }
       increment_article_view: {
         Args: { _article_id: string }
