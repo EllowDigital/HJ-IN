@@ -13,7 +13,7 @@ import {
   mediaDeliveryUrl,
 } from "./cloudinary.server";
 import { removeFile } from "./cleanup.server";
-import { canAdminister, validateMedia } from "./permissions";
+import { canAdminister,isReviewer, validateMedia } from "./permissions";
 import { uploadPresets } from "./media";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import type { Json } from "@/integrations/supabase/types";
@@ -203,7 +203,7 @@ export const listMedia = createServerFn({ method: "GET" })
       rows: await Promise.all(
         rows.map(async ({ secure_url, ...asset }) => ({
           ...asset,
-          editable: role !== "journalist" || asset.uploaded_by === context.userId,
+          editable: isReviewer(role) || asset.uploaded_by === context.userId,
           url: await mediaDeliveryUrl({ secure_url, resource_type: asset.resource_type }, 480),
         })),
       ),

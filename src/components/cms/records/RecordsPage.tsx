@@ -170,12 +170,11 @@ export function RecordsPage({
   const { data: access } = useQuery({
     queryKey: ["staff-access"],
     queryFn: () => staff(),
-    enabled: table === "articles",
   });
   const inTrash = table === "articles" && status === "trash";
   const [layout, setLayout] = useWorkspaceLayout(inTrash ? "trash" : table, "table");
   const canTrash = access && canAdminister(access.role);
-  const canEdit = Boolean(access && access.role !== "journalist" && !inTrash);
+  const canEdit = Boolean(access && (access.newsroom?table!=="articles"&&canAdminister(access.role):access.role !== "journalist") && !inTrash);
   const trash = useServerFn(changeArticleTrash);
   const restore = useMutation({
     mutationFn: (input: Parameters<typeof trash>[0]["data"]) => trash({ data: input }),

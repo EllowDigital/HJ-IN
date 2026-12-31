@@ -1,3 +1,4 @@
+import {canAdminister,isReviewer} from "./permissions";import {newsroomEnabled} from "./desk.server";
 import { placeKey } from "@/data/locations";
 import { isArticleNumber } from "@/lib/share";
 import type { Database } from "@/integrations/supabase/types";
@@ -51,7 +52,7 @@ export const listRecords = createServerFn({ method: "GET" })
     await requireStaff(
       context.supabase,
       context.userId,
-      ["profiles", "contact_messages", "site_settings", "audit_logs"].includes(data.table) ||
+      (newsroomEnabled()&&data.table!=="articles")||["profiles", "contact_messages", "site_settings", "audit_logs"].includes(data.table) ||
         (data.table === "articles" && data.status === "trash"),
     );
     const geo =
@@ -228,7 +229,7 @@ export const saveRecord = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const role = await requireStaff(context.supabase, context.userId);
-    if (role === "journalist") throw new Error("Editorial permission required.");
+    if (newsroomEnabled()?(!canAdminister(role)||data.table==="authors"):!isReviewer(role)) throw new Error("Administrative permission required.");
     // A stale form must never recreate a deleted row. The Hindi-name trigger
     // fills name_en on inserts and the update leaves existing translations alone.
     const db = context.supabase;
@@ -283,7 +284,7 @@ export const deleteRecord = createServerFn({ method: "POST" })
       context.userId,
       data.table === "contact_messages",
     );
-    if (role === "journalist") throw new Error("Editorial permission required.");
+    if (newsroomEnabled()?(!canAdminister(role)||data.table==="authors"):!isReviewer(role)) throw new Error("Administrative permission required.");
     const { error, data: deleted } = await context.supabase
       .from(data.table)
       .delete()
@@ -352,7 +353,7 @@ export const dashboardData = createServerFn({ method: "GET" })
       .eq("language", "hi")
       .order("updated_at", { ascending: false })
       .limit(8);
-    if (role === "journalist") recentPromise = recentPromise.eq("created_by", context.userId);
+    if (!isReviewer(role)) recentPromise = recentPromise.eq("created_by", context.userId);
     const [counts, totals, recentResult, views, published, activity] = await Promise.all([
       countsPromise,
       totalsPromise,
@@ -417,7 +418,7 @@ export const changeStories = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const role = await requireStaff(context.supabase, context.userId);
-    if (role === "journalist") throw new Error("Editor permission required.");
+    if (newsroomEnabled()||!isReviewer(role)) throw new Error("Editor permission required.");
     const db = context.supabase.from("articles");
     const request =
       data.action === "edit"

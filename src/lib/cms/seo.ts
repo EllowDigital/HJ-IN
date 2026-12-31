@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { StaffRole } from "./permissions";
+import { isReviewer,type StaffRole } from "./permissions";
 export const seoSuggestionSchema = z
   .object({
     title: z.string().trim().min(1).max(70).regex(/[ऀ-ॿ]/),
@@ -8,5 +8,5 @@ export const seoSuggestionSchema = z
   .strict();
 
 export function canSuggestSeo(role: StaffRole) {
-  return role !== "journalist";
+  return isReviewer(role);
 }

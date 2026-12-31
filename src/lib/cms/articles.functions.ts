@@ -1,3 +1,4 @@
+import {act,workingCopy,newsroomEnabled,service} from "./desk.server";import {withPhotos} from "./profiles.server";import {blankEditorial} from "./desk";import {canAdminister} from "./permissions";
 import { placeKey } from "@/data/locations";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -14,20 +15,21 @@ export const articleOptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await requireStaff(context.supabase, context.userId);
+    const db=newsroomEnabled()?await service():context.supabase;
     const [categories, authors, tags] = await Promise.all([
       context.supabase
         .from("categories")
         .select("id,name_hi,parent_id")
         .eq("is_active", true)
         .limit(1000),
-      context.supabase.from("authors").select("id,name_hi").eq("is_active", true).limit(1000),
+      db.from("authors").select("id,name_hi,name_en,profile_id,avatar_media_id").eq("is_active", true).limit(1000),
       context.supabase.from("tags").select("id,name_hi").eq("is_active", true).limit(1000),
     ]);
     if (categories.error || authors.error || tags.error)
       throw new Error("Author or category options unavailable.");
     return {
       categories: categories.data ?? [],
-      authors: authors.data ?? [],
+      authors:(await withPhotos(db,authors.data)).map(a=>({id:a.id,name_hi:a.name_hi,name_en:a.name_en,photo:a.photo,mine:a.profile_id===context.userId})),
       tags: tags.data ?? [],
     };
   });
@@ -36,16 +38,20 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
   .validator(z.object({ id: z.string().uuid() }))
   .handler(async ({ data, context }) => {
     await requireStaff(context.supabase, context.userId);
-    const { data: article, error } = await context.supabase
+    const { data: row, error } = await context.supabase
       .from("articles")
       .select(
-        "id,article_number,title,subtitle,slug,excerpt,content,category_id,coverage_level,location_scope,location_state,location_city,author_id,seo_title,seo_description,status,published_at,scheduled_at,updated_at,is_featured,is_breaking,featured_media_id,social_media_id",
+        "id,language,translation_group_id,article_number,title,subtitle,slug,excerpt,content,category_id,coverage_level,location_scope,location_state,location_city,author_id,seo_title,seo_description,status,published_at,scheduled_at,updated_at,is_featured,is_breaking,featured_media_id,social_media_id",
       )
-      .eq("language", "hi")
+      .in("language",newsroomEnabled()?["hi","en"]:["hi"])
       .eq("id", data.id)
       .is("trashed_at", null)
       .maybeSingle();
-    if (error || !article) throw new Error("Article unavailable.");
+    if (error || !row) throw new Error("Article unavailable.");
+ const working=newsroomEnabled()?await workingCopy(context.supabase,data.id):null;
+ const bodyData=working?.body;
+ const article={...row,...bodyData,id:row.id,updated_at:working?.task.updated_at??row.updated_at};
+ const other=newsroomEnabled()?await context.supabase.from("articles").select("article_number,language,status").eq("translation_group_id",row.translation_group_id).neq("id",row.id).is("trashed_at",null).maybeSingle():null;
     const [tagLinks, assigned, locations, videos] = await Promise.all([
       context.supabase.from("article_tags").select("tag_id").eq("article_id", data.id),
       context.supabase.from("article_categories").select("category_id").eq("article_id", data.id),
@@ -63,7 +69,7 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
     if (tagLinks.error || videos.error || assigned.error || locations.error)
       throw new Error("Could not load categories and locations.");
 
-    const videoId = videos.data?.[0]?.media_asset_id ?? null;
+    const videoId = bodyData?(bodyData.video_id??null):(videos.data?.[0]?.media_asset_id ?? null);
     const body = article.content as { blocks?: Record<string, unknown>[] };
     const blocks = body?.blocks ?? [];
     const ids = [
@@ -97,21 +103,21 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
       }),
     );
     return {
-      article: { ...article, content: { ...body, blocks: withImageSources(blocks, urls) } as Json },
+      translation:other?.data??null,stage:working?.task.stage??null,credits:working?.credits??[],editorial:bodyData?.editorial??blankEditorial,article: { ...article, content: { ...body, blocks: withImageSources(blocks, urls) } as Json },
       videoId,
       videoUrl: videoId ? (urls.get(videoId) ?? "") : "",
       featuredUrl: article.featured_media_id ? (urls.get(article.featured_media_id) ?? "") : "",
       mediaUnavailable: unsigned || Boolean(mediaError) || urls.size !== ids.length,
-      secondaryCategories: (assigned.data ?? [])
+      secondaryCategories:bodyData?.secondary_categories?? (assigned.data ?? [])
         .map((c) => c.category_id)
         .filter((id) => id !== article.category_id),
-      locations: (locations.data ?? []).map((l) => ({
+      locations:bodyData?.locations?? (locations.data ?? []).map((l) => ({
         country: l.country,
         state: l.state ?? "",
         district: l.district ?? "",
         city: l.city ?? "",
       })),
-      tags: tagLinks.data.map((t) => t.tag_id),
+      tags:bodyData?.tags?? tagLinks.data.map((t) => t.tag_id),
     };
   });
 export const saveArticle = createServerFn({ method: "POST" })
@@ -119,8 +125,13 @@ export const saveArticle = createServerFn({ method: "POST" })
   .validator(articleInputSchema)
   .handler(async ({ data, context }) => {
     const role = await requireStaff(context.supabase, context.userId);
-    if (role === "journalist" && !["draft", "in_review"].includes(data.status))
-      throw new Error("Journalists cannot publish or schedule articles.");
+    if ((newsroomEnabled()||!canAdminister(role))&&!["draft","in_review"].includes(data.status))throw new Error("Publish from the review desk.");
+ if(!newsroomEnabled()&&(data.language==="en"||data.credits||data.editorial||data.translation_of))throw new Error("The newsroom upgrade is required.");
+ if(!newsroomEnabled()&&!canAdminister(role)){
+ const own=data.id?await context.supabase.from("articles").select("author_id").eq("id",data.id).single():null;
+ const linked=data.id?null:await context.supabase.from("authors").select("id").eq("profile_id",context.userId).eq("is_active",true).maybeSingle();
+ if(own?.error||linked?.error||data.author_id!==(own?own.data?.author_id:linked?.data?.id??null))throw new Error("Byline is locked.");
+ }
     if (
       data.status === "scheduled" &&
       (!data.scheduled_at || new Date(data.scheduled_at).getTime() <= Date.now())
@@ -156,7 +167,7 @@ export const saveArticle = createServerFn({ method: "POST" })
     void ignoredMedia;
     const referenced = [
       ...new Set(
-        [...media, article.featured_media_id, article.social_media_id].filter((id): id is string =>
+        [...media,...(article.editorial?.gallery??[]), article.featured_media_id, article.social_media_id].filter((id): id is string =>
           Boolean(id),
         ),
       ),
@@ -178,7 +189,12 @@ export const saveArticle = createServerFn({ method: "POST" })
       article.content.blocks,
       new Map(assets.map((a) => [a.id, a.secure_url])),
     );
-    const { data: saved, error } = await context.supabase.rpc("save_hindi_article", {
+    if(newsroomEnabled()){
+ if(!article.credits||!article.language)throw new Error("Reload the editor to set the byline and language.");
+ if(data.status==="in_review"&&!article.author_id)throw new Error("Select an author before submitting.");
+ return act(context.userId,data.status==="in_review"?"submit":"save",{...article,editorial:article.editorial??blankEditorial,tags,media});
+ }
+ const { data: saved, error } = await context.supabase.rpc("save_hindi_article", {
       _article: article as unknown as Json,
       _tags: tags,
       _media: media,
@@ -252,7 +268,12 @@ export const changeArticleTrash = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     await requireStaff(context.supabase, context.userId, true);
-    const query = context.supabase
+    if(newsroomEnabled()){
+ const {error}=await (await service()).rpc("hj_trash" as never,{_actor:context.userId,_id:data.id,_version:data.version,_restore:data.restore} as never);
+ if(error)throw new Error("This article changed or cannot be moved. Reload before trying again.");
+ return {id:data.id};
+ }
+ const query = context.supabase
       .from("articles")
       .update({
         status: data.restore ? "draft" : "archived",
