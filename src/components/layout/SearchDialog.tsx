@@ -47,7 +47,7 @@ export function SearchDialog({
       <DialogContent
         closeLabel="बंद करें"
         aria-describedby={undefined}
-        className="top-[10%] w-[calc(100%-1.5rem)] max-h-[78dvh] max-w-2xl translate-y-0 gap-0 p-0 sm:p-0"
+        className="top-[10%] w-[calc(100%_-_1.5rem)] max-h-[78dvh] max-w-2xl translate-y-0 gap-0 p-0 sm:p-0"
       >
         <DialogTitle className="sr-only">{"खोजें"}</DialogTitle>
         <form
@@ -62,7 +62,7 @@ export function SearchDialog({
             onChange={(e) => setQ(e.target.value)}
             placeholder={"ख़बरें, शहर या विषय खोजें…"}
             aria-label={"खोजें"}
-            className="min-w-0 flex-1 bg-transparent py-1 text-lg outline-none placeholder:text-muted-foreground"
+            className="min-w-0 flex-1 bg-transparent py-1 text-lg outline-hidden placeholder:text-muted-foreground"
           />
           <Button type="submit" className="shrink-0 px-3">
             {"खोजें"}

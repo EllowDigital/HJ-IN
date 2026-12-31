@@ -2,7 +2,8 @@ import { publicFilters } from "@/data/public-filters";
 import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { NewsCard } from "@/components/news/NewsCard";
-import { SectionHeader } from "@/components/news/SectionHeader";
+import { ShareButton } from "@/components/news/ShareButton";
+import { sectionSharePath } from "@/lib/share";
 import { TrendingList } from "@/components/news/TrendingList";
 import { getTrending } from "@/data/news";
 import { publicationOptions, usePublication } from "@/data/publication";
@@ -81,7 +82,10 @@ function CategoryPage() {
 
   return (
     <div className="container-news py-8">
-      <SectionHeader title={title} slug={slug} share viewAll={false} />
+      <div className="section-rule mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <h1 className="text-2xl font-extrabold leading-relaxed sm:text-3xl">{title}</h1>
+        <ShareButton path={sectionSharePath(slug)} title={title} />
+      </div>
       <p className="-mt-3 mb-6 text-sm text-muted-foreground">
         {total} {"ख़बरें"}
       </p>
@@ -103,7 +107,9 @@ function CategoryPage() {
         }
       />
       {!lead ? (
-        <p className="py-16 text-center text-muted-foreground">{"इस खंड में अभी कोई ख़बर नहीं है।"}</p>
+        <p className="py-16 text-center text-muted-foreground">
+          {"इस खंड में अभी कोई ख़बर नहीं है।"}
+        </p>
       ) : (
         <div className="grid gap-10 lg:grid-cols-12">
           <div className="lg:col-span-8">
@@ -114,7 +120,7 @@ function CategoryPage() {
               ))}
             </div>
           </div>
-          <div className="lg:col-span-4">
+          <div className="lg:col-span-4 lg:border-l lg:border-border lg:pl-8">
             <TrendingList
               articles={getTrending(
                 6,

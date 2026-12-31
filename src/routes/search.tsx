@@ -5,7 +5,6 @@ import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { NewsCard } from "@/components/news/NewsCard";
-import { SectionHeader } from "@/components/news/SectionHeader";
 import { publishedListOptions } from "@/data/publication";
 import { useServerFn } from "@tanstack/react-start";
 import { recordSearch } from "@/lib/public-submissions.functions";
@@ -98,7 +97,9 @@ function SearchPage() {
   };
   return (
     <div className="container-news py-8">
-      <SectionHeader title={"खोज परिणाम"} />
+      <h1 className="section-rule mb-6 text-2xl font-extrabold leading-relaxed sm:text-3xl">
+        खोज परिणाम
+      </h1>
       <form onSubmit={submit} className="reader-search">
         <input
           maxLength={120}
@@ -106,7 +107,7 @@ function SearchPage() {
           onChange={(e) => setValue(e.target.value)}
           placeholder={"ख़बरें, शहर या विषय खोजें…"}
           aria-label={"खोजें"}
-          className="min-w-0 flex-1 bg-transparent px-4 py-3 outline-none"
+          className="min-w-0 flex-1 bg-transparent px-4 py-3 outline-hidden"
         />
         <Button type="submit" className="h-auto shrink-0 px-4">
           <Search className="h-4 w-4" />
@@ -174,7 +175,10 @@ function SearchPage() {
           <NewsCard key={a.id} article={a} priority={i === 0} variant="compact" showExcerpt />
         ))}
       </div>
-      <nav aria-label="खोज परिणाम के पन्ने" className="mt-8 flex items-center justify-between gap-4">
+      <nav
+        aria-label="खोज परिणाम के पन्ने"
+        className="mt-8 flex items-center justify-between gap-4"
+      >
         <Button
           variant="outline"
           disabled={page <= 1}

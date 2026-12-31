@@ -40,7 +40,7 @@ export function PhotoCard({
         height={600}
         className="h-full w-full object-cover"
       />
-      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy/90 to-transparent p-3 pt-10 line-clamp-2 text-sm font-semibold text-navy-foreground">
+      <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-navy/90 to-transparent p-3 pt-10 line-clamp-2 text-sm font-semibold text-navy-foreground">
         <Camera className="mr-1.5 inline h-4 w-4" />
         {photo.caption}
       </span>
@@ -67,7 +67,12 @@ export function PhotoGallery() {
   return (
     <section>
       <SectionHeader title={"फ़ोटो गैलरी"} />
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:grid-rows-2">
+      <div
+        className={cn(
+          "grid grid-cols-2 gap-3",
+          photoGallery.length > 2 && "md:grid-cols-4 md:grid-rows-2",
+        )}
+      >
         {photoGallery.map((p, i) => (
           <PhotoCard
             key={p.articleNumber}
@@ -94,7 +99,7 @@ export function PhotoGallery() {
                 alt={cur.caption}
                 className="max-h-[75vh] w-full object-contain"
               />
-              <figcaption className="flex items-center justify-between gap-4 p-4">
+              <figcaption className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 p-4">
                 <DialogTitle className="text-base font-semibold">{cur.caption}</DialogTitle>
                 <div className="flex shrink-0 gap-2">
                   <ShareButton

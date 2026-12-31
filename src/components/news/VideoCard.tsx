@@ -13,7 +13,7 @@ export function VideoCard({ article }: { article: Article }) {
       <Link
         to="/news/$slug"
         params={{ slug: canonicalSlug(article) }}
-        className="img-zoom relative block aspect-video bg-white/10"
+        className="img-zoom relative block aspect-video bg-navy-foreground/10"
         aria-label={article.title}
       >
         <StoryImage
@@ -30,7 +30,7 @@ export function VideoCard({ article }: { article: Article }) {
           {article.videoDuration}
         </span>
       </Link>
-      <h3 className="mt-3 text-base font-semibold leading-snug text-navy-foreground">
+      <h3 className="headline mt-3 text-[15px] text-navy-foreground">
         <Link to="/news/$slug" params={{ slug: canonicalSlug(article) }} className="headline-link">
           {c.title}
         </Link>

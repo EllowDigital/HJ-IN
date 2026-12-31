@@ -62,13 +62,19 @@ export function HomePage() {
     <>
       <BreakingTicker />
       <div className="container-news front-page">
+        <div className="edition-line">
+          <span>आज की सुर्खियाँ</span>
+          <Link to="/category/$slug" params={{ slug: "latest" }}>
+            सभी ताज़ा ख़बरें <span aria-hidden>→</span>
+          </Link>
+        </div>
         {lead ? (
           <section aria-label="मुख्य ख़बरें" className="front-leads">
             <HeroNews lead={lead} wide={!secondary.length && !updates.length} />
             {secondary.length > 0 && (
               <div className="supporting-stories">
                 {secondary.map((story) => (
-                  <NewsCard key={story.id} article={story} variant="compact" />
+                  <NewsCard key={story.id} article={story} variant="compact" eager />
                 ))}
               </div>
             )}
@@ -91,7 +97,7 @@ export function HomePage() {
             <SectionHeader title={"विशेष ख़बरें"} />
             <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
               {featuredRow.map((story) => (
-                <NewsCard key={story.id} article={story} variant="compact" />
+                <NewsCard key={story.id} article={story} variant="compact" eager />
               ))}
             </div>
           </section>

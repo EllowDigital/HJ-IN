@@ -16,8 +16,8 @@ export function SectionHeader({
   viewAll?: boolean;
 }) {
   return (
-    <div className="section-rule mb-5 flex flex-wrap justify-between items-center gap-3">
-      <h2 className="min-w-0 text-2xl font-extrabold leading-normal">{title}</h2>
+    <div className="section-rule mb-5 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+      <h2 className="min-w-0 text-xl font-bold leading-relaxed">{title}</h2>
       {slug && (
         <div className="flex shrink-0 items-center gap-1">
           {share && <ShareButton path={sectionSharePath(slug)} title={title} />}
@@ -25,7 +25,7 @@ export function SectionHeader({
             <Link
               to="/category/$slug"
               params={{ slug }}
-              className="inline-flex items-center text-sm font-semibold text-primary hover:text-primary-deep"
+              className="inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:text-primary-deep"
             >
               {"सभी देखें"} <ChevronRight className="h-4 w-4" />
             </Link>

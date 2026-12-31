@@ -7,7 +7,7 @@ import { CategoryLabel } from "@/components/news/CategoryLabel";
 import { NewsCard } from "@/components/news/NewsCard";
 import { SectionHeader } from "@/components/news/SectionHeader";
 import { TrendingList } from "@/components/news/TrendingList";
-import { formatDate, getByCategory, getTrending } from "@/data/news";
+import { formatDate, shortPlace, getByCategory, getTrending } from "@/data/news";
 import { publicationOptions, usePublication } from "@/data/publication";
 import { getPublishedArticle } from "@/data/publication.functions";
 import { ArticleBody } from "@/components/news/ArticleBody";
@@ -50,7 +50,10 @@ export const Route = createFileRoute("/news/$slug")({
         { title: `${title} — हिन्दुस्तान जनमत` },
         { name: "description", content: a?.seoDescription || a?.excerpt || "हिन्दुस्तान जनमत" },
         { property: "og:title", content: title },
-        { property: "og:description", content: a?.seoDescription || a?.excerpt || "हिन्दुस्तान जनमत" },
+        {
+          property: "og:description",
+          content: a?.seoDescription || a?.excerpt || "हिन्दुस्तान जनमत",
+        },
         { property: "og:type", content: "article" },
         ...(a
           ? [
@@ -138,6 +141,18 @@ function ArticlePage() {
     .slice(0, 3);
   return (
     <div className="container-news py-8">
+      <nav
+        aria-label="ख़बर का स्थान"
+        className="mb-6 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
+      >
+        <Link to="/" className="hover:text-primary">
+          होम
+        </Link>
+        <span aria-hidden>/</span>
+        <CategoryLabel slug={a.category} />
+        <span aria-hidden>/</span>
+        <span>समाचार</span>
+      </nav>
       <div className="grid gap-10 lg:grid-cols-12">
         <article className="story-page lg:col-span-8">
           <div className="flex flex-wrap items-center gap-3">
@@ -157,7 +172,7 @@ function ArticlePage() {
             </aside>
           )}
           <p className="mt-4 border-y border-border py-3 text-sm text-muted-foreground">
-            {[a.author, a.location].filter(Boolean).map((part) => (
+            {[a.author, shortPlace(a.location)].filter(Boolean).map((part) => (
               <span key={part}>
                 <span className="font-semibold text-foreground">{part}</span> ·{" "}
               </span>
@@ -173,10 +188,10 @@ function ArticlePage() {
           {a.videoUrl ? (
             <video
               controls
-              preload="metadata"
+              preload="none"
               poster={a.image || undefined}
               src={a.videoUrl}
-              className="mt-6 aspect-video w-full bg-black"
+              className="mt-6 aspect-video w-full bg-navy"
               aria-label={a.title}
             />
           ) : (

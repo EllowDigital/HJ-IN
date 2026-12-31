@@ -1,33 +1,34 @@
-import { canonicalSlug } from "@/lib/share";
 import { Link } from "@tanstack/react-router";
-import { TrendingUp } from "lucide-react";
-import { type Article } from "@/data/news";
+import { ArrowUpRight } from "lucide-react";
+import type { Article } from "@/data/news";
+import { canonicalSlug } from "@/lib/share";
 
 export function TrendingList({ articles }: { articles: Article[] }) {
   if (!articles.length) return null;
   return (
-    <section className="trending-panel">
-      <h2 className="mb-2 flex items-center gap-2 border-b-2 border-rule pb-2 text-xl font-bold">
-        <TrendingUp className="h-5 w-5 text-primary" /> {"ट्रेंडिंग"}
+    <section className="border-t-2 border-primary bg-paper px-5 pb-2 pt-5">
+      <h2 className="mb-1 flex items-center justify-between border-b border-border pb-4 font-sans text-lg font-semibold">
+        {"सबसे ज़्यादा पढ़ी गई"} <ArrowUpRight className="size-4 text-primary" aria-hidden />
       </h2>
       <ol>
-        {articles.map((a, i) => {
-          const c = a;
-          return (
-            <li key={a.id} className="flex gap-4 border-b border-border py-3 last:border-b-0">
-              <span className="font-serif text-3xl font-bold leading-none text-primary/80">
-                {String(i + 1).padStart(2, "0")}
-              </span>
-              <Link
-                to="/news/$slug"
-                params={{ slug: canonicalSlug(a) }}
-                className="headline-link font-semibold leading-normal"
-              >
-                {c.title}
+        {articles.map((a, i) => (
+          <li
+            key={a.id}
+            className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3 border-b border-border py-4 last:border-b-0"
+          >
+            <span
+              className="font-serif text-[25px] font-bold leading-relaxed text-primary/50"
+              aria-hidden
+            >
+              {String(i + 1).padStart(2, "0")}
+            </span>
+            <h3 className="headline text-[14px]">
+              <Link to="/news/$slug" params={{ slug: canonicalSlug(a) }} className="headline-link">
+                {a.title}
               </Link>
-            </li>
-          );
-        })}
+            </h3>
+          </li>
+        ))}
       </ol>
     </section>
   );
