@@ -22,7 +22,7 @@ begin
  perform pg_advisory_xact_lock_shared(827346219);
  if not private.hj_allowed(_actor,case when _restore then 'restore' else 'delete' end) then raise exception 'Admin required';end if;
  select * into strict d from public.hj_desk where article_id=_id for update;
- select * into strict a from public.articles where id=_id and (trashed_at is not null)=_restore and updated_at=_version for update;
+ select * into strict a from public.articles where id=_id and (trashed_at is not null)=_restore and (updated_at=_version or d.updated_at=_version) for update;
  perform set_config('hj.actor',_actor::text,true);
  update public.articles set status=case when _restore then 'draft' else 'archived' end::public.article_status,trashed_at=case when _restore then null else clock_timestamp() end,scheduled_at=null,updated_by=_actor where id=_id;
  update public.hj_desk set stage=case when _restore then 'draft' else 'archived' end,release_at=null,approved_revision=null,approved_by=null,checked=false,override_note=null,scheduled_by=null,lock_owner=null,lock_until=null,updated_at=clock_timestamp() where article_id=_id;
