@@ -1,3 +1,4 @@
+import {useEdition} from "@/hooks/useEdition";
 import { publicationName, publicationTagline } from "@/lib/brand";
 import { forgetPasswordEmail, rememberPasswordEmail } from "@/lib/cms/auth-recovery";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -143,7 +144,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
-      { rel: "preconnect", href: "https://res.cloudinary.com" },
+      {rel:"alternate",type:"application/rss+xml",href:"/rss.xml",title:"Hindustan Janmat"},
+{ rel: "preconnect", href: "https://res.cloudinary.com" },
       ...[headlineFont, textFont].map((href) => ({
         rel: "preload",
         as: "font",
@@ -169,9 +171,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
-  const admin = useAdminRoute();
+  const admin = useAdminRoute();const edition=useEdition();
   return (
-    <html lang={admin ? "en" : "hi"}>
+    <html lang={admin ? "en" : edition}>
       <head>
         <HeadContent />
       </head>

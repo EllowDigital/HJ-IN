@@ -44,7 +44,8 @@ export const Route = createFileRoute("/news/$slug")({
   },
   head: ({ loaderData }) => {
     const a = loaderData?.article;
-    const title = a ? a.seoTitle || a.title : "ख़बर उपलब्ध नहीं है";
+    const canonical=a?.canonical|| (a?absoluteSiteUrl("/news/"+encodeURIComponent(canonicalSlug(a))):"");
+ const title = a ? a.seoTitle || a.title : "ख़बर उपलब्ध नहीं है";
     return {
       meta: [
         { title: `${title} — हिन्दुस्तान जनमत` },
@@ -59,7 +60,7 @@ export const Route = createFileRoute("/news/$slug")({
           ? [
               {
                 property: "og:url",
-                content: absoluteSiteUrl(`/news/${encodeURIComponent(canonicalSlug(a))}`),
+                content: canonical,
               },
             ]
           : []),
@@ -82,9 +83,10 @@ export const Route = createFileRoute("/news/$slug")({
       ...(a
         ? {
             links: [
+ ...(a.translation?[{rel:"alternate",hrefLang:a.language??"hi",href:canonical},{rel:"alternate",hrefLang:a.translation.language,href:absoluteSiteUrl("/news/"+encodeURIComponent(canonicalSlug(a.translation)))}]:[]),
               {
                 rel: "canonical",
-                href: absoluteSiteUrl(`/news/${encodeURIComponent(canonicalSlug(a))}`),
+                href: canonical,
               },
             ],
           }
@@ -92,6 +94,7 @@ export const Route = createFileRoute("/news/$slug")({
       ...(a
         ? {
             scripts: [
+ {type:"application/ld+json",children:JSON.stringify({"@context":"https://schema.org","@type":"BreadcrumbList",itemListElement:[{"@type":"ListItem",position:1,name:"Hindustan Janmat",item:absoluteSiteUrl("/")},{"@type":"ListItem",position:2,name:a.category,item:absoluteSiteUrl("/category/"+encodeURIComponent(a.category)+(a.language==="en"?"?lang=en":""))},{"@type":"ListItem",position:3,name:a.title,item:canonical}]}).replace(/</g,"\\u003c")},
               {
                 type: "application/ld+json",
                 children: JSON.stringify({
@@ -99,14 +102,12 @@ export const Route = createFileRoute("/news/$slug")({
                   "@type": "NewsArticle",
                   headline: a.title,
                   description: a.excerpt,
-                  inLanguage: "hi-IN",
-                  mainEntityOfPage: absoluteSiteUrl(
-                    `/news/${encodeURIComponent(canonicalSlug(a))}`,
-                  ),
+                  inLanguage:a.language==="en"?"en-IN":"hi-IN",
+                  mainEntityOfPage:canonical,
                   datePublished: a.publishedAt,
                   dateModified: a.updatedAt || a.publishedAt,
                   ...(a.image.startsWith("https://") ? { image: [a.image] } : {}),
-                  ...(a.author ? { author: [{ "@type": "Person", name: a.author }] } : {}),
+                  ...(a.credits?.length?{author:a.credits.filter(c=>["primary","coauthor","agency","translation","reporting","contributor"].includes(c.kind)).map(c=>({"@type":c.kind==="agency"?"Organization":"Person",name:c.name,url:absoluteSiteUrl("/author/"+encodeURIComponent(c.slug))}))}:a.author ? { author: [{ "@type": "Person", name: a.author }] } : {}),
                   publisher: {
                     "@type": "NewsMediaOrganization",
                     name: "हिन्दुस्तान जनमत",
@@ -124,7 +125,11 @@ export const Route = createFileRoute("/news/$slug")({
 
 function ArticlePage() {
   const { article: a } = Route.useLoaderData();
-  const { articles } = usePublication();
+  const english=a.language==="en";
+ const {articles:hindi}=usePublication();
+ const articles=english?[]:hindi;
+ const names=a.credits?.filter(c=>["primary","coauthor"].includes(c.kind))??[];
+ const team=a.credits?.filter(c=>!["primary","coauthor"].includes(c.kind))??[];
   const record = useServerFn(recordArticleView);
   useEffect(() => {
     const key = `hj-view-${a.id}-${new Date().toISOString().slice(0, 10)}`;
@@ -136,11 +141,11 @@ function ArticlePage() {
       /* Storage may be disabled; do not count repeatedly. */
     }
   }, [a.id, record]);
-  const related = getByCategory(a.category, 8, articles)
+  const related=[...new Set([...(a.related??[]).flatMap(n=>articles.filter(x=>x.articleNumber===n)),...getByCategory(a.category, 8, articles)])]
     .filter((x) => x.id !== a.id)
     .slice(0, 3);
   return (
-    <div className="container-news py-8">
+    <div lang={a.language??"hi"} className="container-news py-8">
       <nav
         aria-label="ख़बर का स्थान"
         className="mb-6 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
@@ -149,35 +154,38 @@ function ArticlePage() {
           होम
         </Link>
         <span aria-hidden>/</span>
-        <CategoryLabel slug={a.category} />
+        <CategoryLabel language={a.language} slug={a.category} />
         <span aria-hidden>/</span>
-        <span>समाचार</span>
+        <span>{english?"News":"समाचार"}</span>
+ {a.translation&&<Link className="ml-auto font-semibold text-primary" to="/news/$slug" params={{slug:canonicalSlug(a.translation)}}>{english?"हिन्दी में पढ़ें":"Read in English"} →</Link>}
       </nav>
       <div className="grid gap-10 lg:grid-cols-12">
-        <article className="story-page lg:col-span-8">
+        <article className={english?"story-page lg:col-span-12 max-w-4xl mx-auto":"story-page lg:col-span-8"}>
           <div className="flex flex-wrap items-center gap-3">
             {(a.categories ?? [a.category]).map((slug) => (
-              <CategoryLabel key={slug} slug={slug} variant="solid" />
+              <CategoryLabel language={a.language} key={slug} slug={slug} variant="solid" />
             ))}
           </div>
-          <h1>{a.title}</h1>
+          {!!a.labels?.length&&<p className="mt-3 font-semibold text-primary">{a.labels.join(" · ")}</p>}
+ <h1>{a.title}</h1>
           {a.subtitle && <p className="mt-3 text-xl font-semibold">{a.subtitle}</p>}
           {a.excerpt && a.excerpt !== a.subtitle && (
             <p className="mt-4 text-xl leading-relaxed text-muted-foreground">{a.excerpt}</p>
           )}
           {a.summary && a.summary !== a.excerpt && (
             <aside className="mt-4 border-l-4 border-primary bg-secondary p-4">
-              <h2 className="font-semibold">समाचार का सारांश</h2>
+              <h2 className="font-semibold">{english?"Summary":"समाचार का सारांश"}</h2>
               <p className="whitespace-pre-line">{a.summary}</p>
             </aside>
           )}
-          <p className="mt-4 border-y border-border py-3 text-sm text-muted-foreground">
-            {[a.author, shortPlace(a.location)].filter(Boolean).map((part) => (
+          {!!names.length&&<div className="mt-4 flex flex-wrap items-center gap-2 text-sm">{english?"By":"लेखक"}{names.map((c,i)=><span className="inline-flex items-center gap-2" key={c.slug}>{i?(i===names.length-1?(english?"and":"और"):","):""}<Link to="/author/$slug" params={{slug:c.slug}} search={english?{lang:"en"}:{}} className="inline-flex items-center gap-2 font-semibold text-primary hover:underline">{c.photo?<img src={c.photo} alt="" width={36} height={36} className="size-9 rounded-full object-cover"/>:<span className="grid place-items-center rounded-full size-9 bg-secondary">{c.name[0]}</span>}{c.name}</Link></span>)}</div>}
+ <p className="mt-4 border-y border-border py-3 text-sm text-muted-foreground">
+            {[names.length?"":a.author, shortPlace(a.location)].filter(Boolean).map((part) => (
               <span key={part}>
                 <span className="font-semibold text-foreground">{part}</span> ·{" "}
               </span>
             ))}
-            {formatDate(a.publishedAt)} · {a.readMins} {"मिनट पढ़ें"}
+            {english?new Date(a.publishedAt).toLocaleDateString("en-IN",{timeZone:"Asia/Kolkata"}):formatDate(a.publishedAt)} · {a.readMins} {english?"min read":"मिनट पढ़ें"}
           </p>
           <ShareButton
             variant="bar"
@@ -219,7 +227,10 @@ function ArticlePage() {
               a.body.map((p, i) => <p key={i}>{p}</p>)
             )}
           </div>
-
+ {!!a.gallery?.length&&<section className="grid gap-4 sm:grid-cols-2 my-6">{a.gallery.map(m=><figure key={m.src}><img loading="lazy" src={m.src} alt={m.alt} className="w-full rounded-md"/><figcaption className="text-sm">{[m.caption,m.credit].filter(Boolean).join(" · ")}</figcaption></figure>)}</section>}
+ {a.source&&<p className="mt-6 text-sm">{english?"Source":"स्रोत"} · {a.source}</p>}
+ {team.map(c=><p key={c.slug} className="text-sm mt-2 capitalize">{c.kind} · <Link to="/author/$slug" params={{slug:c.slug}} search={english?{lang:"en"}:{}} className="underline">{c.name}</Link></p>)}
+ {a.correction&&<aside className="my-4 border-l-4 border-primary bg-secondary p-4"><strong>{english?"Correction":"सुधार"}</strong> · {a.correction}</aside>}
           <ShareButton
             variant="bar"
             path={articleSharePath(a.articleNumber)}
@@ -243,7 +254,7 @@ function ArticlePage() {
             </section>
           )}
         </article>
-        <div className="lg:col-span-4">
+        {!english&&<div className="lg:col-span-4">
           <div className="lg:sticky lg:top-6">
             <TrendingList
               articles={getTrending(
@@ -252,7 +263,7 @@ function ArticlePage() {
               )}
             />
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   );
