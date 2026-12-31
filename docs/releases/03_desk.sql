@@ -50,7 +50,8 @@ create policy assigned_desk on public.hj_desk for select to authenticated using(
 alter policy articles_editor_read on public.articles using(private.has_staff_role(array['admin','super_admin','managing_editor']::public.app_role[]) or (private.has_staff_role(array['editor','journalist']::public.app_role[]) and (created_by=(select auth.uid()) or exists(select from public.hj_desk d where d.article_id=articles.id))));
 alter policy articles_public on public.articles using (status='published' and published_at<=now() and (scheduled_at is null or scheduled_at<=now()) and (language='hi' or edition_ready));
 revoke insert,update,delete on public.articles,public.article_authors,public.article_categories,public.article_tags,public.article_locations,public.article_media,public.article_translation_groups,public.authors from anon,authenticated;
-revoke execute on function public.save_editorial_article(jsonb,uuid[],uuid[]),public.save_hindi_article(jsonb,uuid[],uuid[]) from public,authenticated,anon;
+alter policy editorial_history on public.article_revisions using (exists(select from public.hj_desk d where d.article_id=article_revisions.article_id));
+revoke execute on function public.create_article_translation(uuid),public.save_editorial_article(jsonb,uuid[],uuid[]),public.save_hindi_article(jsonb,uuid[],uuid[]) from public,authenticated,anon;
 -- Writes through older link RPCs cannot modify the materialized edition.
 create or replace function public.can_edit_article(_article_id uuid) returns boolean language sql stable set search_path='' as $$
  select exists(select from public.hj_desk where article_id=_article_id)
@@ -112,6 +113,7 @@ begin
  select * into strict d from public.hj_desk where article_id=_id for update;
  select * into strict a from public.articles where id=_id and trashed_at is null for update;
  select body into strict b from public.hj_versions where article_id=_id and revision=d.revision;
+ if d.stage='scheduled' and (d.scheduled_by is distinct from _actor or not private.hj_allowed(_actor,'schedule')) then raise exception 'Scheduler access changed';end if;
  if not private.hj_allowed(_actor,'publish') or (d.approved_revision is distinct from d.revision and not (private.hj_allowed(_actor,'assign_authors') and coalesce(length(trim(d.override_note)),0)>0)) then raise exception 'Unapproved version';end if;
  if b->>'video_id' is null and not jsonb_path_exists(b,'$.content.blocks.**.text ? (@ like_regex "[^[:space:]]")') then raise exception 'Write the story first';end if;
  if not exists(select from public.authors where id=(b->>'author_id')::uuid and is_active) or exists(select from jsonb_array_elements(b->'credits') c where not exists(select from public.authors where id=(c->>'id')::uuid and is_active)) then raise exception 'Inactive author';end if;
@@ -124,7 +126,9 @@ begin
  if video is not null then insert into public.article_media(article_id,media_asset_id,purpose) values(_id,video,'video') on conflict do nothing;end if;
  update public.hj_desk set stage='published',published_by=_actor,release_at=null,updated_at=clock_timestamp(),lock_owner=null,lock_until=null where article_id=_id;
  insert into public.hj_events(actor,article_id,revision,kind,note) values(_actor,_id,d.revision,'published',d.override_note);
- insert into public.hj_notifications(user_id,kind,article_id,body) values(coalesce(d.writer,a.created_by),'published',_id,'Article published · #'||a.article_number);
+ insert into public.hj_notifications(user_id,kind,article_id,body)
+ select distinct uid,'published',_id,'Article published · #'||a.article_number
+ from unnest(array[d.writer,d.reviewer,a.created_by]) uid where uid is not null and uid<>_actor and private.hj_staff(uid) is not null;
 end$$;
 revoke all on function private.hj_credit(uuid,jsonb),private.hj_publish(uuid,uuid,timestamptz) from public,anon,authenticated;
 grant execute on function private.hj_credit(uuid,jsonb),private.hj_publish(uuid,uuid,timestamptz) to service_role;

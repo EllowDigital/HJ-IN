@@ -53,6 +53,7 @@ begin
   if (credits->0->>'id') is distinct from (b->>'author_id') or jsonb_array_length(credits)>20 or
    (select count(distinct x->>'id') from jsonb_array_elements(credits) x)<>jsonb_array_length(credits) or
    exists(select from jsonb_array_elements(credits) with ordinality x(v,i) where (i=1)<>(v->>'kind'='primary') or not exists(select from public.authors where id=(v->>'id')::uuid and is_active))
+   or (jsonb_array_length(credits)>0 and (credits->0->>'visible')::boolean is distinct from true)
    or (_action='submit' and jsonb_array_length(credits)=0) then raise exception 'Invalid credits'; end if;
   b=(b-array['expected_updated_at','status','scheduled_at','published_at','translation_of','note'])||jsonb_build_object('credits',credits);
   if original then
@@ -128,7 +129,7 @@ begin
  end if;
  if _action='publish' then perform private.hj_publish(target,_actor,now());end if;
  insert into public.hj_events(actor,article_id,revision,kind,note,details) values(_actor,target,d.revision,_action,note,jsonb_build_object('from',state,'to',case when _action='publish' then 'published' else next_state end,'reviewer',d.reviewer,'writer',d.writer,'deadline',d.deadline));
- if _action not in ('save','lock','unlock','note','quick') then
+ if _action not in ('save','lock','unlock','note','quick','publish') then
   insert into public.hj_notifications(user_id,kind,article_id,body)
   select distinct u,_action,target,replace(_action,'_',' ')||' · #'||a.article_number from
   (select unnest(array[d.writer,d.reviewer,a.created_by]) u union select user_id from public.user_roles where role in ('managing_editor','admin','super_admin') and _action in ('request','submit')) targets

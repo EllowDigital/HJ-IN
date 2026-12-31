@@ -1,6 +1,7 @@
 do $$
 declare
  owner_id uuid:=gen_random_uuid(); founder uuid:=gen_random_uuid(); writer uuid:=gen_random_uuid(); reviewer uuid:=gen_random_uuid(); manager uuid:=gen_random_uuid(); guest uuid:=gen_random_uuid(); senior uuid:=gen_random_uuid();
+ cover uuid:=gen_random_uuid();film uuid:=gen_random_uuid();photo uuid:=gen_random_uuid();portrait uuid:=gen_random_uuid();
  cat uuid:=gen_random_uuid(); author uuid:=gen_random_uuid(); other uuid:=gen_random_uuid(); role_name text; uid uuid; result jsonb; payload jsonb; sid uuid; old_no bigint; external_id uuid; linked uuid; event_count bigint; second jsonb; authorized boolean;
 begin
  foreach uid in array array[owner_id,founder,writer,reviewer,manager,guest,senior] loop
@@ -11,7 +12,13 @@ begin
  end loop;
  insert into public.staff_bootstrap(id,completed_user_id) values(true,owner_id) on conflict(id) do update set completed_user_id=owner_id;
  insert into public.categories(id,name_hi,name_en,slug) values(cat,'समाचार','News','smoke-category');
+ foreach uid in array array[cover,film,photo,portrait] loop
+ insert into public.media_assets(id,cloudinary_public_id,cloudinary_asset_id,resource_type,secure_url,format,folder,version,bytes,width,height,uploaded_by)
+ values(uid,'HindustanJanmat/2026/December/'||uid,uid::text,case when uid=film then 'video' else 'image' end,
+ 'https://res.cloudinary.com/example.invalid/'||uid,case when uid=film then 'mp4' else 'jpg' end,'HindustanJanmat/2026/December',1,100,640,480,writer);
+ end loop;
  insert into public.authors(id,profile_id,name_hi,name_en,slug) values(author,writer,'पत्रकार','Reporter','smoke-writer'),(other,reviewer,'संपादक','Editor','smoke-editor');
+ update public.authors set avatar_media_id=portrait where id=author;
  begin update public.user_roles set role='admin' where user_id=owner_id;raise exception 'Owner demotion succeeded';exception when insufficient_privilege then null;end;
  begin update public.profiles set is_active=false where id=owner_id;raise exception 'Owner suspended';exception when insufficient_privilege then null;end;
  begin perform public.manage_staff_access(founder,reviewer,'super_admin',true);raise exception 'Founder promotion succeeded';exception when others then if sqlerrm not like 'Cannot manage equal%' then raise;end if;end;
@@ -19,7 +26,9 @@ begin
  set local role service_role;
  payload=jsonb_build_object('title','समाचार','language','hi','slug','first-story','category_id',cat,'author_id',author,'credits',jsonb_build_array(jsonb_build_object('id',author,'kind','primary','visible',true)),'content','{"version":1,"blocks":[{"type":"paragraph","content":[{"type":"text","text":"समाचार"}]}]}'::jsonb,'tags','[]'::jsonb,'media','[]'::jsonb,'editorial','{}'::jsonb);
  begin perform public.hj_story(writer,'save',payload||jsonb_build_object('author_id',other));raise exception 'Impersonation succeeded';exception when insufficient_privilege then null;end;
+ payload=payload||jsonb_build_object('featured_media_id',cover,'video_id',film,'editorial',jsonb_build_object('gallery',jsonb_build_array(photo)));
  result=public.hj_story(writer,'submit',payload);
+ if public.hj_claim_media(founder,photo) is not null then raise exception 'Gallery image deletion was allowed';end if;
  sid=(result->>'id')::uuid;old_no=(result->>'article_number')::bigint;
  result=public.hj_story(manager,'assign',jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at','reviewer',reviewer));
  result=public.hj_story(reviewer,'review',jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at'));
@@ -33,6 +42,7 @@ begin
  update public.hj_desk set release_at=now()-interval '1 second' where article_id=sid;
  if public.publish_due_articles()<>1 then raise exception 'Schedule failed';end if;
  if public.publish_due_articles()<>0 then raise exception 'Double publication';end if;
+ if (select count(*) from public.article_media where article_id=sid and purpose in ('gallery','video'))<>2 then raise exception 'Missing video or gallery';end if;
  if (select title from public.articles where id=sid)<>'नया संस्करण' then raise exception 'Wrong replacement';end if;
 
  -- Additional authors, translation identity, denial of self approval, stale writes and consent.
@@ -64,6 +74,7 @@ begin
  insert into public.hj_preferences(user_id,page,choice,value) values(writer,'/admin/desk','size','20'),(senior,'/admin/desk','size','50');
  reset role;
  set local role anon;
+ if (select count(*) from public.media_assets where id=any(array[cover,film,photo,portrait]))<>4 then raise exception 'Public asset access missing';end if;
  perform id,slug,name_hi,name_en,designation,bio_hi,bio_en,verified,public_profile,avatar_media_id,merged_into from public.authors where id=author;
  perform id,language,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,location_scope,location_state,location_city,coverage_level,published_at,updated_at,is_featured,is_breaking,translation_group_id,editorial,content,social_media_id,seo_title,seo_description from public.articles where id=linked;
  if not exists(select from public.article_categories where article_id=linked) then raise exception 'English category unavailable';end if;
