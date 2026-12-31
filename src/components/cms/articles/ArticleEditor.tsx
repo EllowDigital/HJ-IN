@@ -1,3 +1,5 @@
+import {blankEditorial,type Credit,type Editorial} from "@/lib/cms/desk";
+import {Bylines,StoryExtras} from "./Bylines";
 import { notifyPublicationChange } from "@/lib/public-cache";
 import { canAdminister } from "@/lib/cms/permissions";
 import { storySlug } from "@/lib/cms/slug";
@@ -68,6 +70,17 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     retry: false,
   });
   const access = useQuery({ queryKey: ["staff-access"], queryFn: () => accessFn(), retry: false });
+  const newsroom=access.data?.newsroom??false;
+  const assigns=!!access.data&&canAdminister(access.data.role);
+  const [language,setLanguage]=useState<"hi"|"en">("hi");
+  const [translation,setTranslation]=useState("");
+  const [credits,setCredits]=useState<Credit[]>([]);
+  const [stage,setStage]=useState<string>("draft");
+  const [extra,setExtra]=useState<Editorial>(blankEditorial);
+  const [phone,setPhone]=useState(false);
+  const [focus,setFocus]=useState(false);
+  const own=options.data?.authors.find(a=>a.mine);
+  const bylines:Credit[]=!id&&!assigns?(own?[{id:own.id,kind:"primary",visible:true}]:[]):credits;
   const loaded = useQuery({
     queryKey: ["editorial-article", articleId],
     queryFn: () => getFn({ data: { id: articleId ?? "" } }),
@@ -162,7 +175,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     setFeatured(a.is_featured);
     setBreaking(a.is_breaking);
     setPublishedAt(a.published_at);
-    setStatus(a.status);
+    setLanguage(a.language==="en"?"en":"hi");setCredits(loaded.data.credits??[]);setExtra(loaded.data.editorial??blankEditorial);setStage(loaded.data.stage??a.status);
+    setStatus(loaded.data.stage?"draft":a.status);
     setFeaturedMedia(a.featured_media_id);
     setSocialMedia(a.social_media_id);
     setDirty(false);
@@ -219,7 +233,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
               : "none",
         location_state: firstLocation?.state || null,
         location_city: coverage === "local" ? firstLocation?.city || null : null,
-        author_id: author || null,
+        author_id: newsroom?(bylines[0]?.id??null):(!assigns&&!id?own?.id??null:author||null),
+        ...(newsroom?{language,credits:bylines,editorial:extra,translation_of:!id&&translation?translation:null}:{}),
         featured_media_id: featuredMedia,
         social_media_id: socialMedia,
         status: next,
@@ -253,7 +268,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       }
       setVersion(result.updated_at);
       setPublishedAt(result.published_at);
-      setStatus(next);
+      if(newsroom){setCredits(bylines);setStage("stage" in result?String(result.stage):next)}
+setStatus(newsroom?"draft":next);
       if (at === editCount.current) {
         setDirty(false);
         setMessage(automatic ? "Draft saved automatically." : "Article saved.");
@@ -266,7 +282,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       });
       void Promise.all(
         [
-          "cms-records",
+          "desk", "cms-records",
           "cms-dashboard",
           "cms-analytics",
           ...(status === "published" || next === "published"
@@ -313,7 +329,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       }
   }, [articleId, access.data]);
   const plain = useMemo(() => bodyText(content.content ?? []), [content]);
-  const mayPublish = access.data && access.data.role !== "journalist";
+  const mayPublish = assigns&&!newsroom;
   if (removed)
     return (
       <section className="space-y-4 p-4">
@@ -332,7 +348,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     return <ComposerSkeleton />;
   if (options.error || access.error || (loaded.error && !initialized) || !options.data)
     return <p role="alert">Article unavailable. Check your permissions.</p>;
-  const data = options.data;
+  if(newsroom&&!id&&access.data?.role==="contributor")return <Link to="/admin/desk" className="underline">Open your assigned stories</Link>;
+ const data = options.data;
   const context = { title, number };
   const suggestedTitle = title.slice(0, 60);
   const suggestedDescription = (excerpt || summary || plain).trim().slice(0, 155);
@@ -353,8 +370,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     };
     const props = {
       value,
-      lang: label === "URL Slug" ? "en" : "hi",
-      placeholder: placeholders[label] ?? "lucknow-samachar",
+      lang: label === "URL Slug" ? "en" : language,
+      placeholder: language==="en"?label:placeholders[label] ?? "lucknow-samachar",
       maxLength: max,
       "aria-label": label,
       required,
@@ -393,16 +410,17 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     : dirty
       ? "Unsaved changes"
       : !id
-        ? "Add a Hindi title and category to autosave"
+        ? "Add a title and category to autosave"
         : "Saved";
   const saveError =
     message && !message.endsWith("saved.") && message !== "Draft saved automatically.";
   return (
-    <div className="story-editor" data-writing={panels.writing}>
+    <div className="story-editor" data-focus={focus} data-writing={panels.writing}>
       <h1 className="sr-only">{id ? "Edit article" : "New article"}</h1>
       <div className="composer-bar">
         <div className="composer-state">
-          <ArticleStatusBadge status={status} />
+          {newsroom?<span className="text-xs font-semibold capitalize">{stage.replaceAll("_"," ")}</span>:<ArticleStatusBadge status={status} />}
+{newsroom&&id&&<Link className="text-primary font-semibold underline" to="/admin/desk" search={{story:id}}>Review</Link>}
           {number && (
             <Button
               variant="ghost"
@@ -447,7 +465,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
               {status === "draft" ? "Save" : status === "published" ? "Unpublish" : "To draft"}
             </span>
           </Button>
-          {status === "draft" && (
+          {status === "draft" && (!newsroom||dirty||["draft","changes_requested","rejected","on_hold","withdrawn","unpublished"].includes(stage)) && (
             <Button
               aria-label="Submit for review"
               variant={mayPublish ? "outline" : "default"}
@@ -523,15 +541,16 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
             <label htmlFor="story-title">
               Article title <span className="text-primary">*</span>
             </label>
-            <span className="text-xs text-muted-foreground tabular-nums">{title.length}/500</span>
+            <button className="hidden lg:inline text-sm font-medium" aria-pressed={focus} onClick={()=>setFocus(!focus)}>{focus?"Show settings":"Focus mode"}</button>
+<span className="text-xs text-muted-foreground tabular-nums">{title.length}/500</span>
           </div>
           <textarea
             id="story-title"
             className="story-title"
-            lang="hi"
+            lang={language}
             rows={1}
             aria-label="Article Title"
-            placeholder="समाचार का शीर्षक लिखें"
+            placeholder={language==="en"?"Write your headline":"समाचार का शीर्षक लिखें"}
             value={title}
             required
             maxLength={500}
@@ -563,7 +582,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
             </div>
             <small className="text-muted-foreground tabular-nums">
               <span className="character-count">{plain.length} characters · </span>
-              {plain.split(/\s+/).filter(Boolean).length} words
+              {plain.split(/\s+/).filter(Boolean).length} words · {Math.max(1,Math.ceil(plain.split(/\s+/).filter(Boolean).length/200))} min
             </small>
           </div>
           <div className="writer-body" id="article-body" hidden={panels.intro}>
@@ -591,13 +610,15 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           <div id="article-options" className="composer-options">
             {panels.section === "details" && (
               <div id="article-details" className="option-fields">
-                <PrimaryCategory {...categoryProps} />
-                <Label className="grid gap-2">
+                {newsroom&&<div className="hj-form"><label>Edition<select disabled={!!id} value={language} onChange={e=>{setLanguage(e.target.value as "hi"|"en");setTranslation("");changed()}}><option value="hi">हिन्दी</option><option value="en">English</option></select></label>
+{!id?<label>Translation of · optional<input type="number" min={1} placeholder="Original article number" value={translation} onChange={e=>{setTranslation(e.target.value);changed()}}/></label>:<small>{loaded.data?.translation?"Translation #"+loaded.data.translation.article_number+" · "+loaded.data.translation.status:"No linked translation visible"}</small>}</div>}
+<PrimaryCategory {...categoryProps} />
+{newsroom?<><Bylines credits={bylines} authors={data.authors} editable={assigns} onChange={v=>{setCredits(v);changed()}}/><StoryExtras value={extra} onChange={v=>{setExtra(v);changed()}}/></>:<Label className="grid gap-2">
                   Author · optional
                   <select
                     className="min-h-11 w-full border bg-background p-2"
                     name="author_id"
-                    value={author}
+                    disabled={!assigns} value={assigns||id?author:own?.id??""}
                     onChange={(e) => {
                       setAuthor(e.target.value);
                       changed();
@@ -610,8 +631,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                       </option>
                     ))}
                   </select>
-                </Label>
-                {mayPublish && (
+                </Label>}
+                {assigns && (
                   <>
                     <div className="composer-flags">
                       <label>
@@ -637,7 +658,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                         Breaking news
                       </label>
                     </div>
-                    <div className="schedule-fields">
+                    {mayPublish&&<div className="schedule-fields">
                       <label className="grid min-w-0 gap-2">
                         Publication time (local)
                         <Input
@@ -661,7 +682,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                       <p className="text-xs text-muted-foreground">
                         Scheduled articles publish on the first hourly run after this time.
                       </p>
-                    </div>
+                    </div>}
                   </>
                 )}
                 {id && <HistoryPanel id={id} />}
@@ -899,19 +920,20 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       <Dialog open={preview} onOpenChange={setPreview}>
         <DialogContent
           aria-describedby={undefined}
-          className="max-h-[90dvh] max-w-3xl overflow-y-auto"
+          className={phone?"max-h-[90dvh] max-w-[390px] overflow-y-auto":"max-h-[90dvh] max-w-3xl overflow-y-auto"}
         >
-          <DialogTitle lang="hi" className="pr-8 text-3xl">
+          <button className="text-sm mr-8 justify-self-start underline" aria-pressed={phone} onClick={()=>setPhone(!phone)}>{phone?"Desktop preview":"Mobile preview"}</button>
+          <DialogTitle lang={language} className="pr-8 text-3xl">
             {title || "Preview"}
           </DialogTitle>
           {subtitle && (
-            <p lang="hi" className="text-xl">
+            <p lang={language} className="text-xl">
               {subtitle}
             </p>
           )}
-          {excerpt && excerpt !== subtitle && <p lang="hi">{excerpt}</p>}
+          {excerpt && excerpt !== subtitle && <p lang={language}>{excerpt}</p>}
           {summary && (
-            <p lang="hi" className="border-l-4 border-primary bg-secondary p-4">
+            <p lang={language} className="border-l-4 border-primary bg-secondary p-4">
               {summary}
             </p>
           )}
@@ -928,7 +950,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
               <img src={featuredUrl} alt={title} className="aspect-video w-full object-cover" />
             )
           )}
-          <div lang="hi" className="story-body space-y-5">
+          <div lang={language} className="story-body space-y-5">
             <ArticleBody
               blocks={(content.content ?? []) as import("@/lib/cms/content").ArticleNode[]}
             />

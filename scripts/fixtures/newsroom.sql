@@ -16,6 +16,7 @@ begin
  begin update public.profiles set is_active=false where id=owner_id;raise exception 'Owner suspended';exception when insufficient_privilege then null;end;
  begin perform public.manage_staff_access(founder,reviewer,'super_admin',true);raise exception 'Founder promotion succeeded';exception when others then if sqlerrm not like 'Cannot manage equal%' then raise;end if;end;
  if has_table_privilege('authenticated','articles','update') or has_function_privilege('authenticated','public.hj_story(uuid,text,jsonb)','execute') then raise exception 'Direct write grants';end if;
+ set local role service_role;
  payload=jsonb_build_object('title','समाचार','language','hi','slug','first-story','category_id',cat,'author_id',author,'credits',jsonb_build_array(jsonb_build_object('id',author,'kind','primary','visible',true)),'content','{"version":1,"blocks":[{"type":"paragraph","content":[{"type":"text","text":"समाचार"}]}]}'::jsonb,'tags','[]'::jsonb,'media','[]'::jsonb,'editorial','{}'::jsonb);
  begin perform public.hj_story(writer,'save',payload||jsonb_build_object('author_id',other));raise exception 'Impersonation succeeded';exception when insufficient_privilege then null;end;
  result=public.hj_story(writer,'submit',payload);
@@ -33,4 +34,5 @@ begin
  if public.publish_due_articles()<>1 then raise exception 'Schedule failed';end if;
  if public.publish_due_articles()<>0 then raise exception 'Double publication';end if;
  if (select title from public.articles where id=sid)<>'नया संस्करण' then raise exception 'Wrong replacement';end if;
-end$$;
+reset role;
+end$;

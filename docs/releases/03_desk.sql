@@ -113,12 +113,14 @@ begin
  select * into strict a from public.articles where id=_id and trashed_at is null for update;
  select body into strict b from public.hj_versions where article_id=_id and revision=d.revision;
  if not private.hj_allowed(_actor,'publish') or (d.approved_revision is distinct from d.revision and not (private.hj_allowed(_actor,'assign_authors') and coalesce(length(trim(d.override_note)),0)>0)) then raise exception 'Unapproved version';end if;
+ if b->>'video_id' is null and not jsonb_path_exists(b,'$.content.blocks.**.text ? (@ like_regex "[^[:space:]]")') then raise exception 'Write the story first';end if;
  if not exists(select from public.authors where id=(b->>'author_id')::uuid and is_active) or exists(select from jsonb_array_elements(b->'credits') c where not exists(select from public.authors where id=(c->>'id')::uuid and is_active)) then raise exception 'Inactive author';end if;
  perform private.hj_apply(_actor,b||jsonb_build_object('id',_id,'status','published','expected_updated_at',a.updated_at,'published_at',coalesce(a.published_at,_when),'scheduled_at',null),array(select jsonb_array_elements_text(b->'tags')::uuid),'{}');
- update public.articles set edition_ready=true,editorial=b->'editorial' where id=_id;
+ update public.articles set edition_ready=true,editorial=coalesce(b->'editorial','{}')-'references' where id=_id;
  perform private.hj_credit(_id,b->'credits');
  video=(b->>'video_id')::uuid;
- delete from public.article_media where article_id=_id and purpose='video';
+ delete from public.article_media where article_id=_id and purpose in ('video','gallery');
+ insert into public.article_media(article_id,media_asset_id,purpose,display_order) select _id,x.value::uuid,'gallery',x.i from jsonb_array_elements_text(b->'editorial'->'gallery') with ordinality x(value,i) on conflict do nothing;
  if video is not null then insert into public.article_media(article_id,media_asset_id,purpose) values(_id,video,'video') on conflict do nothing;end if;
  update public.hj_desk set stage='published',published_by=_actor,release_at=null,updated_at=clock_timestamp(),lock_owner=null,lock_until=null where article_id=_id;
  insert into public.hj_events(actor,article_id,revision,kind,note) values(_actor,_id,d.revision,'published',d.override_note);

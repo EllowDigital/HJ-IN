@@ -192,7 +192,13 @@ export const saveArticle = createServerFn({ method: "POST" })
     if(newsroomEnabled()){
  if(!article.credits||!article.language)throw new Error("Reload the editor to set the byline and language.");
  if(data.status==="in_review"&&!article.author_id)throw new Error("Select an author before submitting.");
- return act(context.userId,data.status==="in_review"?"submit":"save",{...article,editorial:article.editorial??blankEditorial,tags,media});
+ let source:string|null=null;
+ if(!article.id&&article.translation_of){
+ const {data:original,error}=await context.supabase.from("articles").select("id").eq("article_number",Number(article.translation_of)).neq("language",article.language).is("trashed_at",null).single();
+ if(error||!original)throw new Error("Original article not found in the other language.");
+ source=original.id;
+ }
+ return act(context.userId,data.status==="in_review"?"submit":"save",{...article,translation_of:source,editorial:article.editorial??blankEditorial,tags,media});
  }
  const { data: saved, error } = await context.supabase.rpc("save_hindi_article", {
       _article: article as unknown as Json,

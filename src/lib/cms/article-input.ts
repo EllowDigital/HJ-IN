@@ -48,7 +48,7 @@ export const articleInputSchema = z
     video_id: z.string().uuid().nullable().optional(),
     title: z.string().trim().min(1).max(500),
     language:z.enum(["hi","en"]).optional(),
-    translation_of:z.string().uuid().nullable().optional(),
+    translation_of:z.string().regex(/^[1-9]\d{0,12}$/).nullable().optional(),
     credits:byline.optional(),
     editorial:editorialFields.optional(),
     subtitle: z.string().max(500),
