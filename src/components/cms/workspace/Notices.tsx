@@ -4,11 +4,30 @@ import { Link } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { notices, readNotice } from "@/lib/cms/desk.functions";
-export default function Notices({ unread }: { unread: number }) {
+import { toast } from "sonner";
+import { notices, readNotice, announce } from "@/lib/cms/desk.functions";
+export default function Notices({ unread, admin }: { unread: number; admin: boolean }) {
   const [open, setOpen] = useState(false),
     [page, setPage] = useState(0);
   const cache = useQueryClient();
+  const [body, setBody] = useState(""),
+    [key, setKey] = useState(() => crypto.randomUUID());
+  const post = useMutation({
+    mutationFn: () => announce({ data: { id: key, body } }),
+    onSuccess: async (n) => {
+      setKey(crypto.randomUUID());
+      setBody("");
+      setOpen(false);
+      setPage(0);
+      toast.success(
+        n ? "Announcement posted to " + n + " staff." : "Announcement was already posted.",
+      );
+      await Promise.all(
+        ["staff-access", "notices", "desk"].map((k) => cache.invalidateQueries({ queryKey: [k] })),
+      );
+    },
+    onError: () => toast.error("Cannot post this announcement. Please retry."),
+  });
   const query = useQuery({
     queryKey: ["notices", page],
     queryFn: () => notices({ data: { page } }),
@@ -32,6 +51,36 @@ export default function Notices({ unread }: { unread: number }) {
       </DialogTrigger>
       <DialogContent aria-describedby={undefined} className="max-h-[82dvh] overflow-y-auto">
         <DialogTitle>Notifications</DialogTitle>
+        {admin && (
+          <details>
+            <summary className="cursor-pointer py-2 font-semibold">New announcement</summary>
+            <label className="grid gap-1 text-sm">
+              Message to all active staff
+              <textarea
+                className="min-h-24 border p-2 rounded"
+                maxLength={1000}
+                disabled={post.isPending}
+                value={body}
+                onChange={(e) => {
+                  setBody(e.target.value);
+                  setKey(crypto.randomUUID());
+                }}
+              />
+            </label>
+            <Button
+              className="mt-2"
+              disabled={!body.trim() || post.isPending}
+              onClick={() => {
+                if (
+                  window.confirm("Notify all active staff, including email for staff who opted in?")
+                )
+                  post.mutate();
+              }}
+            >
+              Post announcement
+            </Button>
+          </details>
+        )}
         <Button
           variant="outline"
           disabled={!unread || mark.isPending}

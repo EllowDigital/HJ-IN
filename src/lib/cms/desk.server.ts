@@ -111,7 +111,7 @@ export async function workingCopy(client: NewsClient, id: string) {
   const [version, authors] = await Promise.all([
     db
       .from("hj_versions")
-      .select("body")
+      .select("body,actor")
       .eq("article_id", id)
       .eq("revision", task.revision)
       .maybeSingle(),
@@ -122,6 +122,7 @@ export async function workingCopy(client: NewsClient, id: string) {
   const body = version.data?.body;
   return {
     task,
+    lastEditor: version.data?.actor,
     body,
     credits: byline.parse(
       body?.credits ??

@@ -401,7 +401,7 @@ export function AdminWorkspace({
                   theme={theme}
                   toggle={() => setTheme(theme === "light" ? "navy" : "light")}
                 />
-                <Notices unread={access.data.unread} />
+                <Notices unread={access.data.unread} admin={manager} />
               </Suspense>
             )}
             <Link

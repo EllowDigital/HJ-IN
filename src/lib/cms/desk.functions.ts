@@ -104,7 +104,7 @@ export const deskList = createServerFn({ method: "GET" })
       const q = data.q.trim().replace(/^#/, "");
       query = /^\d+$/.test(q)
         ? query.eq("articles.article_number", Number(q))
-        : query.ilike("articles.title", "%" + q.replace(/[%_]/g, "") + "%");
+        : query.ilike("working_title", "%" + q.replace(/[%_]/g, "") + "%");
     }
     const result = await query
       .order(data.order, { ascending: data.order !== "updated_at", nullsFirst: false })
@@ -116,7 +116,14 @@ export const deskList = createServerFn({ method: "GET" })
         })[]
       >();
     if (result.error) throw new Error("Cannot load the review queue.");
-    return { role, rows: result.data, total: result.count ?? 0 };
+    return {
+      role,
+      rows: result.data.map((t) => ({
+        ...t,
+        articles: { ...t.articles, title: t.working_title ?? t.articles.title },
+      })),
+      total: result.count ?? 0,
+    };
   });
 export async function team(db: NewsClient) {
   const [people, roles] = await Promise.all([
@@ -144,7 +151,7 @@ export const deskStory = createServerFn({ method: "GET" })
   .validator(z.object({ id: uuid, page: z.number().int().nonnegative() }))
   .handler(async ({ context, data }) => {
     const role = await check(context);
-    const { task, body, credits } = await workingCopy(context.supabase, data.id);
+    const { task, body, credits, lastEditor } = await workingCopy(context.supabase, data.id);
     const manager = hasRight(role, "assign");
     const reviewer = manager || (task.reviewer === context.userId && isReviewer(role));
     const admin = await service();
@@ -204,9 +211,12 @@ export const deskStory = createServerFn({ method: "GET" })
         references: body?.editorial?.references ?? "",
       },
       credits: credits.map((c) => ({ ...c, name: names.get(c.id)?.name_hi ?? "Former author" })),
-      self: [a.created_by, task.writer, ...authors.data.map((a) => a.profile_id)].includes(
-        context.userId,
-      ),
+      self: [
+        lastEditor,
+        a.created_by,
+        task.writer,
+        ...authors.data.map((a) => a.profile_id),
+      ].includes(context.userId),
       history: history.data,
       more: versions.data.length > 6,
       versions: versions.data.slice(0, 6).map((v) => ({
@@ -243,6 +253,7 @@ export const diagnostics = createServerFn({ method: "GET" })
         "permission",
         "role",
         "staff_login",
+        "announcement",
         "staff_status",
         "merge_author",
         "save_author",
@@ -285,4 +296,63 @@ export const diagnostics = createServerFn({ method: "GET" })
             }
           : null,
     };
+  });
+
+export const planMonth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+      page: z.number().int().min(0).max(10000),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const role = await check(context);
+    if (!hasRight(role, "assign")) throw new Error("Assigning editor required.");
+    const client = await service();
+    const result = await client.rpc(
+      "hj_plan" as never,
+      { _actor: context.userId, _month: data.month + "-01", _page: data.page } as never,
+    );
+    if (result.error) throw new Error("Cannot load planning calendar.");
+    return z
+      .object({
+        total: z.number(),
+        rows: z.array(
+          z.object({
+            article_id: uuid,
+            number: z.number(),
+            title: z.string(),
+            name: z.string(),
+            kind: z.enum(["deadline", "scheduled", "published"]),
+            at_time: z.string(),
+          }),
+        ),
+        team: z.array(
+          z.object({
+            writer: uuid.nullable(),
+            name: z.string(),
+            published: z.number(),
+            scheduled: z.number(),
+            deadlines: z.number(),
+            overdue: z.number(),
+          }),
+        ),
+      })
+      .parse(result.data);
+  });
+export const announce = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ id: uuid, body: z.string().trim().min(1).max(1000) }))
+  .handler(async ({ context, data }) => {
+    const role = await check(context);
+    if (!hasRight(role, "manage_users")) throw new Error("Administrator required.");
+    const result = await (
+      await service()
+    ).rpc(
+      "hj_announce" as never,
+      { _id: data.id, _actor: context.userId, _body: data.body } as never,
+    );
+    if (result.error) throw new Error("Announcement failed.");
+    return z.number().parse(result.data);
   });

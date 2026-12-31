@@ -120,6 +120,7 @@ export const storyResult = z.object({
 });
 export type Stage = (typeof stages)[number];
 export type Task = {
+  working_title?: string | null;
   article_id: string;
   stage: Stage;
   revision: number;

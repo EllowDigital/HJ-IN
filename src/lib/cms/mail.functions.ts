@@ -178,8 +178,9 @@ export const readMail = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator(z.object({ id: uuid, page }))
   .handler(async ({ context, data }) => {
-    const db = mailDb(await authorized(context));
-    const [message, result] = await Promise.all([
+    const client = await authorized(context);
+    const db = mailDb(client);
+    const [message, result, stats] = await Promise.all([
       db.from("hj_mail").select("*").eq("id", data.id).single(),
       db
         .from("hj_deliveries")
@@ -187,8 +188,9 @@ export const readMail = createServerFn({ method: "GET" })
         .eq("message_id", data.id)
         .order("updated_at", { ascending: false })
         .range(25 * data.page, 25 * data.page + 24),
+      client.rpc("hj_message_stats" as never, { _id: data.id } as never),
     ]);
-    if (message.error || result.error) throw new Error("Cannot load message.");
+    if (message.error || result.error || stats.error) throw new Error("Cannot load message.");
     const events = await db
       .from("hj_mail_events")
       .select("delivery,kind,created_at")
@@ -201,6 +203,14 @@ export const readMail = createServerFn({ method: "GET" })
     if (events.error) throw new Error("Delivery history unavailable.");
     return {
       message: message.data,
+      stats: z
+        .object({
+          delivered: z.number(),
+          failed: z.number(),
+          opens: z.number(),
+          clicks: z.number(),
+        })
+        .parse(stats.data),
       rows: result.data,
       total: result.count ?? 0,
       events: events.data,

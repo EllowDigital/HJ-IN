@@ -247,13 +247,27 @@ function Message({ id, edit, close }: { id: string; edit: (m: Mail) => void; clo
     onError: (e) => toast.error(e.message),
   });
   if (!item.data) return item.error ? <p role="alert">Message unavailable.</p> : <TableSkeleton />;
-  const { message: m, rows, events, total } = item.data;
+  const { message: m, rows, events, total, stats } = item.data;
   return (
     <>
       <h2 className="font-bold text-xl break-words">{m.subject}</h2>
       <small>
         {m.kind} · {stamp(m.updated_at)} · {total} deliveries
       </small>
+      {total > 0 && (
+        <section className="rounded-md bg-secondary p-3 text-sm space-y-1">
+          <strong>Delivery report</strong>
+          <p>
+            {stats.delivered} delivered · {stats.failed} failed, bounced or complained
+          </p>
+          <p>
+            Unique deliveries with recorded events · {stats.opens} opened · {stats.clicks} clicked
+          </p>
+          <p className="text-muted-foreground">
+            Opens and clicks depend on provider tracking and may be automated.
+          </p>
+        </section>
+      )}
       {m.content.to && (
         <div className="text-sm break-all">
           {(["to", "cc", "bcc"] as const).map((k) =>

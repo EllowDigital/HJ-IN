@@ -1,3 +1,4 @@
+import { PlanningCalendar } from "./PlanningCalendar";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -82,6 +83,10 @@ export default function ReviewQueue({ compact = false }: { compact?: boolean }) 
           ))}
         </div>
       )}
+      {result.data &&
+        (canAdminister(result.data.role) || result.data.role === "managing_editor") && (
+          <PlanningCalendar />
+        )}
       <div className="cms-panel overflow-hidden">
         <form
           className="hj-tools"
