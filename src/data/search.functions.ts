@@ -6,8 +6,12 @@ import { searchPublication } from "./search.server";
 export const listPublished = createServerFn({ method: "GET" })
   .validator(
     z.object({
-      lang:z.enum(["hi","en"]).optional(),author:z.string().uuid().optional(),from:z.iso.date().optional(),until:z.iso.date().optional(),sort:z.enum(["latest","relevance"]).optional(),
- q: z.string().max(120).optional(),
+      lang: z.enum(["hi", "en"]).optional(),
+      author: z.string().uuid().optional(),
+      from: z.iso.date().optional(),
+      until: z.iso.date().optional(),
+      sort: z.enum(["latest", "relevance"]).optional(),
+      q: z.string().max(120).optional(),
       category: z.string().max(300).optional(),
 
       coverage: z.string().max(80).optional(),
@@ -24,7 +28,12 @@ export const listPublished = createServerFn({ method: "GET" })
   )
   .handler(async ({ data }) => {
     const result = await searchPublication({
-      page: data.page,lang:data.lang,author:data.author,from:data.from,until:data.until,sort:data.sort,
+      page: data.page,
+      lang: data.lang,
+      author: data.author,
+      from: data.from,
+      until: data.until,
+      sort: data.sort,
 
       ...(data.q?.trim() ? { q: data.q.trim() } : {}),
       ...(data.category ? { category: data.category } : {}),

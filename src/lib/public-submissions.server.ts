@@ -2,7 +2,9 @@ import { getRequest, getRequestHeader } from "@tanstack/react-start/server";
 export async function publicRequestSlot() {
   const host = new URL(getRequest().url).hostname;
   const address =
-    (process.env["NETLIFY"]==="true"?getRequestHeader("x-nf-client-connection-ip"):getRequestHeader("cf-connecting-ip")) ??
+    (process.env["NETLIFY"] === "true"
+      ? getRequestHeader("x-nf-client-connection-ip")
+      : getRequestHeader("cf-connecting-ip")) ??
     (host === "localhost" || host === "127.0.0.1" ? "local-preview" : null);
   if (!address) throw new Error("Public submissions are temporarily unavailable.");
   const bytes = await crypto.subtle.digest(

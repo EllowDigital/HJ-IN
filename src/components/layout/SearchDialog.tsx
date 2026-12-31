@@ -1,4 +1,4 @@
-import {useEdition} from "@/hooks/useEdition";
+import { useEdition } from "@/hooks/useEdition";
 import { canonicalSlug } from "@/lib/share";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -18,13 +18,13 @@ export function SearchDialog({
   open: boolean;
   onOpenChange: (o: boolean) => void;
 }) {
-  const lang=useEdition()==="en"?"en" as const:undefined;
- const [q, setQ] = useState("");
+  const lang = useEdition() === "en" ? ("en" as const) : undefined;
+  const [q, setQ] = useState("");
   const navigate = useNavigate();
   const record = useServerFn(recordSearch);
   const query = useDebouncedValue(q.trim(), 300);
   const publication = useQuery({
-    ...publishedListOptions({ lang,q: query, page: 1 }),
+    ...publishedListOptions({ lang, q: query, page: 1 }),
     enabled: open && Boolean(query),
   });
   const waiting = query !== q.trim() || publication.isPending;
@@ -36,7 +36,7 @@ export function SearchDialog({
     void record().catch(() => {});
 
     onOpenChange(false);
-    navigate({ to: "/search", search: {lang, q: q.trim() } });
+    navigate({ to: "/search", search: { lang, q: q.trim() } });
   };
 
   const go = (slug: string) => {

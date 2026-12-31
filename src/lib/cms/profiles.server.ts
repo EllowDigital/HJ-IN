@@ -16,7 +16,10 @@ export type StaffProfile = {
   biography: string;
   suspended_at: string | null;
 };
-export async function withPhotos<T extends {avatar_media_id:string|null}>(db: NewsClient, rows: T[]) {
+export async function withPhotos<T extends { avatar_media_id: string | null }>(
+  db: NewsClient,
+  rows: T[],
+) {
   const ids = Array.from(
     new Set(rows.flatMap((p) => (p.avatar_media_id ? [p.avatar_media_id] : []))),
   );

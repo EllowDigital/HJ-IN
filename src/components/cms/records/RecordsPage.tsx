@@ -174,7 +174,13 @@ export function RecordsPage({
   const inTrash = table === "articles" && status === "trash";
   const [layout, setLayout] = useWorkspaceLayout(inTrash ? "trash" : table, "table");
   const canTrash = access && canAdminister(access.role);
-  const canEdit = Boolean(access && (access.newsroom?table!=="articles"&&canAdminister(access.role):access.role !== "journalist") && !inTrash);
+  const canEdit = Boolean(
+    access &&
+    (access.newsroom
+      ? table !== "articles" && canAdminister(access.role)
+      : access.role !== "journalist") &&
+    !inTrash,
+  );
   const trash = useServerFn(changeArticleTrash);
   const restore = useMutation({
     mutationFn: (input: Parameters<typeof trash>[0]["data"]) => trash({ data: input }),
@@ -390,11 +396,11 @@ export function RecordsPage({
                   </Link>
                 </Button>
               )}
-              <Button asChild className="record-compose">
+              {access?.role!=="contributor"&&<Button asChild className="record-compose">
                 <Link to="/admin/articles/new">
                   <Plus /> New article
                 </Link>
-              </Button>
+              </Button>}
             </div>
           ) : undefined
         }
@@ -806,7 +812,7 @@ export function RecordsPage({
                                 params={{ id }}
                                 className="record-headline"
                                 title={label}
-                                lang="hi"
+                                lang={String(row["language"]??"hi")}
                               >
                                 {label}
                               </Link>
@@ -900,6 +906,7 @@ export function RecordsPage({
                         <div className="record-actions">
                           {table === "articles" && (
                             <>
+                              {access?.newsroom&&!inTrash&&<Link className="text-primary font-semibold text-xs" to="/admin/desk" search={{story:id}}>{String(row["language"]??"hi").toUpperCase()} · Review</Link>}
                               {canEdit && (
                                 <Button
                                   variant="ghost"

@@ -1,4 +1,4 @@
-import {Security} from "@/components/cms/staff/Security";
+import { Security } from "@/components/cms/staff/Security";
 import { UserRound } from "lucide-react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -25,7 +25,8 @@ function Profile() {
       />
       <CMSPanel title={"Account details · " + record.role.replaceAll("_", " ")}>
         <ProfileForm key={record.profile.id} profile={record.profile} />
-      </CMSPanel>{record.newsroom&&<Security/>}
+      </CMSPanel>
+      {record.newsroom && <Security />}
     </div>
   );
 }

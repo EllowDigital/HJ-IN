@@ -12,10 +12,20 @@ import { requireStaff } from "./staff.server";
 import { canAssignRole, canDeleteStaff } from "./permissions";
 import { authFailureMessage } from "./auth-recovery";
 import { privatePasswordDestination } from "./bootstrap";
-import {staffRoles,legacyRoles,optionalRights,type StaffRole} from "./permissions";
-import {newsroomEnabled,developer,protectOwner,deskDb,service,effective} from "./desk.server";
-const role=z.enum(staffRoles as [StaffRole,...StaffRole[]]);
-function validateRole(value:StaffRole){if(!newsroomEnabled()&&!legacyRoles.includes(value))throw new Error("Enable the newsroom release first.")}
+import { staffRoles, legacyRoles, optionalRights, type StaffRole } from "./permissions";
+import {
+  newsroomEnabled,
+  developer,
+  protectOwner,
+  deskDb,
+  service,
+  effective,
+} from "./desk.server";
+const role = z.enum(staffRoles as [StaffRole, ...StaffRole[]]);
+function validateRole(value: StaffRole) {
+  if (!newsroomEnabled() && !legacyRoles.includes(value))
+    throw new Error("Enable the newsroom release first.");
+}
 
 export const staffList = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -23,7 +33,7 @@ export const staffList = createServerFn({ method: "GET" })
     const actor = await requireStaff(context.supabase, context.userId, true);
     const { setResponseHeader } = await import("@tanstack/react-start/server");
     setResponseHeader("Cache-Control", "private, no-store");
-    const owner=await developer();
+    const owner = await developer();
     // Page the same set of IDs on both sides. Independent limits could mislabel
     // a member as unassigned and expose a misleading "grant access" control.
     async function page(offset: number) {
@@ -45,11 +55,18 @@ export const staffList = createServerFn({ method: "GET" })
         );
       if (roles.error) throw new Error("Staff could not be loaded.");
       const memberships = new Map(roles.data.map((row) => [row.user_id, row]));
-      const overrides=new Map<string, Parameters<typeof effective>[1]>();
-      if(newsroomEnabled()){
-        const {data,error}=await deskDb(await service()).from("hj_permissions").select("*").in("user_id",profiles.map(p=>p.id));
-        if(error)throw new Error("Permissions unavailable.");
-        for(const right of data)overrides.set(right.user_id,[...(overrides.get(right.user_id)??[]),right]);
+      const overrides = new Map<string, Parameters<typeof effective>[1]>();
+      if (newsroomEnabled()) {
+        const { data, error } = await deskDb(await service())
+          .from("hj_permissions")
+          .select("*")
+          .in(
+            "user_id",
+            profiles.map((p) => p.id),
+          );
+        if (error) throw new Error("Permissions unavailable.");
+        for (const right of data)
+          overrides.set(right.user_id, [...(overrides.get(right.user_id) ?? []), right]);
       }
       const rows = (await withPhotos(context.supabase, profiles)).flatMap((p) => {
         const record = memberships.get(p.id);
@@ -57,8 +74,9 @@ export const staffList = createServerFn({ method: "GET" })
         return [
           {
             ...p,
-            protectedOwner:p.id===owner, permissions:record?effective(record.role,overrides.get(p.id)??[]):[],
-            role: (record?.role??null) as StaffRole|null,
+            protectedOwner: p.id === owner,
+            permissions: record ? effective(record.role, overrides.get(p.id) ?? []) : [],
+            role: (record?.role ?? null) as StaffRole | null,
             assignment: record?.id ?? null,
             version: record?.updated_at ?? null,
           },
@@ -87,7 +105,8 @@ export const deleteStaff = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const actor = await requireStaff(context.supabase, context.userId, true);
-    await protectOwner(data.id); if (!canDeleteStaff(actor, data.role, context.userId === data.id))
+    await protectOwner(data.id);
+    if (!canDeleteStaff(actor, data.role, context.userId === data.id))
       throw new Error("This staff account is protected.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { error } = await control(supabaseAdmin, "hj_staff_action", {
@@ -119,7 +138,9 @@ export const changeStaff = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const actor = await requireStaff(context.supabase, context.userId, true);
-    validateRole(data.role);await protectOwner(data.id);const { data: target, error: targetError } = await context.supabase
+    validateRole(data.role);
+    await protectOwner(data.id);
+    const { data: target, error: targetError } = await context.supabase
       .from("user_roles")
       .select("role")
       .eq("user_id", data.id)
@@ -162,7 +183,8 @@ export const inviteStaff = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const actor = await requireStaff(context.supabase, context.userId, true);
-    validateRole(data.role);if (!canAssignRole(actor, null, data.role, false))
+    validateRole(data.role);
+    if (!canAssignRole(actor, null, data.role, false))
       throw new Error("This role cannot be assigned.");
     if (data.role === "super_admin") await ensureSuperAdminSlot(context.supabase);
     const { getRequest } = await import("@tanstack/react-start/server");
@@ -207,7 +229,8 @@ export const sendStaffPasswordReset = createServerFn({ method: "POST" })
   .validator(z.object({ id: z.string().uuid() }))
   .handler(async ({ context, data }) => {
     const actor = await requireStaff(context.supabase, context.userId, true);
-    if(context.userId!==data.id)await protectOwner(data.id);const [profile, assignment] = await Promise.all([
+    if (context.userId !== data.id) await protectOwner(data.id);
+    const [profile, assignment] = await Promise.all([
       context.supabase.from("profiles").select("email,is_active").eq("id", data.id).maybeSingle(),
       context.supabase.from("user_roles").select("role").eq("user_id", data.id).maybeSingle(),
     ]);
@@ -250,7 +273,8 @@ export const updateProfile = createServerFn({ method: "POST" })
     }),
   )
   .handler(async ({ context, data }) => {
-    await requireStaff(context.supabase, context.userId, data.id !== context.userId);if(data.id!==context.userId)await protectOwner(data.id);
+    await requireStaff(context.supabase, context.userId, data.id !== context.userId);
+    if (data.id !== context.userId) await protectOwner(data.id);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: version, error } = await control(supabaseAdmin, "hj_save_profile", {
       _actor: context.userId,
@@ -272,10 +296,25 @@ export const updateProfile = createServerFn({ method: "POST" })
     return { version };
   });
 
-export const changePermission=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).validator(z.object({id:z.string().uuid(),permission:z.enum(optionalRights),allowed:z.boolean()})).handler(async({context,data})=>{
- await requireStaff(context.supabase,context.userId,true);
- await protectOwner(data.id);
- const {error}=await (await service()).rpc("hj_permission" as never,{_actor:context.userId,_target:data.id,_permission:data.permission,_allowed:data.allowed} as never);
- if(error)throw new Error("Permission change denied.");
- return {ok:true};
-});
+export const changePermission = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({ id: z.string().uuid(), permission: z.enum(optionalRights), allowed: z.boolean() }),
+  )
+  .handler(async ({ context, data }) => {
+    await requireStaff(context.supabase, context.userId, true);
+    await protectOwner(data.id);
+    const { error } = await (
+      await service()
+    ).rpc(
+      "hj_permission" as never,
+      {
+        _actor: context.userId,
+        _target: data.id,
+        _permission: data.permission,
+        _allowed: data.allowed,
+      } as never,
+    );
+    if (error) throw new Error("Permission change denied.");
+    return { ok: true };
+  });

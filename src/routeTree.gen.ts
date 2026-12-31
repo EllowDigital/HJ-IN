@@ -21,6 +21,9 @@ import { Route as AdminForgotPasswordRouteImport } from './routes/admin.forgot-p
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminResetPasswordRouteImport } from './routes/admin.reset-password'
 import { Route as AdminSetupRouteImport } from './routes/admin.setup'
+import { Route as ApiMailWorkerRouteImport } from './routes/api.mail-worker'
+import { Route as ApiResendRouteImport } from './routes/api.resend'
+import { Route as ApiSubscriptionRouteImport } from './routes/api.subscription'
 import { Route as ArticleSlugRouteImport } from './routes/article.$slug'
 import { Route as AuthorSlugRouteImport } from './routes/author.$slug'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
@@ -34,6 +37,7 @@ import { Route as AuthenticatedAdminBreakingNewsRouteImport } from './routes/_au
 import { Route as AuthenticatedAdminCategoriesRouteImport } from './routes/_authenticated.admin.categories'
 import { Route as AuthenticatedAdminContactsRouteImport } from './routes/_authenticated.admin.contacts'
 import { Route as AuthenticatedAdminDeskRouteImport } from './routes/_authenticated.admin.desk'
+import { Route as AuthenticatedAdminMailRouteImport } from './routes/_authenticated.admin.mail'
 import { Route as AuthenticatedAdminMediaRouteImport } from './routes/_authenticated.admin.media'
 import { Route as AuthenticatedAdminProfileRouteImport } from './routes/_authenticated.admin.profile'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated.admin.settings'
@@ -101,6 +105,21 @@ const AdminResetPasswordRoute = AdminResetPasswordRouteImport.update({
 const AdminSetupRoute = AdminSetupRouteImport.update({
   id: '/admin/setup',
   path: '/admin/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMailWorkerRoute = ApiMailWorkerRouteImport.update({
+  id: '/api/mail-worker',
+  path: '/api/mail-worker',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiResendRoute = ApiResendRouteImport.update({
+  id: '/api/resend',
+  path: '/api/resend',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSubscriptionRoute = ApiSubscriptionRouteImport.update({
+  id: '/api/subscription',
+  path: '/api/subscription',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArticleSlugRoute = ArticleSlugRouteImport.update({
@@ -174,6 +193,11 @@ const AuthenticatedAdminDeskRoute = AuthenticatedAdminDeskRouteImport.update({
   path: '/desk',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const AuthenticatedAdminMailRoute = AuthenticatedAdminMailRouteImport.update({
+  id: '/mail',
+  path: '/mail',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
 const AuthenticatedAdminMediaRoute = AuthenticatedAdminMediaRouteImport.update({
   id: '/media',
   path: '/media',
@@ -238,6 +262,9 @@ export interface FileRoutesByFullPath {
   '/admin/login': typeof AdminLoginRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/setup': typeof AdminSetupRoute
+  '/api/mail-worker': typeof ApiMailWorkerRoute
+  '/api/resend': typeof ApiResendRoute
+  '/api/subscription': typeof ApiSubscriptionRoute
   '/article/$slug': typeof ArticleSlugRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/category/$slug': typeof CategorySlugRoute
@@ -250,6 +277,7 @@ export interface FileRoutesByFullPath {
   '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/admin/contacts': typeof AuthenticatedAdminContactsRoute
   '/admin/desk': typeof AuthenticatedAdminDeskRoute
+  '/admin/mail': typeof AuthenticatedAdminMailRoute
   '/admin/media': typeof AuthenticatedAdminMediaRoute
   '/admin/profile': typeof AuthenticatedAdminProfileRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -272,6 +300,9 @@ export interface FileRoutesByTo {
   '/admin/login': typeof AdminLoginRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/setup': typeof AdminSetupRoute
+  '/api/mail-worker': typeof ApiMailWorkerRoute
+  '/api/resend': typeof ApiResendRoute
+  '/api/subscription': typeof ApiSubscriptionRoute
   '/article/$slug': typeof ArticleSlugRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/category/$slug': typeof CategorySlugRoute
@@ -283,6 +314,7 @@ export interface FileRoutesByTo {
   '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/admin/contacts': typeof AuthenticatedAdminContactsRoute
   '/admin/desk': typeof AuthenticatedAdminDeskRoute
+  '/admin/mail': typeof AuthenticatedAdminMailRoute
   '/admin/media': typeof AuthenticatedAdminMediaRoute
   '/admin/profile': typeof AuthenticatedAdminProfileRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -308,6 +340,9 @@ export interface FileRoutesById {
   '/admin/login': typeof AdminLoginRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/setup': typeof AdminSetupRoute
+  '/api/mail-worker': typeof ApiMailWorkerRoute
+  '/api/resend': typeof ApiResendRoute
+  '/api/subscription': typeof ApiSubscriptionRoute
   '/article/$slug': typeof ArticleSlugRoute
   '/author/$slug': typeof AuthorSlugRoute
   '/category/$slug': typeof CategorySlugRoute
@@ -320,6 +355,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/_authenticated/admin/contacts': typeof AuthenticatedAdminContactsRoute
   '/_authenticated/admin/desk': typeof AuthenticatedAdminDeskRoute
+  '/_authenticated/admin/mail': typeof AuthenticatedAdminMailRoute
   '/_authenticated/admin/media': typeof AuthenticatedAdminMediaRoute
   '/_authenticated/admin/profile': typeof AuthenticatedAdminProfileRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -345,6 +381,9 @@ export interface FileRouteTypes {
     | '/admin/login'
     | '/admin/reset-password'
     | '/admin/setup'
+    | '/api/mail-worker'
+    | '/api/resend'
+    | '/api/subscription'
     | '/article/$slug'
     | '/author/$slug'
     | '/category/$slug'
@@ -357,6 +396,7 @@ export interface FileRouteTypes {
     | '/admin/categories'
     | '/admin/contacts'
     | '/admin/desk'
+    | '/admin/mail'
     | '/admin/media'
     | '/admin/profile'
     | '/admin/settings'
@@ -379,6 +419,9 @@ export interface FileRouteTypes {
     | '/admin/login'
     | '/admin/reset-password'
     | '/admin/setup'
+    | '/api/mail-worker'
+    | '/api/resend'
+    | '/api/subscription'
     | '/article/$slug'
     | '/author/$slug'
     | '/category/$slug'
@@ -390,6 +433,7 @@ export interface FileRouteTypes {
     | '/admin/categories'
     | '/admin/contacts'
     | '/admin/desk'
+    | '/admin/mail'
     | '/admin/media'
     | '/admin/profile'
     | '/admin/settings'
@@ -414,6 +458,9 @@ export interface FileRouteTypes {
     | '/admin/login'
     | '/admin/reset-password'
     | '/admin/setup'
+    | '/api/mail-worker'
+    | '/api/resend'
+    | '/api/subscription'
     | '/article/$slug'
     | '/author/$slug'
     | '/category/$slug'
@@ -426,6 +473,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/categories'
     | '/_authenticated/admin/contacts'
     | '/_authenticated/admin/desk'
+    | '/_authenticated/admin/mail'
     | '/_authenticated/admin/media'
     | '/_authenticated/admin/profile'
     | '/_authenticated/admin/settings'
@@ -450,6 +498,9 @@ export interface RootRouteChildren {
   AdminLoginRoute: typeof AdminLoginRoute
   AdminResetPasswordRoute: typeof AdminResetPasswordRoute
   AdminSetupRoute: typeof AdminSetupRoute
+  ApiMailWorkerRoute: typeof ApiMailWorkerRoute
+  ApiResendRoute: typeof ApiResendRoute
+  ApiSubscriptionRoute: typeof ApiSubscriptionRoute
   ArticleSlugRoute: typeof ArticleSlugRoute
   AuthorSlugRoute: typeof AuthorSlugRoute
   CategorySlugRoute: typeof CategorySlugRoute
@@ -543,6 +594,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSetupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mail-worker': {
+      id: '/api/mail-worker'
+      path: '/api/mail-worker'
+      fullPath: '/api/mail-worker'
+      preLoaderRoute: typeof ApiMailWorkerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/resend': {
+      id: '/api/resend'
+      path: '/api/resend'
+      fullPath: '/api/resend'
+      preLoaderRoute: typeof ApiResendRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/subscription': {
+      id: '/api/subscription'
+      path: '/api/subscription'
+      fullPath: '/api/subscription'
+      preLoaderRoute: typeof ApiSubscriptionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/article/$slug': {
       id: '/article/$slug'
       path: '/article/$slug'
@@ -632,6 +704,13 @@ declare module '@tanstack/react-router' {
       path: '/desk'
       fullPath: '/admin/desk'
       preLoaderRoute: typeof AuthenticatedAdminDeskRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/mail': {
+      id: '/_authenticated/admin/mail'
+      path: '/mail'
+      fullPath: '/admin/mail'
+      preLoaderRoute: typeof AuthenticatedAdminMailRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/media': {
@@ -730,6 +809,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRoute
   AuthenticatedAdminContactsRoute: typeof AuthenticatedAdminContactsRoute
   AuthenticatedAdminDeskRoute: typeof AuthenticatedAdminDeskRoute
+  AuthenticatedAdminMailRoute: typeof AuthenticatedAdminMailRoute
   AuthenticatedAdminMediaRoute: typeof AuthenticatedAdminMediaRoute
   AuthenticatedAdminProfileRoute: typeof AuthenticatedAdminProfileRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
@@ -746,6 +826,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminCategoriesRoute: AuthenticatedAdminCategoriesRoute,
   AuthenticatedAdminContactsRoute: AuthenticatedAdminContactsRoute,
   AuthenticatedAdminDeskRoute: AuthenticatedAdminDeskRoute,
+  AuthenticatedAdminMailRoute: AuthenticatedAdminMailRoute,
   AuthenticatedAdminMediaRoute: AuthenticatedAdminMediaRoute,
   AuthenticatedAdminProfileRoute: AuthenticatedAdminProfileRoute,
   AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
@@ -780,6 +861,9 @@ const rootRouteChildren: RootRouteChildren = {
   AdminLoginRoute: AdminLoginRoute,
   AdminResetPasswordRoute: AdminResetPasswordRoute,
   AdminSetupRoute: AdminSetupRoute,
+  ApiMailWorkerRoute: ApiMailWorkerRoute,
+  ApiResendRoute: ApiResendRoute,
+  ApiSubscriptionRoute: ApiSubscriptionRoute,
   ArticleSlugRoute: ArticleSlugRoute,
   AuthorSlugRoute: AuthorSlugRoute,
   CategorySlugRoute: CategorySlugRoute,

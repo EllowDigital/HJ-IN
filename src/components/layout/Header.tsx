@@ -1,4 +1,4 @@
-import {useEdition} from "@/hooks/useEdition";
+import { useEdition } from "@/hooks/useEdition";
 import { publicationName, publicationTagline } from "@/lib/brand";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -40,37 +40,64 @@ export function NavLinks({
   itemClassName?: string;
 }) {
   const publication = useQuery(publicationOptions()).data;
-  const english=useEdition()==="en"&&!!publication?.upgraded;
- const sections = getSectionLinks((publication?.categories??[]).map(c=>english?{...c,name_hi:c.name_en||c.name_hi}:c));
+  const english = useEdition() === "en" && !!publication?.upgraded;
+  const sections = getSectionLinks(
+    (publication?.categories ?? []).map((c) =>
+      english ? { ...c, name_hi: c.name_en || c.name_hi } : c,
+    ),
+  );
   return (
     <ul className={className}>
-      {publication?.upgraded&&<li className="shrink-0">{english?<Link to="/" className={itemClassName} onClick={onNavigate} lang="hi">हिन्दी</Link>:<Link to="/category/$slug" params={{slug:"latest"}} search={{lang:"en"}} className={itemClassName} onClick={onNavigate} lang="en">English</Link>}</li>}
- {!english&&<li className="shrink-0">
-        <Link
-          to="/"
-          onClick={onNavigate}
-          activeOptions={{ exact: true }}
-          className={itemClassName}
-          activeProps={{ "data-active": "true" }}
-        >
-          {"होम"}
-        </Link>
-      </li>}
+      {publication?.upgraded && (
+        <li className="shrink-0">
+          {english ? (
+            <Link to="/" className={itemClassName} onClick={onNavigate} lang="hi">
+              हिन्दी
+            </Link>
+          ) : (
+            <Link
+              to="/category/$slug"
+              params={{ slug: "latest" }}
+              search={{ lang: "en" }}
+              className={itemClassName}
+              onClick={onNavigate}
+              lang="en"
+            >
+              English
+            </Link>
+          )}
+        </li>
+      )}
+      {!english && (
+        <li className="shrink-0">
+          <Link
+            to="/"
+            onClick={onNavigate}
+            activeOptions={{ exact: true }}
+            className={itemClassName}
+            activeProps={{ "data-active": "true" }}
+          >
+            {"होम"}
+          </Link>
+        </li>
+      )}
       <li className="shrink-0">
         <Link
-          to="/category/$slug" search={english?{lang:"en"}:{}}
+          to="/category/$slug"
+          search={english ? { lang: "en" } : {}}
           params={{ slug: "latest" }}
           onClick={onNavigate}
           className={itemClassName}
           activeProps={{ "data-active": "true" }}
         >
-          {english?"Latest":"ताज़ा"}
+          {english ? "Latest" : "ताज़ा"}
         </Link>
       </li>
       {sections.map((section) => (
         <li key={section.slug} className="shrink-0">
           <Link
-            to="/category/$slug" search={english?{lang:"en"}:{}}
+            to="/category/$slug"
+            search={english ? { lang: "en" } : {}}
             params={{ slug: section.slug }}
             onClick={onNavigate}
             className={itemClassName}

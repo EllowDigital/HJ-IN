@@ -23,7 +23,19 @@ export const Route = createFileRoute("/")({
       { property: "og:description", content: publicationTagline },
       { property: "og:url", content: absoluteSiteUrl("/") },
     ],
-    scripts:[{type:"application/ld+json",children:JSON.stringify({"@context":"https://schema.org","@type":"NewsMediaOrganization",name:publicationName,alternateName:"Hindustan Janmat",url:absoluteSiteUrl("/"),logo:absoluteSiteUrl("/web-app-manifest-512x512.png")})}],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "NewsMediaOrganization",
+          name: publicationName,
+          alternateName: "Hindustan Janmat",
+          url: absoluteSiteUrl("/"),
+          logo: absoluteSiteUrl("/web-app-manifest-512x512.png"),
+        }),
+      },
+    ],
     links: [{ rel: "canonical", href: absoluteSiteUrl("/") }],
   }),
   component: HomePage,

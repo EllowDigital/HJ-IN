@@ -70,7 +70,9 @@ export function useWorkspacePreference<const T extends string>(
     } catch {
       // Keep the choice in React state if local storage is disabled or full.
     }
-    window.dispatchEvent(new CustomEvent("hj-choice",{detail:{staff,page,choice:name,value:next}}));
+    window.dispatchEvent(
+      new CustomEvent("hj-choice", { detail: { staff, page, choice: name, value: next } }),
+    );
   }
   return [value, choose] as const;
 }
@@ -87,19 +89,41 @@ export function useWorkspaceLayout(name: string, initial: WorkspaceLayout) {
   );
 }
 
-export function useSyncPreferences(staffId:string,enabled:boolean,choices?:import("@/lib/cms/desk").Preference[]){
- useEffect(()=>{
- if(!staffId||!enabled)return;
- for(const row of choices??[]){
- const key="hj:cms:"+staffId+":"+row.page+":"+row.choice;
- try{if(localStorage.getItem(key)!==row.value){localStorage.setItem(key,row.value);window.dispatchEvent(new StorageEvent("storage",{key,newValue:row.value}))}}catch{/* device-only storage unavailable */}
- }
- let queue=Promise.resolve();
- function save(e:Event){
- const {staff,...data}=(e as CustomEvent<import("@/lib/cms/desk").Preference&{staff:string}>).detail;
- if(staff!==staffId)return;
- queue=queue.then(async()=>{const {saveChoice}=await import("@/lib/cms/desk.functions");await saveChoice({data})}).catch(async()=>{const {toast}=await import("sonner");toast.warning("Preference saved on this device only.")});
- }
- window.addEventListener("hj-choice",save);return ()=>window.removeEventListener("hj-choice",save);
- },[staffId,enabled,choices]);
+export function useSyncPreferences(
+  staffId: string,
+  enabled: boolean,
+  choices?: import("@/lib/cms/desk").Preference[],
+) {
+  useEffect(() => {
+    if (!staffId || !enabled) return;
+    for (const row of choices ?? []) {
+      const key = "hj:cms:" + staffId + ":" + row.page + ":" + row.choice;
+      try {
+        if (localStorage.getItem(key) !== row.value) {
+          localStorage.setItem(key, row.value);
+          window.dispatchEvent(new StorageEvent("storage", { key, newValue: row.value }));
+        }
+      } catch {
+        /* device-only storage unavailable */
+      }
+    }
+    let queue = Promise.resolve();
+    function save(e: Event) {
+      const { staff, ...data } = (
+        e as CustomEvent<import("@/lib/cms/desk").Preference & { staff: string }>
+      ).detail;
+      if (staff !== staffId) return;
+      queue = queue
+        .then(async () => {
+          const { saveChoice } = await import("@/lib/cms/desk.functions");
+          await saveChoice({ data });
+        })
+        .catch(async () => {
+          const { toast } = await import("sonner");
+          toast.warning("Preference saved on this device only.");
+        });
+    }
+    window.addEventListener("hj-choice", save);
+    return () => window.removeEventListener("hj-choice", save);
+  }, [staffId, enabled, choices]);
 }

@@ -1,4 +1,5 @@
-import {canAdminister,isReviewer} from "./permissions";import {newsroomEnabled} from "./desk.server";
+import { canAdminister, isReviewer } from "./permissions";
+import { newsroomEnabled } from "./desk.server";
 import { placeKey } from "@/data/locations";
 import { isArticleNumber } from "@/lib/share";
 import type { Database } from "@/integrations/supabase/types";
@@ -52,7 +53,8 @@ export const listRecords = createServerFn({ method: "GET" })
     await requireStaff(
       context.supabase,
       context.userId,
-      (newsroomEnabled()&&data.table!=="articles")||["profiles", "contact_messages", "site_settings", "audit_logs"].includes(data.table) ||
+      (newsroomEnabled() && data.table !== "articles") ||
+        ["profiles", "contact_messages", "site_settings", "audit_logs"].includes(data.table) ||
         (data.table === "articles" && data.status === "trash"),
     );
     const geo =
@@ -60,7 +62,7 @@ export const listRecords = createServerFn({ method: "GET" })
       Boolean(data.country || data.state || data.district || data.city);
     const columns =
       data.table === "articles"
-        ? `id,title,slug,article_number,status,updated_at,published_at,is_breaking,is_featured,article_categories${data.category ? "!inner" : ""}(category_id),article_locations${geo ? "!inner" : ""}(country,state,district,city)`
+        ? `id,language,${newsroomEnabled()&&data.status!=="trash"?"hj_desk!inner(stage,revision,updated_at),":""}title,slug,article_number,status,updated_at,published_at,is_breaking,is_featured,article_categories${data.category ? "!inner" : ""}(category_id),article_locations${geo ? "!inner" : ""}(country,state,district,city)`
         : ((
             {
               categories:
@@ -92,7 +94,7 @@ export const listRecords = createServerFn({ method: "GET" })
       .order("id", { ascending: false })
       .range(data.page * 20, data.page * 20 + 19);
     if (data.table === "articles") {
-      query = applyArticleFilters(query, data,newsroomEnabled());
+      query = applyArticleFilters(query, data, newsroomEnabled());
       query =
         data.status === "trash"
           ? query.not("trashed_at", "is", null)
@@ -229,7 +231,8 @@ export const saveRecord = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const role = await requireStaff(context.supabase, context.userId);
-    if (newsroomEnabled()?(!canAdminister(role)||data.table==="authors"):!isReviewer(role)) throw new Error("Administrative permission required.");
+    if (newsroomEnabled() ? !canAdminister(role) || data.table === "authors" : !isReviewer(role))
+      throw new Error("Administrative permission required.");
     // A stale form must never recreate a deleted row. The Hindi-name trigger
     // fills name_en on inserts and the update leaves existing translations alone.
     const db = context.supabase;
@@ -284,7 +287,8 @@ export const deleteRecord = createServerFn({ method: "POST" })
       context.userId,
       data.table === "contact_messages",
     );
-    if (newsroomEnabled()?(!canAdminister(role)||data.table==="authors"):!isReviewer(role)) throw new Error("Administrative permission required.");
+    if (newsroomEnabled() ? !canAdminister(role) || data.table === "authors" : !isReviewer(role))
+      throw new Error("Administrative permission required.");
     const { error, data: deleted } = await context.supabase
       .from(data.table)
       .delete()
@@ -331,7 +335,7 @@ export const dashboardData = createServerFn({ method: "GET" })
           .select("id", { count: "exact", head: true })
           .eq("status", status)
           .is("trashed_at", null)
-          .eq("language", "hi");
+          .in("language",newsroomEnabled()?["hi","en"]:["hi"]);
         if (error) throw new Error("Dashboard unavailable.");
         return { status, count: count ?? 0 };
       }),
@@ -350,7 +354,7 @@ export const dashboardData = createServerFn({ method: "GET" })
       .from("articles")
       .select("id,title,status,article_number,updated_at")
       .is("trashed_at", null)
-      .eq("language", "hi")
+      .in("language",newsroomEnabled()?["hi","en"]:["hi"])
       .order("updated_at", { ascending: false })
       .limit(8);
     if (!isReviewer(role)) recentPromise = recentPromise.eq("created_by", context.userId);
@@ -362,7 +366,7 @@ export const dashboardData = createServerFn({ method: "GET" })
       context.supabase
         .from("articles")
         .select("id,title,article_number,published_at")
-        .eq("language", "hi")
+        .in("language",newsroomEnabled()?["hi","en"]:["hi"])
         .eq("status", "published")
         .is("trashed_at", null)
         .order("published_at", { ascending: false })
@@ -418,7 +422,7 @@ export const changeStories = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     const role = await requireStaff(context.supabase, context.userId);
-    if (newsroomEnabled()||!isReviewer(role)) throw new Error("Editor permission required.");
+    if (newsroomEnabled() || !isReviewer(role)) throw new Error("Editor permission required.");
     const db = context.supabase.from("articles");
     const request =
       data.action === "edit"
@@ -435,7 +439,7 @@ export const changeStories = createServerFn({ method: "POST" })
             .update({ status: data.action, scheduled_at: null, updated_by: context.userId })
             .in("id", [...new Set(data.ids)]);
     const { data: changed, error } = await request
-      .eq("language", "hi")
+      .in("language",newsroomEnabled()?["hi","en"]:["hi"])
       .is("trashed_at", null)
       .select("id,updated_at");
     if (error || !changed?.length)

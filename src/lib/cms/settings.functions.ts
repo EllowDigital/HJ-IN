@@ -1,4 +1,5 @@
-import {hasRight} from "./permissions";import {newsroomEnabled} from "./desk.server";
+import { hasRight } from "./permissions";
+import { newsroomEnabled } from "./desk.server";
 import { publicationName, publicationTagline } from "@/lib/brand";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -91,7 +92,8 @@ export const analyticsData = createServerFn({ method: "GET" })
   .validator(z.object({ from: z.string().date(), to: z.string().date() }))
   .handler(async ({ context, data }) => {
     const role = await requireStaff(context.supabase, context.userId);
-    if (!hasRight(role,"analytics")&&(newsroomEnabled()||role!=="editor")) throw new Error("Editorial permission required.");
+    if (!hasRight(role, "analytics") && (newsroomEnabled() || role !== "editor"))
+      throw new Error("Editorial permission required.");
     if (
       new Date(data.to).getTime() - new Date(data.from).getTime() > 90 * 86400000 ||
       data.to < data.from

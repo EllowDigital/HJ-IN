@@ -68,12 +68,22 @@ describe("Supabase staff password flows", () => {
 
   it("Super Admins can invite every supported role", () => {
     expect(staffRoles.filter((role) => canAssignRole("super_admin", null, role, false))).toEqual([
-      "super_admin","admin","managing_editor","editor","senior_journalist","journalist","contributor",
+      "super_admin",
+      "admin",
+      "managing_editor",
+      "editor",
+      "senior_journalist",
+      "journalist",
+      "contributor",
     ]);
   });
   it("Admins cannot use invitations to grant administrator privileges", () => {
     expect(staffRoles.filter((role) => canAssignRole("admin", null, role, false))).toEqual([
-      "managing_editor","editor","senior_journalist","journalist","contributor",
+      "managing_editor",
+      "editor",
+      "senior_journalist",
+      "journalist",
+      "contributor",
     ]);
   });
   it("requires matching passwords of at least twelve characters", () => {

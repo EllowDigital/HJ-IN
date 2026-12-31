@@ -13,7 +13,7 @@ import {
   mediaDeliveryUrl,
 } from "./cloudinary.server";
 import { removeFile } from "./cleanup.server";
-import { canAdminister,isReviewer, validateMedia } from "./permissions";
+import { canAdminister, isReviewer, validateMedia } from "./permissions";
 import { uploadPresets } from "./media";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import type { Json } from "@/integrations/supabase/types";

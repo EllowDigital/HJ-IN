@@ -11,8 +11,16 @@ import {
   sendStaffPasswordReset,
 } from "@/lib/cms/staff.functions";
 import { getStaffAccess } from "@/lib/cms/access.functions";
-import {changePermission} from "@/lib/cms/staff.functions";
-import { canDeleteStaff, canAssignRole, staffRoles as allRoles, legacyRoles,optionalRights,roleLabels, type StaffRole } from "@/lib/cms/permissions";
+import { changePermission } from "@/lib/cms/staff.functions";
+import {
+  canDeleteStaff,
+  canAssignRole,
+  staffRoles as allRoles,
+  legacyRoles,
+  optionalRights,
+  roleLabels,
+  type StaffRole,
+} from "@/lib/cms/permissions";
 import { emailCooldownSeconds } from "@/lib/cms/auth-recovery";
 import {
   Dialog,
@@ -52,11 +60,18 @@ export function StaffPage() {
     retry: false,
   });
   const actor = access.data?.role;
-  const staffRoles=access.data?.newsroom?allRoles:legacyRoles;
- const availableRoles = staffRoles.filter(
+  const staffRoles = access.data?.newsroom ? allRoles : legacyRoles;
+  const availableRoles = staffRoles.filter(
     (next) => actor && canAssignRole(actor, null, next, false),
   );
-  const roleLabel=(value:StaffRole)=>access.data?.newsroom?roleLabels[value]:value==="admin"?"Admin":value==="super_admin"?"Super Admin":roleLabels[value];
+  const roleLabel = (value: StaffRole) =>
+    access.data?.newsroom
+      ? roleLabels[value]
+      : value === "admin"
+        ? "Admin"
+        : value === "super_admin"
+          ? "Super Admin"
+          : roleLabels[value];
   const staff = useQuery({ queryKey: ["cms-staff"], queryFn: () => list(), retry: false });
   const [name, setName] = useState(""),
     [email, setEmail] = useState(""),
@@ -246,8 +261,58 @@ export function StaffPage() {
                 <div className="staff-identity flex min-w-0 items-center gap-3">
                   <ProfilePortrait profile={p} />
                   <div className="min-w-0">
-                    <strong className="break-words">{p.full_name || p.email}</strong>{p.protectedOwner&&<p className="text-xs text-primary">Protected Developer</p>}
- {access.data?.newsroom&&(p.role==="editor"||p.role==="managing_editor")&&<details><summary>Permissions</summary><div className="grid gap-1">{optionalRights.map(permission=><label key={permission} className="flex items-center gap-2 capitalize"><input type="checkbox" disabled={!!busyId} checked={p.permissions.includes(permission)} onChange={async e=>{const allowed=e.target.checked;if(!window.confirm((allowed?"Allow ":"Remove ")+permission+" for "+p.full_name+"?"))return;setBusyId(p.id);try{await changePermission({data:{id:p.id,permission,allowed}});await queryClient.invalidateQueries({queryKey:["cms-staff"]});toast.success("Permissions updated.")}catch{toast.error("Could not change permissions.")}finally{setBusyId(null)}}}/>{permission}</label>)}</div></details>}
+                    <strong className="break-words">{p.full_name || p.email}</strong>
+                    {p.protectedOwner && (
+                      <p className="text-xs text-primary">Protected Developer</p>
+                    )}
+                    {access.data?.newsroom &&
+                      (p.role === "editor" || p.role === "managing_editor") && (
+                        <details>
+                          <summary>Permissions</summary>
+                          <div className="grid gap-1">
+                            {optionalRights.map((permission) => (
+                              <label
+                                key={permission}
+                                className="flex items-center gap-2 capitalize"
+                              >
+                                <input
+                                  type="checkbox"
+                                  disabled={!!busyId}
+                                  checked={p.permissions.includes(permission)}
+                                  onChange={async (e) => {
+                                    const allowed = e.target.checked;
+                                    if (
+                                      !window.confirm(
+                                        (allowed ? "Allow " : "Remove ") +
+                                          permission +
+                                          " for " +
+                                          p.full_name +
+                                          "?",
+                                      )
+                                    )
+                                      return;
+                                    setBusyId(p.id);
+                                    try {
+                                      await changePermission({
+                                        data: { id: p.id, permission, allowed },
+                                      });
+                                      await queryClient.invalidateQueries({
+                                        queryKey: ["cms-staff"],
+                                      });
+                                      toast.success("Permissions updated.");
+                                    } catch {
+                                      toast.error("Could not change permissions.");
+                                    } finally {
+                                      setBusyId(null);
+                                    }
+                                  }}
+                                />
+                                {permission}
+                              </label>
+                            ))}
+                          </div>
+                        </details>
+                      )}
                     <p className="break-all text-sm text-muted-foreground">{p.email}</p>
                     <p className="break-words text-sm text-muted-foreground">
                       {[p.designation, p.staff_location, p.contact_phone]
@@ -267,7 +332,9 @@ export function StaffPage() {
                     Boolean(busyId) ||
                     !actor ||
                     p.id === access.data?.profile.id ||
-                    !staffRoles.some((next) => canAssignRole(actor, p.role, next, false,p.protectedOwner))
+                    !staffRoles.some((next) =>
+                      canAssignRole(actor, p.role, next, false, p.protectedOwner),
+                    )
                   }
                   onChange={async (e) => {
                     const nextRole = e.target.value as StaffRole;
@@ -300,7 +367,7 @@ export function StaffPage() {
                         r !== p.role &&
                         ((r === "super_admin" && seats >= 3) ||
                           !actor ||
-                          !canAssignRole(actor, p.role, r, false,p.protectedOwner))
+                          !canAssignRole(actor, p.role, r, false, p.protectedOwner))
                       }
                     >
                       {roleLabel(r)}
@@ -317,7 +384,8 @@ export function StaffPage() {
                         actor,
                         p.role,
                         p.role ?? "journalist",
-                        p.id === access.data?.profile.id,p.protectedOwner,
+                        p.id === access.data?.profile.id,
+                        p.protectedOwner,
                       )
                     }
                     onClick={async () => {
@@ -353,7 +421,7 @@ export function StaffPage() {
                       !actor ||
                       !(
                         p.id === access.data?.profile.id ||
-                        (p.role && canAssignRole(actor, p.role, p.role, false,p.protectedOwner))
+                        (p.role && canAssignRole(actor, p.role, p.role, false, p.protectedOwner))
                       )
                     }
                     onClick={async () => {
@@ -383,7 +451,7 @@ export function StaffPage() {
                   {actor &&
                     p.role &&
                     (p.id === access.data?.profile.id ||
-                      canAssignRole(actor, p.role, p.role, false,p.protectedOwner)) && (
+                      canAssignRole(actor, p.role, p.role, false, p.protectedOwner)) && (
                       <Button
                         variant="outline"
                         onClick={() => {
@@ -397,7 +465,13 @@ export function StaffPage() {
                   {actor &&
                     p.role &&
                     p.is_active &&
-                    canAssignRole(actor, p.role, p.role, p.id === access.data?.profile.id,p.protectedOwner) && (
+                    canAssignRole(
+                      actor,
+                      p.role,
+                      p.role,
+                      p.id === access.data?.profile.id,
+                      p.protectedOwner,
+                    ) && (
                       <Button
                         variant="outline"
                         disabled={!!busyId}

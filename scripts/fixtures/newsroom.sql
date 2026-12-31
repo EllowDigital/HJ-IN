@@ -1,7 +1,7 @@
 do $$
 declare
  owner_id uuid:=gen_random_uuid(); founder uuid:=gen_random_uuid(); writer uuid:=gen_random_uuid(); reviewer uuid:=gen_random_uuid(); manager uuid:=gen_random_uuid(); guest uuid:=gen_random_uuid(); senior uuid:=gen_random_uuid();
- cat uuid:=gen_random_uuid(); author uuid:=gen_random_uuid(); other uuid:=gen_random_uuid(); role_name text; uid uuid; result jsonb; payload jsonb; sid uuid; old_no bigint;
+ cat uuid:=gen_random_uuid(); author uuid:=gen_random_uuid(); other uuid:=gen_random_uuid(); role_name text; uid uuid; result jsonb; payload jsonb; sid uuid; old_no bigint; external_id uuid; linked uuid; event_count bigint; second jsonb; authorized boolean;
 begin
  foreach uid in array array[owner_id,founder,writer,reviewer,manager,guest,senior] loop
   insert into auth.users(id,email) values(uid,uid::text||'@example.invalid');
@@ -34,5 +34,58 @@ begin
  if public.publish_due_articles()<>1 then raise exception 'Schedule failed';end if;
  if public.publish_due_articles()<>0 then raise exception 'Double publication';end if;
  if (select title from public.articles where id=sid)<>'नया संस्करण' then raise exception 'Wrong replacement';end if;
-reset role;
+
+ -- Additional authors, translation identity, denial of self approval, stale writes and consent.
+ external_id=public.hj_author(founder,jsonb_build_object('name_hi','अतिथि','name_en','Guest','slug','guest-author','is_active',true,'public_profile','{}'::jsonb,'email','external@example.invalid','show_email',false,'verified',false));
+ if exists(select from public.authors where id=external_id and public_profile ? 'email') then raise exception 'Contact published';end if;
+ second=payload||jsonb_build_object('language','en','translation_of',sid,'slug','first-english','title','English edition','editorial',jsonb_build_object('references','private note'),'credits',jsonb_build_array(jsonb_build_object('id',author,'kind','primary','visible',true),jsonb_build_object('id',other,'kind','coauthor','visible',true),jsonb_build_object('id',external_id,'kind','translation','visible',false)));
+ result=public.hj_story(founder,'submit',second);
+ linked=(result->>'id')::uuid;
+ if not exists(select from public.articles x join public.articles y using(translation_group_id) where x.id=linked and y.id=sid and x.article_number<>old_no) then raise exception 'Wrong translation key';end if;
+ begin perform public.hj_story(writer,'publish',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));raise exception 'Unauthorized publication';exception when insufficient_privilege then null;end;
+ begin perform public.hj_story(manager,'assign',jsonb_build_object('id',linked,'expected_updated_at',null,'writer',guest));raise exception 'Missing conflict check';exception when serialization_failure then null;end;
+ result=public.hj_story(manager,'assign',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at','reviewer',reviewer,'writer',guest));
+ result=public.hj_story(reviewer,'review',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));
+ result=public.hj_story(reviewer,'check',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));
+ begin perform public.hj_story(reviewer,'approve',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));raise exception 'Editor approved own article';exception when others then if sqlerrm<>'Independent approval required' then raise;end if;end;
+ begin perform public.hj_story(founder,'approve',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));raise exception 'Creator approved own article';exception when others then if sqlerrm<>'Independent approval required' then raise;end if;end;
+ begin perform public.hj_story(reviewer,'reject',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));raise exception 'Rejection with no reason';exception when others then if sqlerrm<>'Feedback required' then raise;end if;end;
+ perform public.hj_permission(founder,manager,'publish',true);
+ result=public.hj_story(manager,'approve',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));
+ reset role;
+ set local role anon;
+ if exists(select id from public.articles where id=linked) then raise exception 'Premature English release';end if;
+ reset role;
+ set local role service_role;
+ result=public.hj_story(manager,'publish',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));
+ if (select count(*) from public.article_authors where article_id=linked)<>3 then raise exception 'Missing contribution';end if;
+ if exists(select from public.articles where id=linked and editorial ? 'references') then raise exception 'Private source leaked';end if;
+ if not exists(select from public.hj_contributions(array[author]) where total=2) then raise exception 'Wrong contributions';end if;
+ insert into public.hj_preferences(user_id,page,choice,value) values(writer,'/admin/desk','size','20'),(senior,'/admin/desk','size','50');
+ reset role;
+ set local role anon;
+ if (select count(*) from public.article_authors where article_id=linked)<>2 then raise exception 'Internal credit exposed';end if;
+ if not exists(select id from public.articles where id=linked and language='en') then raise exception 'English not visible';end if;
+ if (public.hj_rank('English','en',null,null,null,null,'{}',0,12)->>'total')::int<>1 then raise exception 'Ranking unavailable';end if;
+ if not exists(select id from public.authors where id=author) then raise exception 'Public profile unavailable';end if;
+ if has_table_privilege('anon','hj_contacts','select') or has_table_privilege('anon','hj_versions','select') or has_table_privilege('authenticated','hj_mail','select') then raise exception 'Excessive read grants';end if;
+ reset role;
+ perform set_config('request.jwt.claim.sub',writer::text,true);
+ set local role authenticated;
+ if exists(select from public.hj_desk where article_id=linked) then raise exception 'Assignment leaked';end if;
+ if (select count(*) from public.hj_preferences)<>1 then raise exception 'Preferences crossed accounts';end if;
+ begin update public.articles set author_id=other where id=sid;raise exception 'Raw byline mutation';exception when insufficient_privilege then null;end;
+ reset role;
+ insert into auth.mfa_factors(user_id,status) values(writer,'verified');
+ set local role authenticated;
+ if exists(select from public.hj_desk) then raise exception 'Missing AAL check';end if;
+ perform set_config('hj.fixture.aal','aal2',true);
+ if not exists(select from public.hj_desk where article_id=sid) then raise exception 'Assigned writer denied';end if;
+ reset role;
+ set local role service_role;
+ perform public.hj_trash(founder,linked,(select updated_at from public.articles where id=linked),false);
+ perform public.hj_trash(founder,linked,(select updated_at from public.articles where id=linked),true);
+ if not exists(select from public.articles where id=linked and status='draft' and trashed_at is null) then raise exception 'Restore failed';end if;
+ reset role;
+
 end$$;

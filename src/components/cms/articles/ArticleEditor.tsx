@@ -1,5 +1,5 @@
-import {blankEditorial,type Credit,type Editorial} from "@/lib/cms/desk";
-import {Bylines,StoryExtras} from "./Bylines";
+import { blankEditorial, type Credit, type Editorial } from "@/lib/cms/desk";
+import { Bylines, StoryExtras } from "./Bylines";
 import { notifyPublicationChange } from "@/lib/public-cache";
 import { canAdminister } from "@/lib/cms/permissions";
 import { storySlug } from "@/lib/cms/slug";
@@ -70,16 +70,18 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     retry: false,
   });
   const access = useQuery({ queryKey: ["staff-access"], queryFn: () => accessFn(), retry: false });
-  const newsroom=access.data?.newsroom??false;
-  const assigns=!!access.data&&canAdminister(access.data.role);
-  const [language,setLanguage]=useState<"hi"|"en">("hi");
-  const [translation,setTranslation]=useState("");
-  const [credits,setCredits]=useState<Credit[]>([]);
-  const [stage,setStage]=useState<string>("draft");
-  const [extra,setExtra]=useState<Editorial>(blankEditorial);
-  const [phone,setPhone]=useState(false);
-  const [focus,setFocus]=useState(false);
-  const own=options.data?.authors.find(a=>a.mine);
+  const newsroom = access.data?.newsroom ?? false;
+  const assigns = !!access.data && canAdminister(access.data.role);
+  const [language, setLanguage] = useState<"hi" | "en">("hi");
+  const initialEdition=useRef(false);
+ useEffect(()=>{if(!articleId&&newsroom&&!initialEdition.current){initialEdition.current=true;if(access.data?.choices?.some(c=>c.page==="/admin/profile"&&c.choice==="language"&&c.value==="en"))setLanguage("en")}},[newsroom,articleId,access.data]);
+ const [translation, setTranslation] = useState("");
+  const [credits, setCredits] = useState<Credit[]>([]);
+  const [stage, setStage] = useState<string>("draft");
+  const [extra, setExtra] = useState<Editorial>(blankEditorial);
+  const [phone, setPhone] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const own = options.data?.authors.find((a) => a.mine);
   const loaded = useQuery({
     queryKey: ["editorial-article", articleId],
     queryFn: () => getFn({ data: { id: articleId ?? "" } }),
@@ -118,8 +120,9 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     [preview, setPreview] = useState(false),
     [publishedAt, setPublishedAt] = useState<string | null>(null),
     [status, setStatus] = useState<Status>("draft");
-  const bylines:Credit[]=!id&&!assigns?(own?[{id:own.id,kind:"primary",visible:true}]:[]):credits;
- const [featuredMedia, setFeaturedMedia] = useState<string | null>(null),
+  const bylines: Credit[] =
+    !id && !assigns ? (own ? [{ id: own.id, kind: "primary", visible: true }] : []) : credits;
+  const [featuredMedia, setFeaturedMedia] = useState<string | null>(null),
     [socialMedia, setSocialMedia] = useState<string | null>(null),
     [featuredUrl, setFeaturedUrl] = useState(""),
     [dirty, setDirty] = useState(false);
@@ -175,8 +178,11 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     setFeatured(a.is_featured);
     setBreaking(a.is_breaking);
     setPublishedAt(a.published_at);
-    setLanguage(a.language==="en"?"en":"hi");setCredits(loaded.data.credits??[]);setExtra(loaded.data.editorial??blankEditorial);setStage(loaded.data.stage??a.status);
-    setStatus(loaded.data.stage?"draft":a.status);
+    setLanguage(a.language === "en" ? "en" : "hi");
+    setCredits(loaded.data.credits ?? []);
+    setExtra(loaded.data.editorial ?? blankEditorial);
+    setStage(loaded.data.stage ?? a.status);
+    setStatus(loaded.data.stage ? "draft" : a.status);
     setFeaturedMedia(a.featured_media_id);
     setSocialMedia(a.social_media_id);
     setDirty(false);
@@ -233,8 +239,19 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
               : "none",
         location_state: firstLocation?.state || null,
         location_city: coverage === "local" ? firstLocation?.city || null : null,
-        author_id: newsroom?(bylines[0]?.id??null):(!assigns&&!id?own?.id??null:author||null),
-        ...(newsroom?{language,credits:bylines,editorial:extra,translation_of:!id&&translation?translation:null}:{}),
+        author_id: newsroom
+          ? (bylines[0]?.id ?? null)
+          : !assigns && !id
+            ? (own?.id ?? null)
+            : author || null,
+        ...(newsroom
+          ? {
+              language,
+              credits: bylines,
+              editorial: extra,
+              translation_of: !id && translation ? translation : null,
+            }
+          : {}),
         featured_media_id: featuredMedia,
         social_media_id: socialMedia,
         status: next,
@@ -268,8 +285,11 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       }
       setVersion(result.updated_at);
       setPublishedAt(result.published_at);
-      if(newsroom){setCredits(bylines);setStage("stage" in result?String(result.stage):next)}
-setStatus(newsroom?"draft":next);
+      if (newsroom) {
+        setCredits(bylines);
+        setStage("stage" in result ? String(result.stage) : next);
+      }
+      setStatus(newsroom ? "draft" : next);
       if (at === editCount.current) {
         setDirty(false);
         setMessage(automatic ? "Draft saved automatically." : "Article saved.");
@@ -282,7 +302,8 @@ setStatus(newsroom?"draft":next);
       });
       void Promise.all(
         [
-          "desk", "cms-records",
+          "desk",
+          "cms-records",
           "cms-dashboard",
           "cms-analytics",
           ...(status === "published" || next === "published"
@@ -329,7 +350,7 @@ setStatus(newsroom?"draft":next);
       }
   }, [articleId, access.data]);
   const plain = useMemo(() => bodyText(content.content ?? []), [content]);
-  const mayPublish = assigns&&!newsroom;
+  const mayPublish = assigns && !newsroom;
   if (removed)
     return (
       <section className="space-y-4 p-4">
@@ -348,8 +369,13 @@ setStatus(newsroom?"draft":next);
     return <ComposerSkeleton />;
   if (options.error || access.error || (loaded.error && !initialized) || !options.data)
     return <p role="alert">Article unavailable. Check your permissions.</p>;
-  if(newsroom&&!id&&access.data?.role==="contributor")return <Link to="/admin/desk" className="underline">Open your assigned stories</Link>;
- const data = options.data;
+  if (newsroom && !id && access.data?.role === "contributor")
+    return (
+      <Link to="/admin/desk" className="underline">
+        Open your assigned stories
+      </Link>
+    );
+  const data = options.data;
   const context = { title, number };
   const suggestedTitle = title.slice(0, 60);
   const suggestedDescription = (excerpt || summary || plain).trim().slice(0, 155);
@@ -371,7 +397,7 @@ setStatus(newsroom?"draft":next);
     const props = {
       value,
       lang: label === "URL Slug" ? "en" : language,
-      placeholder: language==="en"?label:placeholders[label] ?? "lucknow-samachar",
+      placeholder: language === "en" ? label : (placeholders[label] ?? "lucknow-samachar"),
       maxLength: max,
       "aria-label": label,
       required,
@@ -419,8 +445,20 @@ setStatus(newsroom?"draft":next);
       <h1 className="sr-only">{id ? "Edit article" : "New article"}</h1>
       <div className="composer-bar">
         <div className="composer-state">
-          {newsroom?<span className="text-xs font-semibold capitalize">{stage.replaceAll("_"," ")}</span>:<ArticleStatusBadge status={status} />}
-{newsroom&&id&&<Link className="text-primary font-semibold underline" to="/admin/desk" search={{story:id}}>Review</Link>}
+          {newsroom ? (
+            <span className="text-xs font-semibold capitalize">{stage.replaceAll("_", " ")}</span>
+          ) : (
+            <ArticleStatusBadge status={status} />
+          )}
+          {newsroom && id && (
+            <Link
+              className="text-primary font-semibold underline"
+              to="/admin/desk"
+              search={{ story: id }}
+            >
+              Review
+            </Link>
+          )}
           {number && (
             <Button
               variant="ghost"
@@ -465,17 +503,27 @@ setStatus(newsroom?"draft":next);
               {status === "draft" ? "Save" : status === "published" ? "Unpublish" : "To draft"}
             </span>
           </Button>
-          {status === "draft" && (!newsroom||dirty||["draft","changes_requested","rejected","on_hold","withdrawn","unpublished"].includes(stage)) && (
-            <Button
-              aria-label="Submit for review"
-              variant={mayPublish ? "outline" : "default"}
-              disabled={pending}
-              onClick={() => save("in_review")}
-            >
-              <span className="action-long">Submit for review</span>
-              <span className="action-short">Review</span>
-            </Button>
-          )}
+          {status === "draft" &&
+            (!newsroom ||
+              dirty ||
+              [
+                "draft",
+                "changes_requested",
+                "rejected",
+                "on_hold",
+                "withdrawn",
+                "unpublished",
+              ].includes(stage)) && (
+              <Button
+                aria-label="Submit for review"
+                variant={mayPublish ? "outline" : "default"}
+                disabled={pending}
+                onClick={() => save("in_review")}
+              >
+                <span className="action-long">Submit for review</span>
+                <span className="action-short">Review</span>
+              </Button>
+            )}
           {status === "in_review" && (
             <Button disabled={pending} variant="outline" onClick={() => save("in_review")}>
               Save in review
@@ -541,8 +589,14 @@ setStatus(newsroom?"draft":next);
             <label htmlFor="story-title">
               Article title <span className="text-primary">*</span>
             </label>
-            <button className="hidden lg:inline text-sm font-medium" aria-pressed={focus} onClick={()=>setFocus(!focus)}>{focus?"Show settings":"Focus mode"}</button>
-<span className="text-xs text-muted-foreground tabular-nums">{title.length}/500</span>
+            <button
+              className="hidden lg:inline text-sm font-medium"
+              aria-pressed={focus}
+              onClick={() => setFocus(!focus)}
+            >
+              {focus ? "Show settings" : "Focus mode"}
+            </button>
+            <span className="text-xs text-muted-foreground tabular-nums">{title.length}/500</span>
           </div>
           <textarea
             id="story-title"
@@ -550,7 +604,7 @@ setStatus(newsroom?"draft":next);
             lang={language}
             rows={1}
             aria-label="Article Title"
-            placeholder={language==="en"?"Write your headline":"समाचार का शीर्षक लिखें"}
+            placeholder={language === "en" ? "Write your headline" : "समाचार का शीर्षक लिखें"}
             value={title}
             required
             maxLength={500}
@@ -582,7 +636,8 @@ setStatus(newsroom?"draft":next);
             </div>
             <small className="text-muted-foreground tabular-nums">
               <span className="character-count">{plain.length} characters · </span>
-              {plain.split(/\s+/).filter(Boolean).length} words · {Math.max(1,Math.ceil(plain.split(/\s+/).filter(Boolean).length/200))} min
+              {plain.split(/\s+/).filter(Boolean).length} words ·{" "}
+              {Math.max(1, Math.ceil(plain.split(/\s+/).filter(Boolean).length / 200))} min
             </small>
           </div>
           <div className="writer-body" id="article-body" hidden={panels.intro}>
@@ -610,28 +665,91 @@ setStatus(newsroom?"draft":next);
           <div id="article-options" className="composer-options">
             {panels.section === "details" && (
               <div id="article-details" className="option-fields">
-                {newsroom&&<div className="hj-form"><label>Edition<select disabled={!!id} value={language} onChange={e=>{setLanguage(e.target.value as "hi"|"en");setTranslation("");changed()}}><option value="hi">हिन्दी</option><option value="en">English</option></select></label>
-{!id?<label>Translation of · optional<input type="number" min={1} placeholder="Original article number" value={translation} onChange={e=>{setTranslation(e.target.value);changed()}}/></label>:<small>{loaded.data?.translation?"Translation #"+loaded.data.translation.article_number+" · "+loaded.data.translation.status:"No linked translation visible"}</small>}</div>}
-<PrimaryCategory {...categoryProps} />
-{newsroom?<><Bylines credits={bylines} authors={data.authors} editable={assigns} onChange={v=>{setCredits(v);changed()}}/><StoryExtras value={extra} onChange={v=>{setExtra(v);changed()}}/></>:<Label className="grid gap-2">
-                  Author · optional
-                  <select
-                    className="min-h-11 w-full border bg-background p-2"
-                    name="author_id"
-                    disabled={!assigns} value={assigns||id?author:own?.id??""}
-                    onChange={(e) => {
-                      setAuthor(e.target.value);
-                      changed();
-                    }}
-                  >
-                    <option value="">Select author</option>
-                    {data.authors.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.name_hi}
-                      </option>
-                    ))}
-                  </select>
-                </Label>}
+                {newsroom && (
+                  <div className="hj-form">
+                    <label>
+                      Edition
+                      <select
+                        disabled={!!id}
+                        value={language}
+                        onChange={(e) => {
+                          setLanguage(e.target.value as "hi" | "en");
+                          setTranslation("");
+                          changed();
+                        }}
+                      >
+                        <option value="hi">हिन्दी</option>
+                        <option value="en">English</option>
+                      </select>
+                    </label>
+                    {!id ? (
+                      <label>
+                        Translation of · optional
+                        <input
+                          type="number"
+                          min={1}
+                          placeholder="Original article number"
+                          value={translation}
+                          onChange={(e) => {
+                            setTranslation(e.target.value);
+                            changed();
+                          }}
+                        />
+                      </label>
+                    ) : (
+                      <small>
+                        {loaded.data?.translation
+                          ? "Translation #" +
+                            loaded.data.translation.article_number +
+                            " · " +
+                            loaded.data.translation.status
+                          : "No linked translation visible"}
+                      </small>
+                    )}
+                  </div>
+                )}
+                <PrimaryCategory {...categoryProps} />
+                {newsroom ? (
+                  <>
+                    <Bylines
+                      credits={bylines}
+                      authors={data.authors}
+                      editable={assigns}
+                      onChange={(v) => {
+                        setCredits(v);
+                        changed();
+                      }}
+                    />
+                    <StoryExtras
+                      value={extra}
+                      onChange={(v) => {
+                        setExtra(v);
+                        changed();
+                      }}
+                    />
+                  </>
+                ) : (
+                  <Label className="grid gap-2">
+                    Author · optional
+                    <select
+                      className="min-h-11 w-full border bg-background p-2"
+                      name="author_id"
+                      disabled={!assigns}
+                      value={assigns || id ? author : (own?.id ?? "")}
+                      onChange={(e) => {
+                        setAuthor(e.target.value);
+                        changed();
+                      }}
+                    >
+                      <option value="">Select author</option>
+                      {data.authors.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.name_hi}
+                        </option>
+                      ))}
+                    </select>
+                  </Label>
+                )}
                 {assigns && (
                   <>
                     <div className="composer-flags">
@@ -658,37 +776,39 @@ setStatus(newsroom?"draft":next);
                         Breaking news
                       </label>
                     </div>
-                    {mayPublish&&<div className="schedule-fields">
-                      <label className="grid min-w-0 gap-2">
-                        Publication time (local)
-                        <Input
-                          type="datetime-local"
-                          value={schedule}
-                          onChange={(e) => {
-                            setSchedule(e.target.value);
-                            if (status !== "draft") changed();
-                          }}
-                        />
-                      </label>
-                      {status !== "scheduled" && (
-                        <Button
-                          variant="outline"
-                          disabled={pending || !schedule}
-                          onClick={() => save("scheduled")}
-                        >
-                          Schedule
-                        </Button>
-                      )}
-                      <p className="text-xs text-muted-foreground">
-                        Scheduled articles publish on the first hourly run after this time.
-                      </p>
-                    </div>}
+                    {mayPublish && (
+                      <div className="schedule-fields">
+                        <label className="grid min-w-0 gap-2">
+                          Publication time (local)
+                          <Input
+                            type="datetime-local"
+                            value={schedule}
+                            onChange={(e) => {
+                              setSchedule(e.target.value);
+                              if (status !== "draft") changed();
+                            }}
+                          />
+                        </label>
+                        {status !== "scheduled" && (
+                          <Button
+                            variant="outline"
+                            disabled={pending || !schedule}
+                            onClick={() => save("scheduled")}
+                          >
+                            Schedule
+                          </Button>
+                        )}
+                        <p className="text-xs text-muted-foreground">
+                          Scheduled articles publish on the first hourly run after this time.
+                        </p>
+                      </div>
+                    )}
                   </>
                 )}
                 {id && <HistoryPanel id={id} />}
-                {id && mayPublish && (
+                {id && assigns && (
                   <div className="flex flex-wrap gap-2 border-t pt-3">
-                    {id && status !== "archived" && (
+                    {id && mayPublish && status !== "archived" && (
                       <Button variant="outline" disabled={pending} onClick={() => save("archived")}>
                         Archive
                       </Button>
@@ -869,7 +989,7 @@ setStatus(newsroom?"draft":next);
                   >
                     Apply suggestions
                   </Button>
-                  {mayPublish && (
+                  {(mayPublish||access.data?.permissions?.includes("review"))&&language==="hi"&&(
                     <Button
                       variant="outline"
                       disabled={seoPending || !title}
@@ -920,9 +1040,19 @@ setStatus(newsroom?"draft":next);
       <Dialog open={preview} onOpenChange={setPreview}>
         <DialogContent
           aria-describedby={undefined}
-          className={phone?"max-h-[90dvh] max-w-[390px] overflow-y-auto":"max-h-[90dvh] max-w-3xl overflow-y-auto"}
+          className={
+            phone
+              ? "max-h-[90dvh] max-w-[390px] overflow-y-auto"
+              : "max-h-[90dvh] max-w-3xl overflow-y-auto"
+          }
         >
-          <button className="text-sm mr-8 justify-self-start underline" aria-pressed={phone} onClick={()=>setPhone(!phone)}>{phone?"Desktop preview":"Mobile preview"}</button>
+          <button
+            className="text-sm mr-8 justify-self-start underline"
+            aria-pressed={phone}
+            onClick={() => setPhone(!phone)}
+          >
+            {phone ? "Desktop preview" : "Mobile preview"}
+          </button>
           <DialogTitle lang={language} className="pr-8 text-3xl">
             {title || "Preview"}
           </DialogTitle>

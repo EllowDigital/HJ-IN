@@ -134,30 +134,131 @@
 }
 
 /* Editorial desk, people and correspondence */
-.hj-split{display:grid;gap:1.15rem;align-items:start;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
-.hj-tools{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;padding:1rem;border-block-end:1px solid var(--border);font-size:.875rem}
-.hj-tools input[type=search]{flex:1 1 12rem}
-.hj-task{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem 1rem;align-items:center;padding:1rem 1.2rem;border-block-end:1px solid var(--border);font-size:.94rem;overflow-wrap:anywhere}
-.hj-task strong{grid-column:1/-1;grid-row:1;line-height:1.6}
-.hj-task small{color:var(--muted-foreground)}
-.hj-task:is(:hover,:focus-visible){background:var(--secondary)}
-.hj-form{display:grid;gap:.85rem;min-width:0;font-size:.9rem;grid-template-columns:minmax(0,1fr)}
-.hj-form label:has(> :is(input:not([type=checkbox]),textarea,select)){display:grid;min-width:0;gap:.35rem;font-size:.85rem;font-weight:500}
-.hj-form :is(input:not([type=checkbox]),select,textarea),.hj-tools :is(input:not([type=checkbox]),select),.hj-prose{color:var(--foreground);background:var(--background);border:1px solid var(--border);border-radius:.45rem;padding:.55rem .75rem;max-width:100%;min-width:0;font-weight:400;font-size:.925rem;min-height:2.6rem}
-.hj-form :is(input:not([type=checkbox]),select,textarea){width:100%}
-.hj-form input[type=checkbox],.hj-tools input[type=checkbox]{accent-color:var(--primary);width:1rem;height:1rem;vertical-align:middle}
-.hj-prose{min-height:14rem;max-height:50vh;overflow:auto;line-height:1.7}
-.hj-form legend, .hj-form summary{font-weight:600}
-.hj-form p,.hj-form h2,.hj-form pre{overflow-wrap:anywhere}
-.hj-form details[open] summary{margin-bottom:.8rem}
-@media(min-width:64rem){
-.hj-split{grid-template-columns:minmax(0,1fr) clamp(19rem,28vw,24rem)}
-.hj-task{grid-template-columns:7rem minmax(0,1fr) 9rem auto}
-.hj-task strong{grid-column:auto;grid-row:auto}
-.story-editor[data-focus=true] .composer-grid{grid-template-columns:minmax(0,1fr);max-width:960px;margin-inline:auto}
-.story-editor[data-focus=true] .composer-settings{display:none}
+.hj-split {
+  display: grid;
+  gap: 1.15rem;
+  align-items: start;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
 }
-@media(max-width:40rem){.hj-tools>:is(input,select){flex:1 1 8rem}.hj-form :is(input,select,textarea),.hj-tools :is(input,select){font-size:16px}}
+.hj-tools {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 1rem;
+  border-block-end: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+.hj-tools input[type="search"] {
+  flex: 1 1 12rem;
+}
+.hj-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  padding: 1rem 1.2rem;
+  border-block-end: 1px solid var(--border);
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+.hj-task strong {
+  grid-column: 1/-1;
+  grid-row: 1;
+  line-height: 1.6;
+}
+.hj-task small {
+  color: var(--muted-foreground);
+}
+.hj-task:is(:hover, :focus-visible) {
+  background: var(--secondary);
+}
+.hj-form {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  font-size: 0.9rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.hj-form label:has(> :is(input:not([type="checkbox"]), textarea, select)) {
+  display: grid;
+  min-width: 0;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.hj-form :is(input:not([type="checkbox"]), select, textarea),
+.hj-tools :is(input:not([type="checkbox"]), select),
+.hj-prose {
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  padding: 0.55rem 0.75rem;
+  max-width: 100%;
+  min-width: 0;
+  font-weight: 400;
+  font-size: 0.925rem;
+  min-height: 2.6rem;
+}
+.hj-form :is(input:not([type="checkbox"]), select, textarea) {
+  width: 100%;
+}
+.hj-form input[type="checkbox"],
+.hj-tools input[type="checkbox"] {
+  accent-color: var(--primary);
+  width: 1rem;
+  height: 1rem;
+  vertical-align: middle;
+}
+.hj-prose {
+  min-height: 14rem;
+  max-height: 50vh;
+  overflow: auto;
+  line-height: 1.7;
+}
+.hj-form legend,
+.hj-form summary {
+  font-weight: 600;
+}
+.hj-form p,
+.hj-form h2,
+.hj-form pre {
+  overflow-wrap: anywhere;
+}
+.hj-form details[open] summary {
+  margin-bottom: 0.8rem;
+}
+@media (min-width: 64rem) {
+  .hj-split {
+    grid-template-columns: minmax(0, 1fr) clamp(19rem, 28vw, 24rem);
+  }
+  .hj-task {
+    grid-template-columns: 7rem minmax(0, 1fr) 9rem auto;
+  }
+  .hj-task strong {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .story-editor[data-focus="true"] .composer-grid {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 960px;
+    margin-inline: auto;
+  }
+  .story-editor[data-focus="true"] .composer-settings {
+    display: none;
+  }
+}
+@media (max-width: 40rem) {
+  .hj-tools > :is(input, select) {
+    flex: 1 1 8rem;
+  }
+  .hj-form :is(input, select, textarea),
+  .hj-tools :is(input, select) {
+    font-size: 16px;
+  }
+}
 
 /* Layout */
 .publication-header a:focus-visible {

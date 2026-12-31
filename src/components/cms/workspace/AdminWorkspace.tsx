@@ -1,11 +1,12 @@
-import {canAdminister,roleLabels} from "@/lib/cms/permissions";
-import {ClipboardCheck,Mail} from "lucide-react";
-const Notices=lazy(()=>import("./Notices"));
-const ReviewQueue=lazy(()=>import("../desk/ReviewQueue"));
+import { canAdminister, roleLabels } from "@/lib/cms/permissions";
+import { ClipboardCheck, Mail } from "lucide-react";
+const Notices = lazy(() => import("./Notices"));
+const ReviewQueue = lazy(() => import("../desk/ReviewQueue"));
 import {
   WorkspaceScope,
   workspacePage,
-  useWorkspacePreference,useSyncPreferences,
+  useWorkspacePreference,
+  useSyncPreferences,
 } from "@/hooks/useWorkspacePreference";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
@@ -52,7 +53,9 @@ type To =
   | "/admin/staff"
   | "/admin/settings"
   | "/admin/analytics"
-  | "/admin/profile"|"/admin/desk"|"/admin/mail";
+  | "/admin/profile"
+  | "/admin/desk"
+  | "/admin/mail";
 type NavItem = { to: To; label: string; icon: LucideIcon };
 
 const NewsroomDashboard = lazy(() => import("./NewsroomDashboard"));
@@ -120,11 +123,16 @@ export function AdminWorkspace({
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const client = useQueryClient();
-  const access = useQuery({ queryKey: ["staff-access"], queryFn: () => accessFn(), retry: false,refetchInterval:q=>q.state.data?.newsroom?60000:false });
+  const access = useQuery({
+    queryKey: ["staff-access"],
+    queryFn: () => accessFn(),
+    retry: false,
+    refetchInterval: (q) => (q.state.data?.newsroom ? 60000 : false),
+  });
   const staffId = access.data?.profile.id ?? "";
-  const newsroom=!!access.data?.newsroom;
- useSyncPreferences(staffId,newsroom,access.data?.choices);
- const { open, setOpen, compact, toggle } = useSidebar(staffId);
+  const newsroom = !!access.data?.newsroom;
+  useSyncPreferences(staffId, newsroom, access.data?.choices);
+  const { open, setOpen, compact, toggle } = useSidebar(staffId);
   useEffect(() => setOpen(false), [pathname, setOpen]);
   async function logout() {
     await client.cancelQueries();
@@ -148,7 +156,9 @@ export function AdminWorkspace({
         </Button>
       </div>
     );
-  const role=access.data.role;const manager=canAdminister(role);const create=!(newsroom&&role==="contributor");
+  const role = access.data.role;
+  const manager = canAdminister(role);
+  const create = !(newsroom && role === "contributor");
   const groups: { title: string; items: NavItem[] }[] = [
     {
       title: "Newsroom",
@@ -156,14 +166,18 @@ export function AdminWorkspace({
         { to: "/admin", label: "Dashboard", icon: LayoutDashboard },
         { to: "/admin/articles", label: "Articles", icon: FileText },
         { to: "/admin/media", label: "Media library", icon: Image },
-        ...(newsroom?[{to:"/admin/desk",label:"Review desk",icon:ClipboardCheck} as const]:[]),
- ...(newsroom&&!manager?[{to:"/admin/authors",label:"My byline",icon:Users} as const]:[]),
- ...((newsroom?!access.data.permissions.includes("analytics"):role === "journalist")
+        ...(newsroom
+          ? [{ to: "/admin/desk", label: "Review desk", icon: ClipboardCheck } as const]
+          : []),
+        ...(newsroom && !manager
+          ? [{ to: "/admin/authors", label: "My byline", icon: Users } as const]
+          : []),
+        ...((newsroom ? !access.data.permissions.includes("analytics") : role === "journalist")
           ? []
           : [{ to: "/admin/analytics", label: "Analytics", icon: BarChart3 } as const]),
       ],
     },
-    ...((newsroom?manager:role !== "journalist")
+    ...((newsroom ? manager : role !== "journalist")
       ? [
           {
             title: "Publication",
@@ -181,7 +195,7 @@ export function AdminWorkspace({
           {
             title: "Administration",
             items: [
-              ...(newsroom?[{to:"/admin/mail",label:"Mailing centre",icon:Mail}]:[]),
+              ...(newsroom ? [{ to: "/admin/mail", label: "Mailing centre", icon: Mail }] : []),
               { to: "/admin/contacts", label: "Contact inbox", icon: Inbox },
               { to: "/admin/staff", label: "Staff", icon: ShieldCheck },
               { to: "/admin/settings", label: "Website settings", icon: Settings },
@@ -228,18 +242,20 @@ export function AdminWorkspace({
             Hindustan Janmat<small>Editorial workspace</small>
           </span>
         </Link>
-        {create&&<SidebarHint label="New article" visible={compact && !open}>
-          <Link
-            activeOptions={{ exact: true }}
-            to="/admin/articles/new"
-            className="desk-compose"
-            aria-label="New article"
-            aria-current={creating ? "page" : undefined}
-            onClick={() => setOpen(false)}
-          >
-            <PenSquare size={18} aria-hidden /> <span className="desk-label">New article</span>
-          </Link>
-        </SidebarHint>}
+        {create && (
+          <SidebarHint label="New article" visible={compact && !open}>
+            <Link
+              activeOptions={{ exact: true }}
+              to="/admin/articles/new"
+              className="desk-compose"
+              aria-label="New article"
+              aria-current={creating ? "page" : undefined}
+              onClick={() => setOpen(false)}
+            >
+              <PenSquare size={18} aria-hidden /> <span className="desk-label">New article</span>
+            </Link>
+          </SidebarHint>
+        )}
         <nav className="desk-links" aria-label="CMS">
           {groups.map((g) => (
             <div key={g.title} className="desk-group">
@@ -293,7 +309,9 @@ export function AdminWorkspace({
                 <p className="truncate text-sm font-semibold">
                   {access.data.profile.full_name || "Staff member"}
                 </p>
-                <p className="text-xs capitalize text-slate-500">{newsroom?roleLabels[role]:role.replace("_", " ")}</p>
+                <p className="text-xs capitalize text-slate-500">
+                  {newsroom ? roleLabels[role] : role.replace("_", " ")}
+                </p>
               </div>
             </Link>
           </SidebarHint>
@@ -371,7 +389,11 @@ export function AdminWorkspace({
             </nav>
           </div>
           <div className="flex shrink-0 items-center gap-2">
- {newsroom&&<Suspense fallback={null}><Notices unread={access.data.unread}/></Suspense>}
+            {newsroom && (
+              <Suspense fallback={null}>
+                <Notices unread={access.data.unread} />
+              </Suspense>
+            )}
             <Link
               activeOptions={{ exact: true }}
               to="/"
@@ -383,7 +405,7 @@ export function AdminWorkspace({
               <span className="hidden sm:inline">View website</span>
               <ArrowUpRight size={17} />
             </Link>
-            {create&&!editing && (
+            {create && !editing && (
               <Button className="lg:hidden" size="sm" asChild>
                 <Link
                   activeOptions={{ exact: true }}
@@ -400,7 +422,8 @@ export function AdminWorkspace({
           <WorkspaceScope.Provider value={{ staffId, page: workspacePage(pathname) }}>
             {showDashboard ? (
               <Suspense fallback={<DashboardSkeleton />}>
-                {newsroom&&<ReviewQueue compact/>}{(!newsroom||manager)&&<NewsroomDashboard />}
+                {newsroom && <ReviewQueue compact />}
+                {(!newsroom || manager) && <NewsroomDashboard />}
               </Suspense>
             ) : (
               children

@@ -1,14 +1,26 @@
 // Standalone in-memory PostgreSQL test. Never reads an environment file or connects to a live DB.
 import { PGlite } from "../.output/hj-db/node_modules/@electric-sql/pglite/dist/index.js";
 import { pg_trgm } from "../.output/hj-db/node_modules/@electric-sql/pglite/dist/contrib/pg_trgm.js";
-import {readFileSync,readdirSync,existsSync} from "node:fs";
-const db=new PGlite({extensions:{pg_trgm}});
-const read=(p)=>readFileSync(p,"utf8").replaceAll("\r","");
-async function run(label,sql){
-  try{await db.exec("begin;\n"+sql+"\ncommit;")}
-  catch(e){console.error(label,e.message,e.where,e.detail,sql.slice(Math.max(0,Number(e.position)-70), Number(e.position)+130));process.exit(1)}
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+const db = new PGlite({ extensions: { pg_trgm } });
+const read = (p) => readFileSync(p, "utf8").replaceAll("\r", "");
+async function run(label, sql) {
+  try {
+    await db.exec("begin;\n" + sql + "\ncommit;");
+  } catch (e) {
+    console.error(
+      label,
+      e.message,
+      e.where,
+      e.detail,
+      sql.slice(Math.max(0, Number(e.position) - 70), Number(e.position) + 130),
+    );
+    process.exit(1);
+  }
 }
-await run("auth fixture",`
+await run(
+  "auth fixture",
+  `
 create role anon; create role authenticated; create role service_role bypassrls;
 create schema auth; create schema extensions;create schema cron;
 grant usage on schema auth,extensions to anon,authenticated,service_role;
@@ -21,20 +33,30 @@ create function auth.uid() returns uuid language sql stable as $$select nullif(c
 create function public.rls_auto_enable() returns event_trigger language plpgsql as $$begin return;end$$;
 create table cron.job(jobname text,jobid int,schedule text, command text,active boolean);
 create function cron.alter_job(integer,active boolean) returns void language sql as $$select$$;
-`);
-for(const name of readdirSync("supabase/migrations").sort()){
- if(name.startsWith("20261111")||name.startsWith("20261116090050"))continue;
- await run(name,read("supabase/migrations/"+name));
- if(name.startsWith("20261112"))await run("historical grants",read("scripts/fixtures/november-grants.sql"));
+`,
+);
+for (const name of readdirSync("supabase/migrations").sort()) {
+  if (name.startsWith("20261111") || name.startsWith("20261116090050")) continue;
+  await run(name, read("supabase/migrations/" + name));
+  if (name.startsWith("20261112"))
+    await run("historical grants", read("scripts/fixtures/november-grants.sql"));
 }
-for(const doc of ["supabase-newsroom-release","newsroom-controls-release"]){
- const blocks=read("docs/"+doc+".md").split("```sql\n").slice(doc==="newsroom-controls-release"?2:1);
- for(const [i,block] of blocks.entries())await run(doc+i,block.split("```")[0]);
+for (const doc of ["supabase-newsroom-release", "newsroom-controls-release"]) {
+  const blocks = read("docs/" + doc + ".md")
+    .split("```sql\n")
+    .slice(doc === "newsroom-controls-release" ? 2 : 1);
+  for (const [i, block] of blocks.entries()) await run(doc + i, block.split("```")[0]);
 }
 console.log("Baseline loaded");
-if(existsSync("docs/releases"))for(const file of readdirSync("docs/releases").filter(f=>f.endsWith(".sql")).sort()){
- await run(file,read("docs/releases/"+file));console.log(file,"OK");
-}
-if(existsSync("scripts/fixtures/newsroom.sql")) await run("verification",read("scripts/fixtures/newsroom.sql"));
-await run("mail verification",read("scripts/fixtures/mail.sql")); console.log("Editorial workflow, delivery and consent checks passed.");
+if (existsSync("docs/releases"))
+  for (const file of readdirSync("docs/releases")
+    .filter((f) => f.endsWith(".sql"))
+    .sort()) {
+    await run(file, read("docs/releases/" + file));
+    console.log(file, "OK");
+  }
+if (existsSync("scripts/fixtures/newsroom.sql"))
+  await run("verification", read("scripts/fixtures/newsroom.sql"));
+await run("mail verification", read("scripts/fixtures/mail.sql"));
+console.log("Editorial workflow, delivery and consent checks passed.");
 await db.close();

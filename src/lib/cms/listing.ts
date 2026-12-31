@@ -51,10 +51,11 @@ export function normalizeArticleFilters(input: Record<string, unknown>): Article
 
 export function applyArticleFilters<T extends { eq: (column: string, value: string) => T }>(
   query: T,
-  filters: { status?: string },allEditions=false,
+  filters: { status?: string },
+  allEditions = false,
 ): T {
   if (filters.status && filters.status !== "trash") query = query.eq("status", filters.status);
-  if(!allEditions)query = query.eq("language", "hi");
+  if (!allEditions) query = query.eq("language", "hi");
   return query;
 }
 

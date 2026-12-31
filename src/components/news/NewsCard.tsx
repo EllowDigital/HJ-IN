@@ -27,7 +27,8 @@ export function NewsCard({
   const link = { to: "/news/$slug" as const, params: { slug: canonicalSlug(article) } };
   if (variant === "list") {
     return (
-      <article lang={article.language??'hi'}
+      <article
+        lang={article.language ?? "hi"}
         className={cn(
           "grid grid-cols-[minmax(0,1fr)_auto] gap-4 border-b border-border py-4 last:border-b-0",
           className,

@@ -18,8 +18,12 @@ export const Route = createFileRoute("/search")({
   headers: () => publicPageHeaders,
   validateSearch: searchFilters,
   loaderDeps: ({ search }) => ({
-    lang:search.lang,from:search.from,until:search.until,author:search.author,sort:search.sort,
- q: String(search.q ?? ""),
+    lang: search.lang,
+    from: search.from,
+    until: search.until,
+    author: search.author,
+    sort: search.sort,
+    q: String(search.q ?? ""),
     page: search.page ?? 1,
     country: search.country,
     district: search.district,
@@ -33,8 +37,12 @@ export const Route = createFileRoute("/search")({
       context.queryClient.fetchQuery(publicationOptions()),
       context.queryClient.fetchQuery(
         publishedListOptions({
-          lang:deps.lang,from:deps.from,until:deps.until,author:deps.author,sort:deps.sort,
- q: deps.q.trim().slice(0, 120),
+          lang: deps.lang,
+          from: deps.from,
+          until: deps.until,
+          author: deps.author,
+          sort: deps.sort,
+          q: deps.q.trim().slice(0, 120),
           page: Math.max(1, Math.floor(deps.page)),
           ...cleanGeographicFilter(deps),
           ...(deps.category ? { category: deps.category } : {}),
@@ -70,11 +78,11 @@ function SearchPage() {
     coverage = "",
     category = "",
   } = Route.useSearch();
-  const current=Route.useSearch();
- const {lang,from,until,author,sort}=current;
- const english=lang==="en";
- const q = String(rawTerm);
-  const { categories,upgraded } = usePublication();
+  const current = Route.useSearch();
+  const { lang, from, until, author, sort } = current;
+  const english = lang === "en";
+  const q = String(rawTerm);
+  const { categories, upgraded } = usePublication();
   const result = Route.useLoaderData();
   const record = useServerFn(recordSearch);
   const navigate = useNavigate();
@@ -88,7 +96,12 @@ function SearchPage() {
     }
     navigate({
       to: "/search",
-      search: {lang,from,until,author,sort,
+      search: {
+        lang,
+        from,
+        until,
+        author,
+        sort,
         q: value.trim().slice(0, 120),
         page: 1,
         country: country || undefined,
@@ -103,7 +116,7 @@ function SearchPage() {
   return (
     <div className="container-news py-8">
       <h1 className="section-rule mb-6 text-2xl font-extrabold leading-relaxed sm:text-3xl">
-        {english?"Search results":"खोज परिणाम"}
+        {english ? "Search results" : "खोज परिणाम"}
       </h1>
       <form onSubmit={submit} className="reader-search">
         <input
@@ -119,12 +132,50 @@ function SearchPage() {
           {"खोजें"}
         </Button>
       </form>
-      {upgraded&&<div className="hj-tools mb-4 border rounded">
- <select aria-label="Edition" value={lang??"hi"} onChange={e=>navigate({to:"/search",search:{...current,lang:e.target.value==="en"?"en":undefined,page:1}})}><option value="hi">हिन्दी</option><option value="en">English</option></select>
- {(["from","until"] as const).map(key=><label key={key}>{key==="from"?"From":"Through"} <input type="date" value={current[key]??""} onChange={e=>navigate({to:"/search",search:{...current,[key]:e.target.value||undefined,page:1}})}/></label>)}
- {author&&<Button variant="outline" onClick={()=>navigate({to:"/search",search:{...current,author:undefined,page:1}})}>Remove author filter</Button>}
- </div>}
- <label className="mb-4 grid max-w-xl gap-2 text-sm font-semibold">
+      {upgraded && (
+        <div className="hj-tools mb-4 border rounded">
+          <select
+            aria-label="Edition"
+            value={lang ?? "hi"}
+            onChange={(e) =>
+              navigate({
+                to: "/search",
+                search: { ...current, lang: e.target.value === "en" ? "en" : undefined, page: 1 },
+              })
+            }
+          >
+            <option value="hi">हिन्दी</option>
+            <option value="en">English</option>
+          </select>
+          {q&&<select aria-label="Sort results" value={sort??"latest"} onChange={e=>navigate({to:"/search",search:{...current,sort:e.target.value==="relevance"?"relevance":undefined,page:1}})}><option value="latest">{english?"Latest":"नवीनतम"}</option><option value="relevance">{english?"Relevance":"प्रासंगिकता"}</option></select>}
+ {(["from", "until"] as const).map((key) => (
+            <label key={key}>
+              {key === "from" ? "From" : "Through"}{" "}
+              <input
+                type="date"
+                value={current[key] ?? ""}
+                onChange={(e) =>
+                  navigate({
+                    to: "/search",
+                    search: { ...current, [key]: e.target.value || undefined, page: 1 },
+                  })
+                }
+              />
+            </label>
+          ))}
+          {author && (
+            <Button
+              variant="outline"
+              onClick={() =>
+                navigate({ to: "/search", search: { ...current, author: undefined, page: 1 } })
+              }
+            >
+              Remove author filter
+            </Button>
+          )}
+        </div>
+      )}
+      <label className="mb-4 grid max-w-xl gap-2 text-sm font-semibold">
         {"श्रेणी"}
         <select
           className="min-w-0 border border-input bg-background p-2"
@@ -132,7 +183,12 @@ function SearchPage() {
           onChange={(e) =>
             navigate({
               to: "/search",
-              search: {lang,from,until,author,sort,
+              search: {
+                lang,
+                from,
+                until,
+                author,
+                sort,
                 q,
                 page: 1,
                 ...cleanGeographicFilter({ state, city, country, district, coverage }),
@@ -144,7 +200,7 @@ function SearchPage() {
           <option value="">{"सभी श्रेणियाँ"}</option>
           {categories.map((c) => (
             <option key={c.id} value={c.slug}>
-              {english?c.name_en:c.name_hi}
+              {english ? c.name_en : c.name_hi}
             </option>
           ))}
         </select>
@@ -158,7 +214,12 @@ function SearchPage() {
         onChange={(next) =>
           navigate({
             to: "/search",
-            search: {lang,from,until,author,sort,
+            search: {
+              lang,
+              from,
+              until,
+              author,
+              sort,
               q,
               page: 1,
               category: category || undefined,
@@ -173,7 +234,11 @@ function SearchPage() {
       />
       {(q || state || city || district || country || coverage || category) &&
         results.length === 0 && (
-          <p className="text-muted-foreground">{english?"No published stories match your search.":"कोई परिणाम नहीं मिला। दूसरा शब्द आज़माएँ।"}</p>
+          <p className="text-muted-foreground">
+            {english
+              ? "No published stories match your search."
+              : "कोई परिणाम नहीं मिला। दूसरा शब्द आज़माएँ।"}
+          </p>
         )}
       {(q || state || city || district || country || coverage || category) && (
         <p className="mb-5 text-sm text-muted-foreground">
@@ -192,7 +257,12 @@ function SearchPage() {
           onClick={() =>
             navigate({
               to: "/search",
-              search: {lang,from,until,author,sort,
+              search: {
+                lang,
+                from,
+                until,
+                author,
+                sort,
                 q,
                 country: country || undefined,
                 district: district || undefined,
@@ -217,7 +287,12 @@ function SearchPage() {
           onClick={() =>
             navigate({
               to: "/search",
-              search: {lang,from,until,author,sort,
+              search: {
+                lang,
+                from,
+                until,
+                author,
+                sort,
                 q,
                 country: country || undefined,
                 district: district || undefined,

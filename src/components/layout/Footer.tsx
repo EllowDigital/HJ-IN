@@ -1,4 +1,8 @@
-import {useEdition} from "@/hooks/useEdition";
+import { lazy, Suspense } from "react";
+const Newsletter = lazy(() =>
+  import("@/components/news/Newsletter").then((m) => ({ default: m.Newsletter })),
+);
+import { useEdition } from "@/hooks/useEdition";
 import { publicationName, publicationTagline } from "@/lib/brand";
 import { Link } from "@tanstack/react-router";
 import { getSectionLinks } from "@/data/navigation";
@@ -18,10 +22,19 @@ const socialLabels: Record<string, string> = {
 export function Footer() {
   const publication = useQuery(publicationOptions()).data;
   const settings = publication?.settings;
-  const english=useEdition()==="en"&&!!publication?.upgraded;
- const sections=getSectionLinks((publication?.categories??[]).map(c=>english?{...c,name_hi:c.name_en||c.name_hi}:c));
+  const english = useEdition() === "en" && !!publication?.upgraded;
+  const sections = getSectionLinks(
+    (publication?.categories ?? []).map((c) =>
+      english ? { ...c, name_hi: c.name_en || c.name_hi } : c,
+    ),
+  );
   return (
     <footer className="publication-footer mt-12 border-t-4 border-primary bg-navy text-navy-foreground">
+      {publication?.acceptingSubscriptions && (
+        <Suspense fallback={null}>
+          <Newsletter categories={publication.categories} english={english} />
+        </Suspense>
+      )}
       <div className="container-news grid gap-8 py-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-16">
         <div className="min-w-0">
           <Link to="/" className="font-display text-3xl font-bold">
@@ -65,14 +78,20 @@ export function Footer() {
               </Link>
             </li>
             <li>
-              <Link to="/category/$slug" search={english?{lang:"en"}:{}} params={{ slug: "latest" }} className="hover:underline">
+              <Link
+                to="/category/$slug"
+                search={english ? { lang: "en" } : {}}
+                params={{ slug: "latest" }}
+                className="hover:underline"
+              >
                 {"ताज़ा"}
               </Link>
             </li>
             {sections.map((section) => (
               <li key={section.slug} className="min-w-0 break-words">
                 <Link
-                  to="/category/$slug" search={english?{lang:"en"}:{}}
+                  to="/category/$slug"
+                  search={english ? { lang: "en" } : {}}
                   params={{ slug: section.slug }}
                   className="hover:underline"
                 >

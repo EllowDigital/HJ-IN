@@ -1,23 +1,126 @@
-export const roleLabels = {"super_admin":"Developer","admin":"Founder","managing_editor":"Managing editor","editor":"Editor","senior_journalist":"Senior journalist","journalist":"Journalist","contributor":"Contributor"} as const;
+export const roleLabels = {
+  super_admin: "Developer",
+  admin: "Founder",
+  managing_editor: "Managing editor",
+  editor: "Editor",
+  senior_journalist: "Senior journalist",
+  journalist: "Journalist",
+  contributor: "Contributor",
+} as const;
 export type StaffRole = keyof typeof roleLabels;
 export const staffRoles = Object.keys(roleLabels) as StaffRole[];
-export const legacyRoles: StaffRole[] = ["journalist","editor","admin","super_admin"];
-export const rights = {"super_admin":["view","create","edit_own","submit","media_upload","edit_all","assign","analytics","edit_assigned","review","approve","reject","publish","schedule","unpublish","delete","restore","manage_authors","assign_authors","manage_users","manage_roles","manage_media","manage_newsletters","manage_settings","view_audit","system"],"admin":["view","create","edit_own","submit","media_upload","edit_all","assign","analytics","edit_assigned","review","approve","reject","publish","schedule","unpublish","delete","restore","manage_authors","assign_authors","manage_users","manage_roles","manage_media","manage_newsletters","manage_settings","view_audit"],"managing_editor":["view","create","edit_own","submit","media_upload","edit_all","assign","analytics","edit_assigned","review","approve","reject"],"editor":["view","create","edit_own","submit","media_upload","edit_assigned","review","approve","reject"],"senior_journalist":["view","create","edit_own","submit","media_upload"],"journalist":["view","create","edit_own","submit","media_upload"],"contributor":["view","create","edit_own","submit","media_upload"]} as const;
+export const legacyRoles: StaffRole[] = ["journalist", "editor", "admin", "super_admin"];
+export const rights = {
+  super_admin: [
+    "view",
+    "create",
+    "edit_own",
+    "submit",
+    "media_upload",
+    "edit_all",
+    "assign",
+    "analytics",
+    "edit_assigned",
+    "review",
+    "approve",
+    "reject",
+    "publish",
+    "schedule",
+    "unpublish",
+    "delete",
+    "restore",
+    "manage_authors",
+    "assign_authors",
+    "manage_users",
+    "manage_roles",
+    "manage_media",
+    "manage_newsletters",
+    "manage_settings",
+    "view_audit",
+    "system",
+  ],
+  admin: [
+    "view",
+    "create",
+    "edit_own",
+    "submit",
+    "media_upload",
+    "edit_all",
+    "assign",
+    "analytics",
+    "edit_assigned",
+    "review",
+    "approve",
+    "reject",
+    "publish",
+    "schedule",
+    "unpublish",
+    "delete",
+    "restore",
+    "manage_authors",
+    "assign_authors",
+    "manage_users",
+    "manage_roles",
+    "manage_media",
+    "manage_newsletters",
+    "manage_settings",
+    "view_audit",
+  ],
+  managing_editor: [
+    "view",
+    "create",
+    "edit_own",
+    "submit",
+    "media_upload",
+    "edit_all",
+    "assign",
+    "analytics",
+    "edit_assigned",
+    "review",
+    "approve",
+    "reject",
+  ],
+  editor: [
+    "view",
+    "create",
+    "edit_own",
+    "submit",
+    "media_upload",
+    "edit_assigned",
+    "review",
+    "approve",
+    "reject",
+  ],
+  senior_journalist: ["view", "create", "edit_own", "submit", "media_upload"],
+  journalist: ["view", "create", "edit_own", "submit", "media_upload"],
+  contributor: ["view", "create", "edit_own", "submit", "media_upload"],
+} as const;
 export type Permission = (typeof rights.super_admin)[number];
-export const optionalRights=["publish","schedule","approve","reject"] as const;
-export function hasRight(role:StaffRole, permission:Permission) {
+export const optionalRights = ["publish", "schedule", "approve", "reject"] as const;
+export function hasRight(role: StaffRole, permission: Permission) {
   return (rights[role] as readonly Permission[]).includes(permission);
 }
 export function canPublish(role: StaffRole) {
-  return hasRight(role,"publish");
+  return hasRight(role, "publish");
 }
-export function isReviewer(role: StaffRole) { return hasRight(role,"review"); }
+export function isReviewer(role: StaffRole) {
+  return hasRight(role, "review");
+}
 export function canAdminister(role: StaffRole) {
   return role === "admin" || role === "super_admin";
 }
-export function canAssignRole(actor:StaffRole,target: StaffRole|null,next:StaffRole,isSelf:boolean,protectedOwner=false) {
-  if(isSelf||protectedOwner||!staffRoles.includes(next))return false;
-  return actor==="super_admin"||(actor==="admin"&&!canAdminister(next)&&(!target||!canAdminister(target)));
+export function canAssignRole(
+  actor: StaffRole,
+  target: StaffRole | null,
+  next: StaffRole,
+  isSelf: boolean,
+  protectedOwner = false,
+) {
+  if (isSelf || protectedOwner || !staffRoles.includes(next)) return false;
+  return (
+    actor === "super_admin" ||
+    (actor === "admin" && !canAdminister(next) && (!target || !canAdminister(target)))
+  );
 }
 export const mediaLimits = { image: 10 * 1024 * 1024, video: 50 * 1024 * 1024, videoSeconds: 120 };
 export function validateMedia(type: "image" | "video", bytes: number, duration = 0) {
