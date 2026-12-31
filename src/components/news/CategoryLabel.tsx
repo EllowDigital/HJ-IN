@@ -4,22 +4,22 @@ import { publicationOptions } from "@/data/publication";
 import { cn } from "@/lib/utils";
 
 export function CategoryLabel({
-  slug,
+  slug,language,
   variant = "text",
   className,
 }: {
-  slug: string;
+  slug:string;language?:string|undefined;
   variant?: "text" | "solid";
   className?: string;
 }) {
   const { data: label } = useQuery({
     ...publicationOptions(),
-    select: (data) => data.categories.find((c) => c.slug === slug)?.name_hi ?? slug,
+    select: (data) => data.categories.find((c) => c.slug === slug)?.[language==="en"?"name_en":"name_hi"] ?? slug,
   });
   return (
     <Link
       to="/category/$slug"
-      params={{ slug }}
+      params={{ slug }} search={language==="en"?{lang:"en"}:{}}
       className={cn(
         variant === "solid"
           ? "inline-block rounded bg-primary px-2.5 py-1 text-sm font-semibold text-primary-foreground hover:bg-primary-deep"

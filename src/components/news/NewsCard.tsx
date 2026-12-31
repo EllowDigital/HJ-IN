@@ -27,14 +27,14 @@ export function NewsCard({
   const link = { to: "/news/$slug" as const, params: { slug: canonicalSlug(article) } };
   if (variant === "list") {
     return (
-      <article
+      <article lang={article.language??'hi'}
         className={cn(
           "grid grid-cols-[minmax(0,1fr)_auto] gap-4 border-b border-border py-4 last:border-b-0",
           className,
         )}
       >
         <div className="min-w-0">
-          <CategoryLabel slug={article.category} />
+          <CategoryLabel language={article.language} slug={article.category} />
           <h3 className="headline mt-1.5 text-[14px]">
             <Link {...link} className="headline-link">
               {article.title}
@@ -88,7 +88,7 @@ export function NewsCard({
         </Link>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-linear-to-t from-navy via-navy/70 to-transparent p-4 pt-16">
           <span className="pointer-events-auto">
-            <CategoryLabel slug={article.category} variant="solid" />
+            <CategoryLabel language={article.language} slug={article.category} variant="solid" />
           </span>
           <h3 className="headline mt-3 text-lg text-navy-foreground">
             <Link {...link} className="headline-link pointer-events-auto">
@@ -133,7 +133,7 @@ export function NewsCard({
           article.image ? "mt-3" : "border-t border-border pt-3",
         )}
       >
-        <CategoryLabel slug={article.category} className="self-start" />
+        <CategoryLabel language={article.language} slug={article.category} className="self-start" />
         <h3 className={cn("headline mt-2", compact ? "text-[15px]" : "text-lg sm:text-xl")}>
           <Link {...link} className="headline-link">
             {article.title}

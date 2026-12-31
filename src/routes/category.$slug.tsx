@@ -17,14 +17,14 @@ import { absoluteSiteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/category/$slug")({
   validateSearch: publicFilters,
-  loaderDeps: ({ search }) => ({ page: search.page ?? 1, ...cleanGeographicFilter(search) }),
+  loaderDeps: ({ search }) => ({lang:search.lang, page: search.page ?? 1, ...cleanGeographicFilter(search) }),
   loader: async ({ params, context, deps }) => {
     if (params.slug.length > 300) throw notFound();
     const [publication, result] = await Promise.all([
       context.queryClient.fetchQuery(publicationOptions()),
       context.queryClient.fetchQuery(
         publishedListOptions({
-          category: params.slug,
+          lang:deps.lang,category: params.slug,
           page: Math.max(1, Math.floor(deps.page)),
           ...cleanGeographicFilter(deps),
         }),
@@ -32,11 +32,11 @@ export const Route = createFileRoute("/category/$slug")({
     ]);
     const category = publication.categories.find((c) => c.slug === params.slug);
     if (params.slug !== "latest" && !category) throw notFound();
-    return { slug: params.slug, category, ...result };
+    return { english:deps.lang==="en",slug: params.slug, category, ...result };
   },
   headers: () => publicPageHeaders,
   head: ({ params, loaderData }) => {
-    const label =
+    const label = loaderData?.english?loaderData.category?.name_en||"Latest English news":
       params.slug === "latest"
         ? "ताज़ा ख़बरें"
         : loaderData?.category
@@ -52,11 +52,11 @@ export const Route = createFileRoute("/category/$slug")({
         { property: "og:description", content: `${label} की ख़बरें पढ़ें।` },
         {
           property: "og:url",
-          content: absoluteSiteUrl(`/category/${encodeURIComponent(params.slug)}`),
+          content: absoluteSiteUrl(`/category/${encodeURIComponent(params.slug)}${loaderData?.english?"?lang=en":""}`),
         },
       ],
       links: [
-        { rel: "canonical", href: absoluteSiteUrl(`/category/${encodeURIComponent(params.slug)}`) },
+        { rel: "canonical", href: absoluteSiteUrl(`/category/${encodeURIComponent(params.slug)}${loaderData?.english?"?lang=en":""}`) },
       ],
     };
   },
@@ -64,7 +64,7 @@ export const Route = createFileRoute("/category/$slug")({
 });
 
 function CategoryPage() {
-  const { slug, category, ...initial } = Route.useLoaderData();
+  const { slug,category,english,...initial } = Route.useLoaderData();
   const {
     page = 1,
     state = "",
@@ -77,17 +77,17 @@ function CategoryPage() {
   const navigate = useNavigate();
   const { articles } = usePublication();
 
-  const title = slug === "latest" ? "ताज़ा ख़बरें" : category ? category.name_hi : slug;
+  const title = english?category?.name_en||"Latest English news":slug === "latest" ? "ताज़ा ख़बरें" : category ? category.name_hi : slug;
   const [lead, ...rest] = list;
 
   return (
-    <div className="container-news py-8">
+    <div lang={english?"en":"hi"} className="container-news py-8">
       <div className="section-rule mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <h1 className="text-2xl font-extrabold leading-relaxed sm:text-3xl">{title}</h1>
-        <ShareButton path={sectionSharePath(slug)} title={title} />
+        <ShareButton path={sectionSharePath(slug)+(english?"?lang=en":"")} title={title} />
       </div>
       <p className="-mt-3 mb-6 text-sm text-muted-foreground">
-        {total} {"ख़बरें"}
+        {total} {english?"stories":"ख़बरें"}
       </p>
       <LocationFilter
         state={state}
@@ -99,7 +99,7 @@ function CategoryPage() {
           navigate({
             to: "/category/$slug",
             params: { slug },
-            search: {
+            search: {lang:english?"en":undefined,
               page: 1,
               ...cleanGeographicFilter(next),
             },
@@ -107,10 +107,10 @@ function CategoryPage() {
         }
       />
       {!lead ? (
-        <p className="py-16 text-center text-muted-foreground">{"इस खंड में अभी कोई ख़बर नहीं है।"}</p>
+        <p className="py-16 text-center text-muted-foreground">{english?"There are no published English stories in this section yet.":"इस खंड में अभी कोई ख़बर नहीं है।"}</p>
       ) : (
         <div className="grid gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-8">
+          <div className={english?"lg:col-span-12":"lg:col-span-8"}>
             <NewsCard article={lead} showExcerpt priority />
             <div className="mt-10 grid gap-x-6 gap-y-8 sm:grid-cols-2">
               {rest.map((a) => (
@@ -118,14 +118,14 @@ function CategoryPage() {
               ))}
             </div>
           </div>
-          <div className="lg:col-span-4 lg:border-l lg:border-border lg:pl-8">
+          {!english&&<div className="lg:col-span-4 lg:border-l lg:border-border lg:pl-8">
             <TrendingList
               articles={getTrending(
                 6,
                 articles.filter((a) => !list.some((story) => story.id === a.id)),
               )}
             />
-          </div>
+          </div>}
         </div>
       )}
       <nav aria-label="समाचार के पन्ने" className="mt-8 flex items-center justify-between gap-4">
@@ -136,7 +136,7 @@ function CategoryPage() {
             navigate({
               to: "/category/$slug",
               params: { slug },
-              search: {
+              search: {lang:english?"en":undefined,
                 country: country || undefined,
                 district: district || undefined,
                 coverage: coverage || undefined,
@@ -160,7 +160,7 @@ function CategoryPage() {
             navigate({
               to: "/category/$slug",
               params: { slug },
-              search: {
+              search: {lang:english?"en":undefined,
                 country: country || undefined,
                 district: district || undefined,
                 coverage: coverage || undefined,

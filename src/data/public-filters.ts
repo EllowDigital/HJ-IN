@@ -1,6 +1,6 @@
 import { cleanGeographicFilter, type GeographicFilter } from "@/lib/cms/classification";
 
-type PublicFilters = GeographicFilter & { page?: number; category?: string | undefined };
+type PublicFilters = GeographicFilter & { page?: number;lang?:"en"|undefined;author?:string|undefined;from?:string|undefined;until?:string|undefined;sort?:"relevance"|undefined; category?: string | undefined };
 
 /** Keep default parameters out of the URL, especially on a direct server render. */
 export function publicFilters(input: Record<string, unknown>): PublicFilters {
@@ -8,6 +8,10 @@ export function publicFilters(input: Record<string, unknown>): PublicFilters {
   const category = input["category"];
   return {
     ...cleanGeographicFilter(input),
+ ...(input["lang"]==="en"?{lang:"en"}:{}),
+ ...(typeof input["author"]==="string"&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(input["author"])?{author:input["author"]}:{}),
+ ...(input["sort"]==="relevance"?{sort:"relevance"}:{}),
+ ...Object.fromEntries(["from","until"].filter(k=>/^\d{4}-\d{2}-\d{2}$/.test(String(input[k]))&&Number.isFinite(Date.parse(String(input[k])))).map(k=>[k,input[k]])),
     ...(typeof category === "string" && category ? { category: category.slice(0, 300) } : {}),
     ...(page > 1 ? { page } : {}),
   };

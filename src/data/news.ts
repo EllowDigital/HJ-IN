@@ -33,6 +33,15 @@ export type Article = ArticleContent & {
   imageCaption?: string;
   imageCredit?: string;
   author: string;
+ language?:"hi"|"en";
+ credits?:{name:string;slug:string;photo:string;kind:string}[];
+ translation?:{slug:string;articleNumber:number;language:string};
+ gallery?:{src:string;alt:string;caption:string;credit:string}[];
+ correction?:string;
+ source?:string;
+ canonical?:string;
+ labels?:string[];
+ related?:number[];
   location: string;
   publishedAt: string; // ISO
   readMins: number;
