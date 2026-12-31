@@ -109,8 +109,8 @@ begin
  end loop;
  return null;
 end$$;
-create function public.hj_delivery_event(_id text,_provider text,_event text) returns boolean language plpgsql set search_path='' as $$
-declare d public.hj_deliveries; target text;
+create function public.hj_delivery_event(_id text,_provider text,_event text,_to text[] default '{}') returns boolean language plpgsql set search_path='' as $$
+declare d public.hj_deliveries; target text;affected text[];
 begin
  select * into d from public.hj_deliveries where provider_id=_provider for update;
  if not found then return false;end if;
@@ -120,9 +120,18 @@ begin
  if target is not null and d.status not in ('bounced','complained') and (d.status<>'delivered' or target in ('bounced','complained')) then
  update public.hj_deliveries set status=target,updated_at=clock_timestamp() where id=d.id;end if;
  if target in ('bounced','complained','skipped') then
- insert into public.hj_suppression(email,reason) values(d.recipient,_event) on conflict do nothing;
- update public.hj_subscribers set status='suppressed',pending_id=null,updated_at=now() where email=d.recipient;
- insert into public.hj_consent(subscriber,kind,source) select id,target,'provider' from public.hj_subscribers where email=d.recipient;
+ -- Intersect provider destinations with the immutable envelope. Never infer an
+ -- unrelated address from the event or suppress the first To for a CC bounce.
+ select array_agg(distinct address) into affected from public.hj_mail m
+ cross join lateral (
+   select d.recipient as address union select jsonb_array_elements_text(m.content->'to')
+   union select jsonb_array_elements_text(m.content->'cc')
+   union select jsonb_array_elements_text(m.content->'bcc')
+ ) candidates
+ where m.id=d.message_id and (address=any(_to) or (cardinality(_to)=0 and address=d.recipient));
+ insert into public.hj_suppression(email,reason) select unnest(affected),_event on conflict do nothing;
+ update public.hj_subscribers set status='suppressed',pending_id=null,updated_at=now() where email=any(affected);
+ insert into public.hj_consent(subscriber,kind,source) select id,target,'provider' from public.hj_subscribers where email=any(affected);
  end if;
  return true;
 end$$;
@@ -142,5 +151,5 @@ create trigger hj_alert after insert on public.hj_notifications for each row exe
 create function public.hj_mail_counts() returns jsonb language sql stable set search_path='' as $$
  select coalesce(jsonb_object_agg(k,n),'{}') from (select case when status='pending' and available_at>now() and attempts=0 then 'scheduled' else status end k,count(*) n from public.hj_deliveries group by 1) t
 $$;
-revoke all on function private.hj_alert(),public.hj_mail_counts(),public.hj_delivery_event(text,text,text),public.hj_claim_delivery(),public.hj_send(uuid,uuid,timestamptz,timestamptz),public.hj_consent_action(uuid,uuid,text),public.hj_subscribe(text,text,uuid[],int,uuid) from public,anon,authenticated;
-grant execute on function private.hj_alert(),public.hj_mail_counts(),public.hj_delivery_event(text,text,text),public.hj_claim_delivery(),public.hj_send(uuid,uuid,timestamptz,timestamptz),public.hj_consent_action(uuid,uuid,text),public.hj_subscribe(text,text,uuid[],int,uuid) to service_role;
+revoke all on function private.hj_alert(),public.hj_mail_counts(),public.hj_delivery_event(text,text,text,text[]),public.hj_claim_delivery(),public.hj_send(uuid,uuid,timestamptz,timestamptz),public.hj_consent_action(uuid,uuid,text),public.hj_subscribe(text,text,uuid[],int,uuid) from public,anon,authenticated;
+grant execute on function private.hj_alert(),public.hj_mail_counts(),public.hj_delivery_event(text,text,text,text[]),public.hj_claim_delivery(),public.hj_send(uuid,uuid,timestamptz,timestamptz),public.hj_consent_action(uuid,uuid,text),public.hj_subscribe(text,text,uuid[],int,uuid) to service_role;

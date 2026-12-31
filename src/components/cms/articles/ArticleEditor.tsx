@@ -73,9 +73,19 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
   const newsroom = access.data?.newsroom ?? false;
   const assigns = !!access.data && canAdminister(access.data.role);
   const [language, setLanguage] = useState<"hi" | "en">("hi");
-  const initialEdition=useRef(false);
- useEffect(()=>{if(!articleId&&newsroom&&!initialEdition.current){initialEdition.current=true;if(access.data?.choices?.some(c=>c.page==="/admin/profile"&&c.choice==="language"&&c.value==="en"))setLanguage("en")}},[newsroom,articleId,access.data]);
- const [translation, setTranslation] = useState("");
+  const initialEdition = useRef(false);
+  useEffect(() => {
+    if (!articleId && newsroom && !initialEdition.current) {
+      initialEdition.current = true;
+      if (
+        access.data?.choices?.some(
+          (c) => c.page === "/admin/profile" && c.choice === "language" && c.value === "en",
+        )
+      )
+        setLanguage("en");
+    }
+  }, [newsroom, articleId, access.data]);
+  const [translation, setTranslation] = useState("");
   const [credits, setCredits] = useState<Credit[]>([]);
   const [stage, setStage] = useState<string>("draft");
   const [extra, setExtra] = useState<Editorial>(blankEditorial);
@@ -989,31 +999,32 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                   >
                     Apply suggestions
                   </Button>
-                  {(mayPublish||access.data?.permissions?.includes("review"))&&language==="hi"&&(
-                    <Button
-                      variant="outline"
-                      disabled={seoPending || !title}
-                      onClick={async () => {
-                        setSeoPending(true);
-                        setSeoError("");
-                        setSuggestions(null);
-                        try {
-                          setSuggestions(
-                            await generateSeo({
-                              data: { title, excerpt, body: plain.slice(0, 12000) },
-                            }),
-                          );
-                        } catch {
-                          setSeoError("No suggestions available. Please try again later.");
-                        } finally {
-                          setSeoPending(false);
-                        }
-                      }}
-                    >
-                      <Sparkles />
-                      {seoPending ? "Generating…" : "Get AI suggestions"}
-                    </Button>
-                  )}
+                  {(mayPublish || access.data?.permissions?.includes("review")) &&
+                    language === "hi" && (
+                      <Button
+                        variant="outline"
+                        disabled={seoPending || !title}
+                        onClick={async () => {
+                          setSeoPending(true);
+                          setSeoError("");
+                          setSuggestions(null);
+                          try {
+                            setSuggestions(
+                              await generateSeo({
+                                data: { title, excerpt, body: plain.slice(0, 12000) },
+                              }),
+                            );
+                          } catch {
+                            setSeoError("No suggestions available. Please try again later.");
+                          } finally {
+                            setSeoPending(false);
+                          }
+                        }}
+                      >
+                        <Sparkles />
+                        {seoPending ? "Generating…" : "Get AI suggestions"}
+                      </Button>
+                    )}
                 </div>
                 {seoError && <p role="alert">{seoError}</p>}
                 {suggestions && (

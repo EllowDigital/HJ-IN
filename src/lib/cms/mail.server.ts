@@ -76,7 +76,13 @@ export async function webhook(request: Request) {
   if (body.length > 250000 || !verifyWebhook(request.headers, body, secret))
     return new Response(null, { status: 401 });
   const event = z
-    .object({ type: z.string().max(80), data: z.object({ email_id: z.string().max(100) }) })
+    .object({
+      type: z.string().max(80),
+      data: z.object({
+        email_id: z.string().max(100),
+        to: z.array(z.string().trim().toLowerCase().max(320)).max(50).optional(),
+      }),
+    })
     .safeParse(
       await Promise.resolve()
         .then(() => JSON.parse(body))
@@ -91,6 +97,7 @@ export async function webhook(request: Request) {
       _id: request.headers.get("svix-id"),
       _provider: event.data.data.email_id,
       _event: event.data.type,
+      _to: event.data.data.to ?? [],
     } as never,
   );
   return new Response(null, { status: error || !data ? 503 : 204 });

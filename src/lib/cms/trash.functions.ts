@@ -1,4 +1,4 @@
-import {newsroomEnabled} from "./desk.server";
+import { newsroomEnabled } from "./desk.server";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -17,7 +17,7 @@ export const trashContents = createServerFn({ method: "GET" })
       const { data, error } = await context.supabase
         .from("articles")
         .select("id,updated_at")
-        .in("language",newsroomEnabled()?["hi","en"]:["hi"])
+        .in("language", newsroomEnabled() ? ["hi", "en"] : ["hi"])
         .not("trashed_at", "is", null)
         .order("id")
         .range(start, start + 249);

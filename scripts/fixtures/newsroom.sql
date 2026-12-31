@@ -72,6 +72,8 @@ begin
  reset role;
  perform set_config('request.jwt.claim.sub',writer::text,true);
  set local role authenticated;
+ if has_column_privilege('authenticated','public.articles','author_id','UPDATE') or has_column_privilege('authenticated','public.authors','slug','UPDATE') then raise exception 'Unexpected raw column grant';end if;
+ if public.hj_stage_counts() is distinct from (select coalesce(jsonb_object_agg(stage,n),'{}') from (select stage,count(*) as n from public.hj_desk group by stage) x) then raise exception 'Stage count not scoped';end if;
  if exists(select from public.hj_desk where article_id=linked) then raise exception 'Assignment leaked';end if;
  if (select count(*) from public.hj_preferences)<>1 then raise exception 'Preferences crossed accounts';end if;
  begin update public.articles set author_id=other where id=sid;raise exception 'Raw byline mutation';exception when insufficient_privilege then null;end;

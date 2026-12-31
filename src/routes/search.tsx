@@ -147,8 +147,26 @@ function SearchPage() {
             <option value="hi">हिन्दी</option>
             <option value="en">English</option>
           </select>
-          {q&&<select aria-label="Sort results" value={sort??"latest"} onChange={e=>navigate({to:"/search",search:{...current,sort:e.target.value==="relevance"?"relevance":undefined,page:1}})}><option value="latest">{english?"Latest":"नवीनतम"}</option><option value="relevance">{english?"Relevance":"प्रासंगिकता"}</option></select>}
- {(["from", "until"] as const).map((key) => (
+          {q && (
+            <select
+              aria-label="Sort results"
+              value={sort ?? "latest"}
+              onChange={(e) =>
+                navigate({
+                  to: "/search",
+                  search: {
+                    ...current,
+                    sort: e.target.value === "relevance" ? "relevance" : undefined,
+                    page: 1,
+                  },
+                })
+              }
+            >
+              <option value="latest">{english ? "Latest" : "नवीनतम"}</option>
+              <option value="relevance">{english ? "Relevance" : "प्रासंगिकता"}</option>
+            </select>
+          )}
+          {(["from", "until"] as const).map((key) => (
             <label key={key}>
               {key === "from" ? "From" : "Through"}{" "}
               <input

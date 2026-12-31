@@ -20,5 +20,10 @@ begin
  job=public.hj_claim_delivery(); if job is not null or not exists(select from public.hj_deliveries where status='skipped') then raise exception 'Unsubscribe ignored % %',job,(select jsonb_agg(status) from public.hj_deliveries);end if;
  perform public.hj_delivery_event('evt2','example-event','email.complained');
  if not exists(select from public.hj_suppression where email=s.email) then raise exception 'Complaint ignored';end if;
+ insert into public.hj_mail(actor,kind,subject,lang,state,content) values(admin,'direct','Newsroom','en','draft','{"to":["first@example.invalid"],"cc":["copy@example.invalid"]}') returning * into m;
+ perform public.hj_send(admin,m.id,m.updated_at,now());
+ update public.hj_deliveries set status='sent',provider_id='copy-event' where message_id=m.id;
+ perform public.hj_delivery_event('evt3','copy-event','email.bounced',array['copy@example.invalid','stranger@example.invalid']);
+ if not exists(select from public.hj_suppression where email='copy@example.invalid') or exists(select from public.hj_suppression where email in ('first@example.invalid','stranger@example.invalid')) then raise exception 'Unrelated recipient suppressed';end if;
  reset role;
 end$$;

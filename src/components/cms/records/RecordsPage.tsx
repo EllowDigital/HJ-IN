@@ -176,9 +176,7 @@ export function RecordsPage({
   const canTrash = access && canAdminister(access.role);
   const canEdit = Boolean(
     access &&
-    (access.newsroom
-      ? canAdminister(access.role)
-      : access.role !== "journalist") &&
+    (access.newsroom ? canAdminister(access.role) : access.role !== "journalist") &&
     !inTrash,
   );
   const trash = useServerFn(changeArticleTrash);
@@ -261,7 +259,7 @@ export function RecordsPage({
     if (["tags", "authors", "categories"].includes(table)) keys.push(["article-options"]);
     if (table === "categories") keys.push(["cms-category-options"], ["media-options"]);
     if (table === "articles")
-      keys.push(["desk"],["cms-media"], ["article-history"], ["cms-analytics"], ["cms-cleanup"]);
+      keys.push(["desk"], ["cms-media"], ["article-history"], ["cms-analytics"], ["cms-cleanup"]);
     await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
   }
   const saveMutation = useMutation({
@@ -396,11 +394,13 @@ export function RecordsPage({
                   </Link>
                 </Button>
               )}
-              {access?.role!=="contributor"&&<Button asChild className="record-compose">
-                <Link to="/admin/articles/new">
-                  <Plus /> New article
-                </Link>
-              </Button>}
+              {access?.role !== "contributor" && (
+                <Button asChild className="record-compose">
+                  <Link to="/admin/articles/new">
+                    <Plus /> New article
+                  </Link>
+                </Button>
+              )}
             </div>
           ) : undefined
         }
@@ -562,13 +562,23 @@ export function RecordsPage({
                               articleStatusLabels[action] +
                               "?",
                           )
-                        )
-                          {
- const note=access?.newsroom?window.prompt("Reason for this editorial decision")?.trim():undefined;
- if(access?.newsroom&&!note)return;
- const changes=rows.data?.rows.filter(r=>selected.includes(String(r["id"]))).map(r=>({id:String(r["id"]),version:String(r["desk_version"])}));
- mutation.mutate({action,ids:selected,...(note?{note,changes}:{})});
- }
+                        ) {
+                          const note = access?.newsroom
+                            ? window.prompt("Reason for this editorial decision")?.trim()
+                            : undefined;
+                          if (access?.newsroom && !note) return;
+                          const changes = rows.data?.rows
+                            .filter((r) => selected.includes(String(r["id"])))
+                            .map((r) => ({
+                              id: String(r["id"]),
+                              version: String(r["desk_version"]),
+                            }));
+                          mutation.mutate({
+                            action,
+                            ids: selected,
+                            ...(note ? { note, changes } : {}),
+                          });
+                        }
                       }}
                     >
                       Move to {articleStatusLabels[action]}
@@ -817,7 +827,7 @@ export function RecordsPage({
                                 params={{ id }}
                                 className="record-headline"
                                 title={label}
-                                lang={String(row["language"]??"hi")}
+                                lang={String(row["language"] ?? "hi")}
                               >
                                 {label}
                               </Link>
@@ -911,24 +921,37 @@ export function RecordsPage({
                         <div className="record-actions">
                           {table === "articles" && (
                             <>
-                              {access?.newsroom&&!inTrash&&<Link className="text-primary font-semibold text-xs" to="/admin/desk" search={{story:id}}>{String(row["language"]??"hi").toUpperCase()} · Review</Link>}
-                              {canEdit && (!access?.newsroom||(row["language"]==="hi"&&row["status"]==="draft"&&row["desk_stage"]==="draft"&&Number(row["revision"])>0)) && (
-                                <Button
-                                  variant="ghost"
-                                  className="px-2 text-primary text-xs"
-                                  onClick={() =>
-                                    setQuick({
-                                      id,
-                                      title: label,
-                                      version: String(row["desk_version"]??row["updated_at"]),
-                                      is_featured: Boolean(row["is_featured"]),
-                                      is_breaking: Boolean(row["is_breaking"]),
-                                    })
-                                  }
+                              {access?.newsroom && !inTrash && (
+                                <Link
+                                  className="text-primary font-semibold text-xs"
+                                  to="/admin/desk"
+                                  search={{ story: id }}
                                 >
-                                  Quick edit
-                                </Button>
+                                  {String(row["language"] ?? "hi").toUpperCase()} · Review
+                                </Link>
                               )}
+                              {canEdit &&
+                                (!access?.newsroom ||
+                                  (row["language"] === "hi" &&
+                                    row["status"] === "draft" &&
+                                    row["desk_stage"] === "draft" &&
+                                    Number(row["revision"]) > 0)) && (
+                                  <Button
+                                    variant="ghost"
+                                    className="px-2 text-primary text-xs"
+                                    onClick={() =>
+                                      setQuick({
+                                        id,
+                                        title: label,
+                                        version: String(row["desk_version"] ?? row["updated_at"]),
+                                        is_featured: Boolean(row["is_featured"]),
+                                        is_breaking: Boolean(row["is_breaking"]),
+                                      })
+                                    }
+                                  >
+                                    Quick edit
+                                  </Button>
+                                )}
                               {!inTrash && (
                                 <Button variant="ghost" size="icon" asChild>
                                   <Link

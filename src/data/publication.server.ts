@@ -37,8 +37,8 @@ export function publicDb() {
 export async function resolvePublishedId(id: string, legacy = false) {
   const db = publicDb();
   async function by(field: "id" | "article_number", value: string) {
-    const select=db.from("articles").select("slug,article_number");
-    const {data,error}=await (newsroomEnabled()?select:select.eq("language","hi"))
+    const select = db.from("articles").select("slug,article_number");
+    const { data, error } = await (newsroomEnabled() ? select : select.eq("language", "hi"))
       .eq("status", "published")
       .lte("published_at", new Date().toISOString())
       .eq(field, value)
@@ -63,6 +63,7 @@ export async function resolvePublishedId(id: string, legacy = false) {
 export async function readPublication(
   filter: {
     number?: number;
+    numbers?: number[];
     lang?: "hi" | "en" | undefined;
     author?: string | undefined;
     authorIds?: string[];
@@ -153,6 +154,7 @@ export async function readPublication(
       "published_at",
       new Date(Date.parse(filter.until + "T00:00:00+05:30") + 86400000).toISOString(),
     );
+  if (filter.numbers?.length) articleQuery = articleQuery.in("article_number", filter.numbers);
   if (filter.number) articleQuery = articleQuery.eq("article_number", filter.number);
   for (const field of ["country", "state", "district", "city"] as const)
     if (filter[field])
@@ -177,17 +179,38 @@ export async function readPublication(
       config: "simple",
       type: "plain",
     });
-  let ranked:{total:number;ids:string[]}|null=null;
- if(upgraded&&filter.sort==="relevance"&&filter.q?.trim()&&!isArticleNumber(filter.q.trim())){
- const location:Record<string,string>={};
- for(const key of ["country","state","district","city"] as const)if(filter[key])location[key]=placeKey(filter[key]);
- if(filter.coverage)location["coverage"]=filter.coverage;
- const order:{data:unknown;error:unknown}=await db.rpc("hj_rank" as never,{_q:filter.q.trim(),_lang:english?"en":"hi",_author:filter.author??null,_geo:location,_categories:category&&tree?.data?categoryDescendants(tree.data,category.id):null,_offset:from,_limit:pageSize,_from:filter.from?filter.from+"T00:00:00+05:30":null,_until:filter.until?new Date(Date.parse(filter.until+"T00:00:00+05:30")+86400000).toISOString():null} as never);
- if(order.error||!order.data)throw new Error("Search unavailable.");
- ranked=order.data as {total:number;ids:string[]};
- articleQuery=articleQuery.in("id",ranked.ids).range(0,pageSize-1);
- }
- const [initialArticles, breaking, settings, categories] = await Promise.all([
+  let ranked: { total: number; ids: string[] } | null = null;
+  if (
+    upgraded &&
+    filter.sort === "relevance" &&
+    filter.q?.trim() &&
+    !isArticleNumber(filter.q.trim())
+  ) {
+    const location: Record<string, string> = {};
+    for (const key of ["country", "state", "district", "city"] as const)
+      if (filter[key]) location[key] = placeKey(filter[key]);
+    if (filter.coverage) location["coverage"] = filter.coverage;
+    const order: { data: unknown; error: unknown } = await db.rpc(
+      "hj_rank" as never,
+      {
+        _q: filter.q.trim(),
+        _lang: english ? "en" : "hi",
+        _author: filter.author ?? null,
+        _geo: location,
+        _categories: category && tree?.data ? categoryDescendants(tree.data, category.id) : null,
+        _offset: from,
+        _limit: pageSize,
+        _from: filter.from ? filter.from + "T00:00:00+05:30" : null,
+        _until: filter.until
+          ? new Date(Date.parse(filter.until + "T00:00:00+05:30") + 86400000).toISOString()
+          : null,
+      } as never,
+    );
+    if (order.error || !order.data) throw new Error("Search unavailable.");
+    ranked = order.data as { total: number; ids: string[] };
+    articleQuery = articleQuery.in("id", ranked.ids).range(0, pageSize - 1);
+  }
+  const [initialArticles, breaking, settings, categories] = await Promise.all([
     articleQuery.returns<PublicationRow[]>(),
     home && !english
       ? db
@@ -215,8 +238,12 @@ export async function readPublication(
   }
   if (categories.error) throw new Error("श्रेणियाँ उपलब्ध नहीं हैं।");
   if (articles.error || breaking.error || settings.error) throw new Error("ख़बरें लोड नहीं हो सकीं।");
-  if(ranked){const order=ranked.ids;articles.count=ranked.total;articles.data.sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id))}
- const authorIds = [
+  if (ranked) {
+    const order = ranked.ids;
+    articles.count = ranked.total;
+    articles.data.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  }
+  const authorIds = [
     ...new Set(
       articles.data.flatMap((a) => [
         ...(a.author_id ? [a.author_id] : []),

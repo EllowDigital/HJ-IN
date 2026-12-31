@@ -9,7 +9,7 @@ import { SectionHeader } from "@/components/news/SectionHeader";
 import { TrendingList } from "@/components/news/TrendingList";
 import { formatDate, shortPlace, getByCategory, getTrending } from "@/data/news";
 import { publicationOptions, usePublication } from "@/data/publication";
-import { getPublishedArticle } from "@/data/publication.functions";
+import { getPublishedArticle, getRelatedStories } from "@/data/publication.functions";
 import { ArticleBody } from "@/components/news/ArticleBody";
 import { useEffect } from "react";
 import { ShareButton } from "@/components/news/ShareButton";
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/news/$slug")({
   loader: async ({ params, context }) => {
     const number = parseNewsSlug(params.slug);
     if (!number) throw notFound();
-    const [article] = await Promise.all([
+    const [article, home] = await Promise.all([
       context.queryClient.fetchQuery({
         queryKey: ["story", number],
         queryFn: () => getPublishedArticle({ data: { number } }),
@@ -40,7 +40,20 @@ export const Route = createFileRoute("/news/$slug")({
     const slug = canonicalSlug(article);
     if (slug !== params.slug)
       throw redirect({ to: "/news/$slug", params: { slug }, statusCode: 301 });
-    return { article };
+    // Selected links can point beyond the homepage's most recent stories.
+    const numbers = [...new Set(article.related ?? [])]
+      .filter(
+        (n) =>
+          n !== number &&
+          (article.language === "en" || !home.articles.some((a) => a.articleNumber === n)),
+      )
+      .slice(0, 10);
+    const selected = numbers.length
+      ? await getRelatedStories({
+          data: { numbers, lang: article.language === "en" ? "en" : "hi" },
+        }).catch(() => [])
+      : [];
+    return { article, selected };
   },
   head: ({ loaderData }) => {
     const a = loaderData?.article;
@@ -182,10 +195,10 @@ export const Route = createFileRoute("/news/$slug")({
 });
 
 function ArticlePage() {
-  const { article: a } = Route.useLoaderData();
+  const { article: a, selected } = Route.useLoaderData();
   const english = a.language === "en";
   const { articles: hindi } = usePublication();
-  const articles = english ? [] : hindi;
+  const articles = english ? selected : [...selected, ...hindi];
   const names = a.credits?.filter((c) => ["primary", "coauthor"].includes(c.kind)) ?? [];
   const team = a.credits?.filter((c) => !["primary", "coauthor"].includes(c.kind)) ?? [];
   const record = useServerFn(recordArticleView);
@@ -213,8 +226,8 @@ function ArticlePage() {
         aria-label="ख़बर का स्थान"
         className="mb-6 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
       >
-        <Link to="/" className="hover:text-primary">
-          होम
+        <Link to="/" search={english ? { lang: "en" } : {}} className="hover:text-primary">
+          {english ? "Home" : "होम"}
         </Link>
         <span aria-hidden>/</span>
         <CategoryLabel language={a.language} slug={a.category} />
@@ -386,7 +399,11 @@ function ArticlePage() {
           </Link>
           {related.length > 0 && (
             <section className="mt-12">
-              <SectionHeader title={"संबंधित ख़बरें"} slug={a.category} />
+              <SectionHeader
+                title={english ? "Related stories" : "संबंधित ख़बरें"}
+                english={english}
+                slug={a.category}
+              />
               <div className="grid gap-6 sm:grid-cols-3">
                 {related.map((r) => (
                   <NewsCard key={r.id} article={r} variant="compact" />

@@ -116,7 +116,7 @@ export function useSyncPreferences(
       queue = queue
         .then(async () => {
           const { saveChoice } = await import("@/lib/cms/desk.functions");
-          await saveChoice({ data: {...data, owner:staff} });
+          await saveChoice({ data: { ...data, owner: staff } });
         })
         .catch(async () => {
           const { toast } = await import("sonner");

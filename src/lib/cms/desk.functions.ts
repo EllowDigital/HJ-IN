@@ -32,7 +32,7 @@ export const saveChoice = createServerFn({ method: "POST" })
   )
   .handler(async ({ context, data }) => {
     await check(context);
-    const { owner,...preference } = data;
+    const { owner, ...preference } = data;
     if (owner !== context.userId) throw new Error("Staff session changed.");
     const { error } = await deskDb(await service())
       .from("hj_preferences")
@@ -209,35 +209,80 @@ export const deskStory = createServerFn({ method: "GET" })
       ),
       history: history.data,
       more: versions.data.length > 6,
-      versions: versions.data
-        .slice(0, 6)
-        .map((v) => ({
-          revision: v.revision,
-          date: v.saved_at,
-          actor: v.actor,
-          title: v.body.title,
-          text: extract(v.body.content),
-          summary: v.body.excerpt,
-          authors: v.body.credits?.map((c) => c.kind).join(", "),
-        })),
+      versions: versions.data.slice(0, 6).map((v) => ({
+        revision: v.revision,
+        date: v.saved_at,
+        actor: v.actor,
+        title: v.body.title,
+        text: extract(v.body.content),
+        summary: v.body.excerpt,
+        authors: v.body.credits?.map((c) => c.kind).join(", "),
+      })),
     };
   });
 
-export const stageCounts=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).handler(async({context})=>{
- await check(context);
- const {data,error}=await context.supabase.rpc("hj_stage_counts" as never,{} as never);
- if(error)throw new Error("Cannot load stage counts.");
- return z.record(z.string(),z.number()).parse(data);
-});
-export const diagnostics=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).validator(z.object({page:z.number().int().nonnegative().max(10000)})).handler(async({context,data})=>{
- const role=await check(context);
- if(!hasRight(role,"view_audit"))throw new Error("Administrator required.");
- const client=await service();
- const result=await deskDb(client).from("hj_events").select("id,actor,kind,details,created_at").in("kind",["permission","role","staff_login","staff_status","merge_author","save_author","queue_mail","mail_archive","mail_retry","mail_draft","mail_template","schedule_failed"]).order("created_at",{ascending:false}).range(data.page*20,data.page*20+20);
- if(result.error)throw new Error("Audit history unavailable.");
- const staff=await team(client);
- const names=new Map(staff.map(p=>[p.id,p.full_name]));
- const {mailReady,subscriptionsReady}=await import("./mail.server");
- return {more:result.data.length>20,rows:result.data.slice(0,20).map(e=>({id:e.id,actor:e.actor?names.get(e.actor)??e.actor:"System",date:e.created_at,kind:e.kind,details:Object.entries(e.details).map(([k,v])=>k+" "+(names.get(String(v))??String(v))).join(" · ")})),
- system:role==="super_admin"?{database:true,cloudinary:["CLOUDINARY_CLOUD_NAME","CLOUDINARY_API_KEY","CLOUDINARY_API_SECRET"].every(k=>!!process.env[k]),mail:mailReady(),newsletters:subscriptionsReady(),setup:process.env["ENABLE_FIRST_ADMIN_SETUP"]==="true"}:null};
-});
+export const stageCounts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await check(context);
+    const { data, error } = await context.supabase.rpc("hj_stage_counts" as never, {} as never);
+    if (error) throw new Error("Cannot load stage counts.");
+    return z.record(z.string(), z.number()).parse(data);
+  });
+export const diagnostics = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ page: z.number().int().nonnegative().max(10000) }))
+  .handler(async ({ context, data }) => {
+    const role = await check(context);
+    if (!hasRight(role, "view_audit")) throw new Error("Administrator required.");
+    const client = await service();
+    const result = await deskDb(client)
+      .from("hj_events")
+      .select("id,actor,kind,details,created_at")
+      .in("kind", [
+        "permission",
+        "role",
+        "staff_login",
+        "staff_status",
+        "merge_author",
+        "save_author",
+        "queue_mail",
+        "mail_archive",
+        "mail_retry",
+        "mail_draft",
+        "mail_template",
+        "schedule_failed",
+      ])
+      .order("created_at", { ascending: false })
+      .range(data.page * 20, data.page * 20 + 20);
+    if (result.error) throw new Error("Audit history unavailable.");
+    const staff = await team(client);
+    const names = new Map(staff.map((p) => [p.id, p.full_name]));
+    const { mailReady, subscriptionsReady } = await import("./mail.server");
+    return {
+      more: result.data.length > 20,
+      rows: result.data.slice(0, 20).map((e) => ({
+        id: e.id,
+        actor: e.actor ? (names.get(e.actor) ?? e.actor) : "System",
+        date: e.created_at,
+        kind: e.kind,
+        details: Object.entries(e.details)
+          .map(([k, v]) => k + " " + (names.get(String(v)) ?? String(v)))
+          .join(" · "),
+      })),
+      system:
+        role === "super_admin"
+          ? {
+              database: true,
+              cloudinary: [
+                "CLOUDINARY_CLOUD_NAME",
+                "CLOUDINARY_API_KEY",
+                "CLOUDINARY_API_SECRET",
+              ].every((k) => !!process.env[k]),
+              mail: mailReady(),
+              newsletters: subscriptionsReady(),
+              setup: process.env["ENABLE_FIRST_ADMIN_SETUP"] === "true",
+            }
+          : null,
+    };
+  });

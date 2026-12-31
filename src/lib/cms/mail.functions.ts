@@ -96,20 +96,18 @@ export const importSubscribers = createServerFn({ method: "POST" })
     let failures = 0;
     for (let i = 0; i < items.length; i += 5) {
       const results = await Promise.all(
-        items
-          .slice(i, i + 5)
-          .map((addr) =>
-            db.rpc(
-              "hj_subscribe" as never,
-              {
-                _email: addr,
-                _lang: data.lang,
-                _categories: [],
-                _slot: 0,
-                _actor: context.userId,
-              } as never,
-            ),
+        items.slice(i, i + 5).map((addr) =>
+          db.rpc(
+            "hj_subscribe" as never,
+            {
+              _email: addr,
+              _lang: data.lang,
+              _categories: [],
+              _slot: 0,
+              _actor: context.userId,
+            } as never,
           ),
+        ),
       );
       failures += results.filter((r) => r.error).length;
     }

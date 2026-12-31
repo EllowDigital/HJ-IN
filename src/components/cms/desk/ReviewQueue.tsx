@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { TableSkeleton } from "@/components/loading/Loaders";
 import { CMSPageHeader } from "../workspace/WorkspaceUI";
-import { deskList, deskStory, workflow,stageCounts } from "@/lib/cms/desk.functions";
+import { deskList, deskStory, workflow, stageCounts } from "@/lib/cms/desk.functions";
 import { type Stage, stages } from "@/lib/cms/desk";
 import { roleLabels, isReviewer, canAdminister } from "@/lib/cms/permissions";
 import { useWorkspacePreference } from "@/hooks/useWorkspacePreference";
@@ -36,8 +36,12 @@ export default function ReviewQueue({ compact = false }: { compact?: boolean }) 
     q,
     order,
   };
-  const counts=useQuery({queryKey:["desk","counts"],queryFn:()=>stageCounts(),enabled:compact});
- const result = useQuery({ queryKey: ["desk", data], queryFn: () => deskList({ data }) });
+  const counts = useQuery({
+    queryKey: ["desk", "counts"],
+    queryFn: () => stageCounts(),
+    enabled: compact,
+  });
+  const result = useQuery({ queryKey: ["desk", data], queryFn: () => deskList({ data }) });
   return (
     <section className="space-y-4 mb-6">
       <CMSPageHeader
@@ -49,8 +53,36 @@ export default function ReviewQueue({ compact = false }: { compact?: boolean }) 
             : "Assignments, deadlines and decisions"
         }
       />
-      {compact&&counts.data&&<div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">{(["draft","submitted","under_review","changes_requested","approved","scheduled"] as const).map(k=><button key={k} aria-pressed={stage===k} onClick={()=>{setStage(stage===k?"all":k);setPage(0);setQ("");setTerm("")}} className="cms-panel text-left p-3 hover:border-primary aria-pressed:ring-2 ring-primary"><span className="text-sm capitalize text-muted-foreground">{label(k)}</span><strong className="block text-xl">{counts.data[k]??0}</strong></button>)}</div>}
- <div className="cms-panel overflow-hidden">
+      {compact && counts.data && (
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+          {(
+            [
+              "draft",
+              "submitted",
+              "under_review",
+              "changes_requested",
+              "approved",
+              "scheduled",
+            ] as const
+          ).map((k) => (
+            <button
+              key={k}
+              aria-pressed={stage === k}
+              onClick={() => {
+                setStage(stage === k ? "all" : k);
+                setPage(0);
+                setQ("");
+                setTerm("");
+              }}
+              className="cms-panel text-left p-3 hover:border-primary aria-pressed:ring-2 ring-primary"
+            >
+              <span className="text-sm capitalize text-muted-foreground">{label(k)}</span>
+              <strong className="block text-xl">{counts.data[k] ?? 0}</strong>
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="cms-panel overflow-hidden">
         <form
           className="hj-tools"
           onSubmit={(e) => {
@@ -229,7 +261,8 @@ function Case({
         [
           "desk",
           "staff-access",
-          "cms-dashboard","directory",
+          "cms-dashboard",
+          "directory",
           "cms-records",
           "editorial-article",
           "story",
