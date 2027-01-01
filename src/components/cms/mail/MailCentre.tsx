@@ -1,4 +1,4 @@
-import {ServicePanel, ScheduleTools, ReceiptTools, DeliveryFilters} from "./DeliveryTools";
+import { ServicePanel, ScheduleTools, ReceiptTools, DeliveryFilters } from "./DeliveryTools";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Mail as MailIcon, Plus } from "lucide-react";
@@ -19,11 +19,26 @@ import {
   suppressedAddresses,
   importSubscribers,
 } from "@/lib/cms/mail.functions";
-import { addresses, campaignKinds, confirmationText, receiptTypes,receiptCopy, renderMail, type Mail } from "@/lib/cms/mail";
+import {
+  addresses,
+  campaignKinds,
+  confirmationText,
+  receiptTypes,
+  receiptCopy,
+  renderMail,
+  type Mail,
+} from "@/lib/cms/mail";
 import { Composer } from "./Composer";
-const clearFilters:NonNullable<Parameters<typeof mailbox>[0]["data"]["filters"]>={recipient:"",kind:"",status:"",from:"",until:"",template:""};
-function rate(count:number,denominator:number){
-  return denominator>0 ? (count*100/denominator).toFixed(1)+"%" : "—";
+const clearFilters: NonNullable<Parameters<typeof mailbox>[0]["data"]["filters"]> = {
+  recipient: "",
+  kind: "",
+  status: "",
+  from: "",
+  until: "",
+  template: "",
+};
+function rate(count: number, denominator: number) {
+  return denominator > 0 ? ((count * 100) / denominator).toFixed(1) + "%" : "—";
 }
 const folders = [
   "all",
@@ -48,8 +63,13 @@ export function MailCentre() {
   const q = useDebouncedValue(term, 300);
   const audience = folder === "subscribers" || folder === "suppression";
   const client = useQueryClient();
-  const [filters,filter]=useState(clearFilters);
-  const input = { page, ...(audience?{}:{filters}),q: audience ? "" : q, folder: audience ? ("all" as const) : folder };
+  const [filters, filter] = useState(clearFilters);
+  const input = {
+    page,
+    ...(audience ? {} : { filters }),
+    q: audience ? "" : q,
+    folder: audience ? ("all" as const) : folder,
+  };
   const box = useQuery({
     queryKey: ["mail", input],
     queryFn: () => mailbox({ data: input }),
@@ -112,7 +132,9 @@ export function MailCentre() {
               </div>
             ))}
           </div>
-          {box.data.provider && <ServicePanel provider={box.data.provider} enabled={box.data.ready}/>}
+          {box.data.provider && (
+            <ServicePanel provider={box.data.provider} enabled={box.data.ready} />
+          )}
           <div className="grid lg:grid-cols-[11rem_minmax(0,1fr)] gap-4">
             <nav
               aria-label="Mail folders"
@@ -158,7 +180,15 @@ export function MailCentre() {
                   Refresh
                 </Button>
               </div>
-              {!audience&&<DeliveryFilters filters={filters} update={v=>{filter(v);setPage(0)}}/>}
+              {!audience && (
+                <DeliveryFilters
+                  filters={filters}
+                  update={(v) => {
+                    filter(v);
+                    setPage(0);
+                  }}
+                />
+              )}
               {folder === "subscribers" ? (
                 <Subscribers
                   marketing={box.data.marketing}
@@ -263,7 +293,7 @@ function Message({
   close,
 }: {
   id: string;
-  sdk:boolean;
+  sdk: boolean;
   edit: (m: Mail) => void;
   close: () => void;
 }) {
@@ -328,14 +358,17 @@ function Message({
           </Button>
         )}
       </div>
-      {m.kind==="template"&&<small className="break-all">Template ID · {m.id}</small>}
-      <ScheduleTools message={m} sdk={sdk} close={close}/>
+      {m.kind === "template" && <small className="break-all">Template ID · {m.id}</small>}
+      <ScheduleTools message={m} sdk={sdk} close={close} />
       <MessagePreview key={id} message={m} />
       {total > 0 && (
         <section className="rounded-md bg-secondary p-3 text-sm space-y-1">
           <strong>Delivery report</strong>
-          <p>Confirmed delivery · {rate(stats.delivered,total)} of all recipients</p>
-          <p>Observed opens · {rate(stats.opens,total)} · Clicks · {rate(stats.clicks,total)} of all recipients</p>
+          <p>Confirmed delivery · {rate(stats.delivered, total)} of all recipients</p>
+          <p>
+            Observed opens · {rate(stats.opens, total)} · Clicks · {rate(stats.clicks, total)} of
+            all recipients
+          </p>
           <p>
             {stats.delivered} delivered · {stats.failed} failed, bounced or complained
           </p>
@@ -368,25 +401,27 @@ function Message({
                 : "Preview or copy"}
           </Button>
         )}
-        {m.state !== "archived" && !(m.send_at && Date.parse(m.send_at)>Date.now() && m.state==="queued") && (
-          <Button
-            disabled={operation.isPending}
-            variant="outline"
-            onClick={() => {
-              if (window.confirm("Archive this message and stop unclaimed deliveries?"))
-                operation.mutate({ action: "archive", id });
-            }}
-          >
-            Archive
-          </Button>
-        )}
+        {m.state !== "archived" &&
+          !(m.send_at && Date.parse(m.send_at) > Date.now() && m.state === "queued") && (
+            <Button
+              disabled={operation.isPending}
+              variant="outline"
+              onClick={() => {
+                if (window.confirm("Archive this message and stop unclaimed deliveries?"))
+                  operation.mutate({ action: "archive", id });
+              }}
+            >
+              Archive
+            </Button>
+          )}
       </div>
       {rows.map((d) => (
         <div key={d.id} className="border-t py-3 text-sm break-words">
           <strong>{d.recipient}</strong> · {d.status} · {stamp(d.updated_at)}{" "}
-          <ReceiptTools job={d} message={m} sdk={sdk}/>
+          <ReceiptTools job={d} message={m} sdk={sdk} />
           {d.error && <p>{d.error}</p>}
           {d.status === "failed" &&
+            !m.provider_schedule &&
             !d.provider_id &&
             d.started_at &&
             Date.now() - Date.parse(d.started_at) < 22 * 3600000 &&
@@ -426,21 +461,23 @@ function MessagePreview({ message: m }: { message: Mail }) {
   const alert = m.kind === "notification";
   function markup() {
     try {
-      const key=receiptTypes.find(type=>"system" in m.content && m.content.system===type);
-      const copy=key?receiptCopy(key,m.lang):null;
+      const key = receiptTypes.find((type) => "system" in m.content && m.content.system === type);
+      const copy = key ? receiptCopy(key, m.lang) : null;
       return renderMail({
         lang: m.lang,
         preview: true,
         subject: copy?.subject ?? m.subject,
-        recipient: m.content.to?.[0] ?? "reader@example.invalid",
+        recipient: m.content.to?.[0] ?? "{{email}}",
         body: m.content.body,
         signature: m.content.signature,
         stories: lookup.data ?? [],
-        text: copy?.text ?? (confirm
-          ? confirmationText(m.lang)
-          : "text" in m.content && typeof m.content.text === "string"
-            ? m.content.text
-            : ""),
+        text:
+          copy?.text ??
+          (confirm
+            ? confirmationText(m.lang)
+            : "text" in m.content && typeof m.content.text === "string"
+              ? m.content.text
+              : ""),
         confirm,
         action: confirm || alert ? "#preview" : "",
         unsubscribe: campaignKinds.includes(m.kind) ? "#preview" : "",

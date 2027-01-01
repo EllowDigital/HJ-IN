@@ -143,7 +143,8 @@ export async function readPublication(
   if (!filter.number || !upgraded)
     articleQuery = articleQuery.eq("language", english && upgraded ? "en" : "hi");
   if (!upgraded && english) articleQuery = articleQuery.eq("article_number", -1);
-  if (!upgraded && (filter.author || filter.authorIds?.length)) articleQuery=articleQuery.in("author_id",filter.authorIds ?? [filter.author!]);
+  if (!upgraded && (filter.author || filter.authorIds?.length))
+    articleQuery = articleQuery.in("author_id", filter.authorIds ?? [filter.author!]);
   if (byAuthor)
     articleQuery = articleQuery.in(
       "matches_author.author_id",
@@ -387,7 +388,18 @@ export async function readPublication(
       a.language === "en" ? p?.name_en || p?.name_hi : p?.name_hi;
     const row: Article = {
       language: a.language === "en" ? "en" : "hi",
-      ...(!multi && filter.number && author?.slug ? {credits:[{slug:author.slug,name:localName(author)??"",photo:author.photo??"",kind:"primary"}]} : {}),
+      ...(!multi && filter.number && author?.slug
+        ? {
+            credits: [
+              {
+                slug: author.slug,
+                name: localName(author) ?? "",
+                photo: author.photo ?? "",
+                kind: "primary",
+              },
+            ],
+          }
+        : {}),
       ...(multi
         ? {
             credits: (a.article_authors ?? [])

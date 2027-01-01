@@ -73,7 +73,7 @@ function Profile() {
   return (
     <div lang={s.lang ?? "hi"} className="container-news py-8">
       <section className="grid sm:grid-cols-[auto_minmax(0,1fr)] gap-6 border-b-2 pb-6">
-        <AuthorPhoto name={a.name} photo={a.photo} size="size-32 text-4xl"/>
+        <AuthorPhoto name={a.name} photo={a.photo} size="size-32 text-4xl" />
         <div className="space-y-3 max-w-3xl break-words">
           <h1 className="text-3xl font-bold">
             {a.name}{" "}

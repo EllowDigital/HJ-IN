@@ -104,7 +104,9 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
     setResponseHeader("Cache-Control", "private, no-store");
     const bodyData = working?.body;
     let credited: Awaited<ReturnType<typeof bylineOptions>> = [];
-    const credits = working?.credits ?? (row.author_id ? [{id:row.author_id,kind:"primary" as const,visible:true}] : []);
+    const credits =
+      working?.credits ??
+      (row.author_id ? [{ id: row.author_id, kind: "primary" as const, visible: true }] : []);
     if (credits.length) {
       const db = working ? await service() : context.supabase;
       const names = await db

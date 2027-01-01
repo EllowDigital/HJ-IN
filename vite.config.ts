@@ -21,8 +21,15 @@ function isPlugin(plugin: PluginOption): plugin is Plugin {
 function mailClientAlias() {
   try {
     createRequire(import.meta.url).resolve("resend");
-    return [{ find: /^\.\/mail-client\.server$/, replacement: fileURLToPath(new URL("./src/lib/cms/resend-sdk.server.mjs", import.meta.url)) }];
-  } catch { return []; }
+    return [
+      {
+        find: /^\.\/mail-client\.server$/,
+        replacement: fileURLToPath(new URL("./src/lib/cms/resend-sdk.server.mjs", import.meta.url)),
+      },
+    ];
+  } catch {
+    return [];
+  }
 }
 const lovableConfig = defineLovableConfig({
   nitro: { preset: "netlify" },

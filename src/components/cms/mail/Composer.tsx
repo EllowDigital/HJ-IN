@@ -113,7 +113,7 @@ export function Composer({
         lang,
         subject,
         signature,
-        recipient: addresses(recipients.to)[0] ?? "reader@example.invalid",
+        recipient: addresses(recipients.to)[0] ?? "{{email}}",
         body: JSON.stringify(editor?.getJSON()),
         stories: previewStories.data ?? [],
         unsubscribe: kind === "direct" ? "" : "#preview",

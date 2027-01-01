@@ -216,9 +216,11 @@ begin
  select * into d from public.hj_deliveries where provider_id=_provider for update;
  -- Auth email and other traffic are intentionally absent from the newsroom log.
  if not found then return true;end if;
- update public.hj_deliveries set last_checked_at=clock_timestamp() where id=d.id;
+ update public.hj_deliveries set last_checked_at =clock_timestamp() where id=d.id;
  if exists(select from public.hj_mail_events where id=_id) then return true;end if;
  if d.provider_state='cancelled' then return true;end if;
+ if d.status in ('bounced','complained','skipped') and _event in ('email.bounced','email.complained','email.suppressed')
+   and not exists(select from unnest(case when cardinality(addresses)=0 then array[d.recipient] else addresses end) x where not exists(select from public.hj_suppression where email=x)) then return true;end if;
  select content into c from public.hj_mail where id=d.message_id;
  multiple=coalesce(jsonb_array_length(c->'to'),0)+coalesce(jsonb_array_length(c->'cc'),0)+coalesce(jsonb_array_length(c->'bcc'),0)>1;
  if multiple and cardinality(addresses)<>1 then addresses=array[''];end if;

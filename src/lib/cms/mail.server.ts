@@ -1,7 +1,14 @@
+import { limitedBody } from "../../../supabase/functions/_shared/limited-body";
 import { createHmac } from "node:crypto";
 import { sender } from "../../../supabase/functions/_shared/senders";
 import { authorizedWorker, equal, linkSecret } from "./mail-auth.server";
-import { sendEmail, ProviderError, sdkInstalled, providerDelivery, providerList } from "./resend.server";
+import {
+  sendEmail,
+  ProviderError,
+  sdkInstalled,
+  providerDelivery,
+  providerList,
+} from "./resend.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { absoluteSiteUrl } from "@/lib/site-url";
@@ -12,7 +19,10 @@ import {
   confirmationText,
   campaignKinds,
   mailContent,
-  renderMessage, receiptCopy, receiptTypes, storyDetails,
+  renderMessage,
+  receiptCopy,
+  receiptTypes,
+  storyDetails,
   variable,
   type Delivery,
   type Mail,
@@ -42,10 +52,15 @@ export function mailDb(db: NewsClient) {
 export function mailReady() {
   const env = process.env;
   // Respect an explicit pause on installations that already configured it.
-  return newsroomEnabled() && env["MAIL_ENABLED"]!=="false" && !!env["RESEND_API_KEY"]?.trim();
+  return newsroomEnabled() && env["MAIL_ENABLED"] !== "false" && !!env["RESEND_API_KEY"]?.trim();
 }
 export function subscriptionsReady() {
-  return mailReady() && process.env["NEWSLETTERS_ENABLED"]!=="false" && !!linkSecret() && linkSecret()!==process.env["MAIL_JOB_TOKEN"];
+  return (
+    mailReady() &&
+    process.env["NEWSLETTERS_ENABLED"] !== "false" &&
+    !!linkSecret() &&
+    linkSecret() !== process.env["MAIL_JOB_TOKEN"]
+  );
 }
 export function verifyWebhook(headers: Headers, body: string, secret: string, now = Date.now()) {
   const id = headers.get("svix-id"),
@@ -69,11 +84,9 @@ export function verifyWebhook(headers: Headers, body: string, secret: string, no
 export async function webhook(request: Request) {
   const secret = process.env["RESEND_WEBHOOK_SECRET"];
   if (!newsroomEnabled() || !secret) return new Response(null, { status: 503 });
-  if (Number(request.headers.get("content-length")) > 250000)
-    return new Response(null, { status: 413 });
-  const body = await request.text();
-  if (body.length > 250000 || !verifyWebhook(request.headers, body, secret))
-    return new Response(null, { status: 401 });
+  const body = await limitedBody(request, 250000);
+  if (body === null) return new Response(null, { status: 413 });
+  if (!verifyWebhook(request.headers, body, secret)) return new Response(null, { status: 401 });
   const event = z
     .object({
       type: z.string().max(80),
@@ -182,7 +195,13 @@ export async function eligible(db: NewsClient, numbers: number[], lang: string) 
   return numbers.map((n) => data.find((a) => a.article_number === n)!);
 }
 async function sendOne(db: NewsClient, job: Delivery, message: Mail) {
-  const system = z.object({system:z.enum(receiptTypes)}).safeParse(message.content);
+  if (message.provider_schedule && (!message.send_at || Date.parse(message.send_at) <= Date.now()))
+    return {
+      ok: false as const,
+      retry: false,
+      reason: "Schedule elapsed. Check provider history.",
+    };
+  const system = z.object({ system: z.enum(receiptTypes) }).safeParse(message.content);
   const special = system.success || ["confirmation", "notification"].includes(message.kind);
   const m = special ? null : mailContent.parse(message.content);
   const alert = message.kind === "notification",
@@ -191,30 +210,48 @@ async function sendOne(db: NewsClient, job: Delivery, message: Mail) {
   if ((marketing || confirm) && !subscriptionsReady()) throw new Error("Newsletters paused");
   const stories = await eligible(db, m?.articles ?? [], message.lang);
   const notice = z
-    .object({ text: z.string(), story: z.string().uuid().nullable(), event:z.string().uuid().optional(),kind:z.string().max(60).optional() })
+    .object({
+      text: z.string(),
+      story: z.string().uuid().nullable(),
+      event: z.string().uuid().optional(),
+      kind: z.string().max(60).optional(),
+    })
     .nullable()
     .parse(alert ? message.content : null);
   let { lang, subject } = message;
   let text = notice?.text ?? "";
-  let name:string | undefined;
-  let event=notice?.kind ?? subject.replace(/^Hindustan Janmat · /, "").replaceAll(" ", "_");
-  if(system.success){
-    event=system.data.system;
-    if(["suspension","removal","welcome","invitation_reminder"].includes(event)){
-      if(!message.actor) throw new Error("Missing staff member.");
-      const profile=await db.from("profiles").select("email,is_active").eq("id",message.actor).maybeSingle();
-      if(profile.error)throw new Error("Access check unavailable.");
-      const shouldBeActive=event==="welcome" || event==="invitation_reminder";
-      if(!profile.data || profile.data.is_active!==shouldBeActive || profile.data.email?.toLowerCase()!==job.recipient)return {ok:false as const,retry:false,reason:"Staff status changed"};
+  let name: string | undefined;
+  let event = notice?.kind ?? subject.replace(/^Hindustan Janmat · /, "").replaceAll(" ", "_");
+  if (system.success) {
+    event = system.data.system;
+    if (["suspension", "removal", "welcome", "invitation_reminder"].includes(event)) {
+      if (!message.actor) throw new Error("Missing staff member.");
+      const profile = await db
+        .from("profiles")
+        .select("email,is_active")
+        .eq("id", message.actor)
+        .maybeSingle();
+      if (profile.error) throw new Error("Access check unavailable.");
+      const shouldBeActive = event === "welcome" || event === "invitation_reminder";
+      if (
+        !profile.data ||
+        profile.data.is_active !== shouldBeActive ||
+        profile.data.email?.toLowerCase() !== job.recipient
+      )
+        return { ok: false as const, retry: false, reason: "Staff status changed" };
     }
-    if(event==="invitation_reminder"){
-      const pending=await db.rpc("hj_invitation_pending" as never,{_uid:message.actor} as never);
-      if(pending.error)throw new Error("Invitation status unavailable.");
-      if(!pending.data)return {ok:false as const,retry:false,reason:"Invitation no longer pending"};
+    if (event === "invitation_reminder") {
+      const pending = await db.rpc(
+        "hj_invitation_pending" as never,
+        { _uid: message.actor } as never,
+      );
+      if (pending.error) throw new Error("Invitation status unavailable.");
+      if (!pending.data)
+        return { ok: false as const, retry: false, reason: "Invitation no longer pending" };
     }
-    ({subject,text}=receiptCopy(system.data.system,lang));
+    ({ subject, text } = receiptCopy(system.data.system, lang));
   }
-  if(notice&&!message.actor)throw new Error("Missing staff member.");
+  if (notice && !message.actor) throw new Error("Missing staff member.");
   if (notice && message.actor) {
     const [preference, person] = await Promise.all([
       deskDb(db)
@@ -235,26 +272,48 @@ async function sendOne(db: NewsClient, job: Delivery, message: Mail) {
     if (person.data?.email?.toLowerCase() !== job.recipient)
       return { ok: false as const, retry: false, reason: "Staff recipient changed" };
     lang = preference.data?.value === "hi" ? "hi" : "en";
-    name=person.data?.full_name || undefined;
+    name = person.data?.full_name || undefined;
     ({ subject, text } = localizedNotice(event, text, lang));
     if (notice.story && notice.event) {
-      const details=await db.rpc("hj_mail_story" as never,{_message:message.id} as never) as unknown as {data:unknown;error:unknown};
-      if(details.error)throw new Error("Newsroom details unavailable.");
-      if(!details.data)return {ok:false as const,retry:false,reason:"Story access changed"};
-      const story = z.object({
-        number:z.number().positive(),headline:z.string(),category:z.string().nullable(),author:z.string().nullable(),editor:z.string().nullable(),feedback:z.string().nullable(),
-        at:z.string(), deadline:z.string().nullable(),release:z.string().nullable(),published:z.string().nullable()
-      }).parse(details.data);
-      subject+=" · #"+story.number;
-      text=storyDetails(story,lang);
+      const details = (await db.rpc(
+        "hj_mail_story" as never,
+        { _message: message.id } as never,
+      )) as unknown as { data: unknown; error: unknown };
+      if (details.error) throw new Error("Newsroom details unavailable.");
+      if (!details.data)
+        return { ok: false as const, retry: false, reason: "Story access changed" };
+      const story = z
+        .object({
+          number: z.number().positive(),
+          headline: z.string(),
+          category: z.string().nullable(),
+          author: z.string().nullable(),
+          editor: z.string().nullable(),
+          feedback: z.string().nullable(),
+          at: z.string(),
+          deadline: z.string().nullable(),
+          release: z.string().nullable(),
+          published: z.string().nullable(),
+        })
+        .parse(details.data);
+      subject += " · #" + story.number;
+      text = storyDetails(story, lang);
     }
   }
   const unsubscribe = marketing ? subscriptionLink("unsubscribe", job.subscriber!, job.cycle!) : "";
   const action = confirm
     ? subscriptionLink("confirm", job.subscriber!, job.cycle!)
-    : system.success && event==="welcome" ? absoluteSiteUrl("/admin/profile") : alert
-      ? absoluteSiteUrl(notice?.story ? "/admin/desk?story=" + notice.story : event==="contact" ? "/admin/contacts" : "/admin")
-      : "";
+    : system.success && event === "welcome"
+      ? absoluteSiteUrl("/admin/profile")
+      : alert
+        ? absoluteSiteUrl(
+            notice?.story
+              ? "/admin/desk?story=" + notice.story
+              : event === "contact"
+                ? "/admin/contacts"
+                : "/admin",
+          )
+        : "";
   const rendered = renderMessage({
     name,
     lang,
@@ -277,7 +336,8 @@ async function sendOne(db: NewsClient, job: Delivery, message: Mail) {
       .eq("status", "ready")
       .eq("resource_type", "image")
       .single();
-    if (asset.error || !validAttachment(asset.data)) return {ok:false as const,retry:false,reason:"Attachment unavailable or too large"};
+    if (asset.error || !validAttachment(asset.data))
+      return { ok: false as const, retry: false, reason: "Attachment unavailable or too large" };
     const path = await mediaDeliveryUrl(asset.data, 1280);
     attachments.push({
       path,
@@ -291,11 +351,15 @@ async function sendOne(db: NewsClient, job: Delivery, message: Mail) {
     });
   }
   const payload = {
-    from: sender(system.success ? "receipt" : message.kind, special ? event : "", Boolean(notice?.story)),
+    from: sender(
+      system.success ? "receipt" : message.kind,
+      special ? event : "",
+      Boolean(notice?.story),
+    ),
     to: marketing || !m ? [job.recipient] : m.to,
     subject: variable(subject, job.recipient),
     ...rendered,
-    ...(message.provider_schedule && message.send_at ? {scheduledAt: message.send_at}:{}),
+    ...(message.provider_schedule && message.send_at ? { scheduledAt: message.send_at } : {}),
     ...(m && !marketing && m.cc.length ? { cc: m.cc } : {}),
     ...(m && !marketing && m.bcc.length ? { bcc: m.bcc } : {}),
     ...(attachments.length ? { attachments } : {}),
@@ -309,25 +373,28 @@ async function sendOne(db: NewsClient, job: Delivery, message: Mail) {
       : {}),
   };
   try {
-    return {ok:true as const,id:await sendEmail(payload,job.id)};
-  }catch(e){
-    if(e instanceof ProviderError)return {ok:false as const,reason:"Provider HTTP "+e.status,retry:e.retry};
-    if(e instanceof z.ZodError)return {ok:false as const,reason:"Invalid message or receipt",retry:false};
+    return { ok: true as const, id: await sendEmail(payload, job.id) };
+  } catch (e) {
+    if (e instanceof ProviderError)
+      return { ok: false as const, reason: "Provider HTTP " + e.status, retry: e.retry };
+    if (e instanceof z.ZodError)
+      return { ok: false as const, reason: "Invalid message or receipt", retry: false };
     throw e;
   }
 }
-export function validAttachment(asset:{bytes:number|null;format:string|null}){
-  return !!asset.bytes && asset.bytes<=5*1024*1024 && /^(jpe?g|png|webp|avif)$/i.test(asset.format??"");
+export function validAttachment(asset: { bytes: number | null; format: string | null }) {
+  return (
+    !!asset.bytes &&
+    asset.bytes <= 5 * 1024 * 1024 &&
+    /^(jpe?g|png|webp|avif)$/i.test(asset.format ?? "")
+  );
 }
 export async function mailWorker(request: Request) {
-  if (
-    !mailReady() ||
-    !authorizedWorker(request)
-  )
-    return new Response(null, { status: 401 });
+  if (!mailReady() || !authorizedWorker(request)) return new Response(null, { status: 401 });
   const db = await service();
   const started = Date.now();
-  if(request.headers.get("authorization")?.startsWith("HJ ")) await db.rpc("hj_mail_reminders" as never,{} as never);
+  if (request.headers.get("authorization")?.startsWith("HJ "))
+    await db.rpc("hj_mail_reminders" as never, {} as never);
   let accepted = 0,
     attempted = 0;
   while (Date.now() - started < 6500 && attempted < 8) {
@@ -368,7 +435,14 @@ export async function mailWorker(request: Request) {
     }));
     const now = new Date().toISOString();
     const patch: Partial<Delivery> = result.ok
-      ? { provider_id: result.id, status: message.provider_schedule ? "pending" : "sent", error: null, ...(message.provider_schedule ? {provider_state:"scheduled",available_at:"infinity"}:{}) }
+      ? {
+          provider_id: result.id,
+          status: message.provider_schedule ? "pending" : "sent",
+          error: null,
+          ...(message.provider_schedule
+            ? { provider_state: "scheduled", available_at: "infinity" }
+            : {}),
+        }
       : {
           status: result.retry && job.attempts < 5 ? "pending" : "failed",
           error: result.reason,
@@ -386,50 +460,92 @@ export async function mailWorker(request: Request) {
     if (result.ok) accepted++;
     await new Promise((resolve) => setTimeout(resolve, 650));
   }
-  if(sdkInstalled && Date.now()-started<8000) await pollDeliveries(db).catch(()=>undefined);
+  if (sdkInstalled && Date.now() - started < 8000) await pollDeliveries(db).catch(() => undefined);
   return Response.json({ attempted, accepted }, { headers: { "Cache-Control": "no-store" } });
 }
 
-const eventNames = new Set(["scheduled","sent","delivered","delivery_delayed","failed","bounced","complained","opened","clicked","canceled","cancelled","suppressed"]);
+const eventNames = new Set([
+  "scheduled",
+  "sent",
+  "delivered",
+  "delivery_delayed",
+  "failed",
+  "bounced",
+  "complained",
+  "opened",
+  "clicked",
+  "canceled",
+  "cancelled",
+  "suppressed",
+]);
 type Status = Awaited<ReturnType<typeof providerDelivery>>;
-export async function syncDelivery(db:NewsClient,job:Pick<Delivery,"id"|"provider_id"|"message_id">,info?:Status){
-  if(!job.provider_id)throw new Error("No provider receipt.");
-  const recent = info ?? await providerDelivery(job.provider_id);
-  if(recent.id!==job.provider_id || !recent.last_event || !eventNames.has(recent.last_event))throw new Error("Delivery event unavailable.");
+export async function syncDelivery(
+  db: NewsClient,
+  job: Pick<Delivery, "id" | "provider_id" | "message_id">,
+  info?: Status,
+) {
+  if (!job.provider_id) throw new Error("No provider receipt.");
+  const recent = info ?? (await providerDelivery(job.provider_id));
+  if (recent.id !== job.provider_id || !recent.last_event || !eventNames.has(recent.last_event))
+    throw new Error("Delivery event unavailable.");
   // A last-event snapshot has no per-recipient bounce information. The SQL function
   // can identify a single recipient, but must never guess for a To/CC/BCC group.
-  const sync=await db.rpc("hj_provider_event" as never,{
-    _id:"poll/"+recent.id+"/"+recent.last_event,
-    _provider:recent.id,_event:"email."+recent.last_event,_to:[],
-  } as never);
-  if(sync.error || !sync.data) throw new Error("Could not update delivery.");
+  const sync = await db.rpc(
+    "hj_provider_event" as never,
+    {
+      _id: "poll/" + recent.id + "/" + recent.last_event,
+      _provider: recent.id,
+      _event: "email." + recent.last_event,
+      _to: [],
+    } as never,
+  );
+  if (sync.error || !sync.data) throw new Error("Could not update delivery.");
 }
-export async function pollDeliveries(db:NewsClient) {
-  const table=mailDb(db).from("hj_deliveries");
-  const jobs=await table.select("id,provider_id,message_id").in("status",["pending","sent","delivered"])
-    .not("provider_id","is",null).gte("updated_at",new Date(Date.now()-7*86400000).toISOString())
-    .order("last_checked_at",{nullsFirst:true}).limit(1);
-  const job=jobs.data?.[0];
-  if(job)await syncDelivery(db,job);
+export async function pollDeliveries(db: NewsClient) {
+  const table = mailDb(db).from("hj_deliveries");
+  const jobs = await table
+    .select("id,provider_id,message_id")
+    .in("status", ["pending", "sent", "delivered"])
+    .not("provider_id", "is", null)
+    .gte("updated_at", new Date(Date.now() - 7 * 86400000).toISOString())
+    .order("last_checked_at", { nullsFirst: true })
+    .limit(1);
+  const job = jobs.data?.[0];
+  if (job)
+    try {
+      await syncDelivery(db, job);
+    } catch {
+      // A stale or inaccessible provider ID must not starve the rest of the queue.
+      await mailDb(db)
+        .from("hj_deliveries")
+        .update({ last_checked_at: new Date().toISOString() })
+        .eq("id", job.id);
+    }
 }
-export async function syncRecent(db:NewsClient){
-  let after:string | undefined;
-  let total=0;
-  for(let page=0;page<3;page++){
-    const list=await providerList(after);
-    if(!list.data.length)break;
-    const jobs=await mailDb(db).from("hj_deliveries").select("id,provider_id,message_id").in("provider_id",list.data.map(item=>item.id));
-    if(jobs.error)throw new Error("Delivery receipts unavailable.");
+export async function syncRecent(db: NewsClient) {
+  let after: string | undefined;
+  let total = 0;
+  for (let page = 0; page < 3; page++) {
+    const list = await providerList(after);
+    if (!list.data.length) break;
+    const jobs = await mailDb(db)
+      .from("hj_deliveries")
+      .select("id,provider_id,message_id")
+      .in(
+        "provider_id",
+        list.data.map((item) => item.id),
+      );
+    if (jobs.error) throw new Error("Delivery receipts unavailable.");
     for (const job of jobs.data) {
-      const item=list.data.find(item=>item.id===job.provider_id);
-      if(item?.last_event && eventNames.has(item.last_event)){
-        await syncDelivery(db,job,item);
+      const item = list.data.find((item) => item.id === job.provider_id);
+      if (item?.last_event && eventNames.has(item.last_event)) {
+        await syncDelivery(db, job, item);
         total++;
       }
     }
-    if(!list.has_more)break;
-    after=list.data.at(-1)?.id;
-    await new Promise(resolve=>setTimeout(resolve,650));
+    if (!list.has_more) break;
+    after = list.data.at(-1)?.id;
+    await new Promise((resolve) => setTimeout(resolve, 650));
   }
   return total;
 }

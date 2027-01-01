@@ -9,12 +9,17 @@ export const senders = {
   system: "Hindustan Janmat <noreply@" + domain + ">",
 } as const;
 
-export function sender(kind:string, event = "", story = false) {
-  if (["security","suspension","restoration","deletion","removal","profile"].includes(event)) return senders.security;
-  if (event==="invitation_reminder")return senders.authentication;
-  if (event==="welcome")return senders.general;
-  if (story || ["daily","weekly","breaking","custom"].includes(kind)) return senders.editorial;
-  if (["confirmation","receipt","unsubscribe","system"].includes(kind)) return senders.system;
-  if (["direct","test"].includes(kind) || ["activation","announcement","role","permission","contact"].includes(event)) return senders.administration;
+export function sender(kind: string, event = "", story = false) {
+  if (["security", "suspension", "restoration", "deletion", "removal", "profile"].includes(event))
+    return senders.security;
+  if (event === "invitation_reminder") return senders.authentication;
+  if (event === "welcome") return senders.general;
+  if (story || ["daily", "weekly", "breaking", "custom"].includes(kind)) return senders.editorial;
+  if (["confirmation", "receipt", "unsubscribe", "system"].includes(kind)) return senders.system;
+  if (
+    ["direct", "test"].includes(kind) ||
+    ["activation", "announcement", "role", "permission", "contact"].includes(event)
+  )
+    return senders.administration;
   return senders.general;
 }

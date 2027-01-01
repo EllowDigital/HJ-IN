@@ -65,8 +65,8 @@ export type Delivery = {
   updated_at: string;
   available_at: string;
   provider_id: string | null;
-  provider_state?:string|null;
-  last_checked_at?:string|null;
+  provider_state?: string | null;
+  last_checked_at?: string | null;
   started_at: string | null;
 };
 export type Subscriber = {
@@ -109,7 +109,9 @@ export function richMail(value: string, recipient: string, plain = false) {
       marks?: { type: string; attrs?: { href?: string } }[];
     };
     if (node.type === "text" && typeof node.text === "string") {
-      let text = plain ? variable(node.text,recipient) : escapeText(variable(node.text, recipient));
+      let text = plain
+        ? variable(node.text, recipient)
+        : escapeText(variable(node.text, recipient));
       for (const mark of node.marks ?? []) {
         const tag = (
           { bold: "strong", italic: "em", underline: "u", strike: "s", code: "code" } as Record<
@@ -117,9 +119,12 @@ export function richMail(value: string, recipient: string, plain = false) {
             string
           >
         )[mark.type];
-        if (tag && typeof tag === "string") text = plain ? text : "<" + tag + ">" + text + "</" + tag + ">";
+        if (tag && typeof tag === "string")
+          text = plain ? text : "<" + tag + ">" + text + "</" + tag + ">";
         else if (mark.type === "link" && mark.attrs?.href?.startsWith("https://"))
-          text = plain ? text + " (" + new URL(mark.attrs.href).href + ")" : '<a href="' + escapeText(new URL(mark.attrs.href).href) + '">' + text + "</a>";
+          text = plain
+            ? text + " (" + new URL(mark.attrs.href).href + ")"
+            : '<a href="' + escapeText(new URL(mark.attrs.href).href) + '">' + text + "</a>";
         else throw new Error("Use only HTTPS links and supported formatting.");
       }
       return text;
@@ -153,17 +158,17 @@ export function richMail(value: string, recipient: string, plain = false) {
   return walk(tree, 0);
 }
 const alertTitles: Record<string, [string, string]> = {
-  schedule_failed:["Scheduled publication failed","तय समय पर प्रकाशन विफल हुआ"],
-  restore_trash:["Article restored","लेख वापस लाया गया"],
-  suspension: ["Staff access suspended","स्टाफ खाता निलंबित किया गया"],
-  restoration: ["Access restored","खाता बहाल हुआ"],
-  profile: ["Profile updated","प्रोफ़ाइल बदली गई"],
-  author: ["Author profile updated","लेखक की प्रोफ़ाइल बदली गई"],
-  contact: ["New reader enquiry","पाठक का नया संदेश"],
-  resubmit: ["Story resubmitted","लेख दोबारा जमा हुआ"],
-  correction: ["Correction published","सुधार प्रकाशित हुआ"],
-  deadline: ["Reporting deadline approaching","रिपोर्ट जमा करने का समय नज़दीक है"],
-  trash: ["Article moved to trash","लेख ट्रैश में भेजा गया"],
+  schedule_failed: ["Scheduled publication failed", "तय समय पर प्रकाशन विफल हुआ"],
+  restore_trash: ["Article restored", "लेख वापस लाया गया"],
+  suspension: ["Staff access suspended", "स्टाफ खाता निलंबित किया गया"],
+  restoration: ["Access restored", "खाता बहाल हुआ"],
+  profile: ["Profile updated", "प्रोफ़ाइल बदली गई"],
+  author: ["Author profile updated", "लेखक की प्रोफ़ाइल बदली गई"],
+  contact: ["New reader enquiry", "पाठक का नया संदेश"],
+  resubmit: ["Story resubmitted", "लेख दोबारा जमा हुआ"],
+  correction: ["Correction published", "सुधार प्रकाशित हुआ"],
+  deadline: ["Reporting deadline approaching", "रिपोर्ट जमा करने का समय नज़दीक है"],
+  trash: ["Article moved to trash", "लेख ट्रैश में भेजा गया"],
   role: ["Role changed", "भूमिका बदली गई"],
   permission: ["Permission changed", "अनुमति बदली गई"],
   activation: ["Staff access activated", "स्टाफ खाता सक्रिय हुआ"],
@@ -226,45 +231,139 @@ export function renderMessage(input: {
 }) {
   const title = variable(input.subject, input.recipient);
   const stories = input.stories ?? [];
-  const signature = variable(input.signature ?? "",input.recipient);
-  const link = (a:PickStory) => absoluteSiteUrl("/n/"+a.article_number);
-  const body = input.body ? richMail(input.body, input.recipient) : "<p>"+escapeText(input.text ?? "").replaceAll("\n","<br>")+"</p>";
-  const text = [input.body ? richMail(input.body,input.recipient,true).trim() : input.text,...stories.map(a=>a.title+"\n"+link(a)),signature].filter(Boolean).join("\n\n");
+  const signature = variable(input.signature ?? "", input.recipient);
+  const link = (a: PickStory) => absoluteSiteUrl("/n/" + a.article_number);
+  const body = input.body
+    ? richMail(input.body, input.recipient)
+    : "<p>" + escapeText(input.text ?? "").replaceAll("\n", "<br>") + "</p>";
+  const text = [
+    input.body ? richMail(input.body, input.recipient, true).trim() : input.text,
+    ...stories.map((a) => a.title + "\n" + link(a)),
+    signature,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   return emailLayout({
-    lang: input.lang,title,name:input.name,text,
-    htmlBody: body + stories.map(a => '<p style="border-top:1px solid #ddd;padding-top:14px"><a style="font-weight:bold;color:#ae1127" href="'+link(a)+'">'+escapeText(a.title)+'</a></p>').join("") + (signature ? '<p>'+escapeText(signature).replaceAll("\n","<br>")+'</p>' : ""),
-    action:input.action, label:input.confirm ? (input.lang==="hi" ? "पुष्टि करें" : "Confirm preferences") : input.label,
-    unsubscribe:input.unsubscribe, preview:input.preview
+    lang: input.lang,
+    title,
+    name: input.name,
+    text,
+    htmlBody:
+      body +
+      stories
+        .map(
+          (a) =>
+            '<p style="border-top:1px solid #ddd;padding-top:14px"><a style="font-weight:bold;color:#ae1127" href="' +
+            link(a) +
+            '">' +
+            escapeText(a.title) +
+            "</a></p>",
+        )
+        .join("") +
+      (signature ? "<p>" + escapeText(signature).replaceAll("\n", "<br>") + "</p>" : ""),
+    action: input.action,
+    label: input.confirm ? (input.lang === "hi" ? "पुष्टि करें" : "Confirm preferences") : input.label,
+    unsubscribe: input.unsubscribe,
+    preview: input.preview,
   });
 }
-export function renderMail(input:Parameters<typeof renderMessage>[0]){
+export function renderMail(input: Parameters<typeof renderMessage>[0]) {
   return renderMessage(input).html;
 }
 
-export const receiptTypes = ["contact_receipt","unsubscribe","suspension","removal","welcome","invitation_reminder"] as const;
-export function receiptCopy(key:typeof receiptTypes[number],lang:"hi"|"en"){
-  const hi=lang==="hi";
-  const [subject,text]={
-    welcome:hi?["न्यूज़रूम में आपका स्वागत है","आपने अपना आमंत्रण स्वीकार कर लिया है। अपनी प्रोफ़ाइल और सूचना प्राथमिकताएँ जाँचें।"]:["Welcome to the newsroom","Your invitation has been accepted. Check your profile and notification preferences when you sign in."],
-    invitation_reminder:hi?["न्यूज़रूम का आमंत्रण लंबित है","अपने मूल आमंत्रण का उपयोग करें। यदि लिंक की समय सीमा समाप्त हो गई है तो प्रशासक से संपर्क करें।"]:["Your newsroom invitation is pending","Please use the link in your original invitation. If it has expired, contact your administrator for assistance."],
-    removal:hi?["न्यूज़रूम की भूमिका हटाई गई","आपकी स्टाफ भूमिका हटा दी गई है। आपके प्रकाशित लेखों के क्रेडिट सुरक्षित हैं।"]:["Newsroom access removed","Your staff assignment was removed. Your published bylines are preserved."],
-    contact_receipt:hi ? ["आपका संदेश मिला","आपका संदेश हिन्दुस्तान जनमत की टीम को मिल गया है। यह संदेश प्राप्ति की सूचना है।"] : ["Message received","The Hindustan Janmat team has received your enquiry. Thank you for contacting us."],
-    unsubscribe:hi ? ["सदस्यता समाप्त हुई","इस पते पर अब हमारे न्यूज़लेटर नहीं भेजे जाएँगे।"] : ["Unsubscribed","You have been removed from Hindustan Janmat newsletters."],
-    suspension:hi ? ["स्टाफ खाते का एक्सेस रोका गया","आपका न्यूज़रूम एक्सेस रोक दिया गया है। जानकारी के लिए प्रशासक से संपर्क करें।"] : ["Newsroom access suspended","Your newsroom access was suspended. Contact your administrator for details."],
+export const receiptTypes = [
+  "contact_receipt",
+  "unsubscribe",
+  "suspension",
+  "removal",
+  "welcome",
+  "invitation_reminder",
+] as const;
+export function receiptCopy(key: (typeof receiptTypes)[number], lang: "hi" | "en") {
+  const hi = lang === "hi";
+  const [subject, text] = {
+    welcome: hi
+      ? [
+          "न्यूज़रूम में आपका स्वागत है",
+          "आपने अपना आमंत्रण स्वीकार कर लिया है। अपनी प्रोफ़ाइल और सूचना प्राथमिकताएँ जाँचें।",
+        ]
+      : [
+          "Welcome to the newsroom",
+          "Your invitation has been accepted. Check your profile and notification preferences when you sign in.",
+        ],
+    invitation_reminder: hi
+      ? [
+          "न्यूज़रूम का आमंत्रण लंबित है",
+          "अपने मूल आमंत्रण का उपयोग करें। यदि लिंक की समय सीमा समाप्त हो गई है तो प्रशासक से संपर्क करें।",
+        ]
+      : [
+          "Your newsroom invitation is pending",
+          "Please use the link in your original invitation. If it has expired, contact your administrator for assistance.",
+        ],
+    removal: hi
+      ? ["न्यूज़रूम की भूमिका हटाई गई", "आपकी स्टाफ भूमिका हटा दी गई है। आपके प्रकाशित लेखों के क्रेडिट सुरक्षित हैं।"]
+      : [
+          "Newsroom access removed",
+          "Your staff assignment was removed. Your published bylines are preserved.",
+        ],
+    contact_receipt: hi
+      ? ["आपका संदेश मिला", "आपका संदेश हिन्दुस्तान जनमत की टीम को मिल गया है। यह संदेश प्राप्ति की सूचना है।"]
+      : [
+          "Message received",
+          "The Hindustan Janmat team has received your enquiry. Thank you for contacting us.",
+        ],
+    unsubscribe: hi
+      ? ["सदस्यता समाप्त हुई", "इस पते पर अब हमारे न्यूज़लेटर नहीं भेजे जाएँगे।"]
+      : ["Unsubscribed", "You have been removed from Hindustan Janmat newsletters."],
+    suspension: hi
+      ? [
+          "स्टाफ खाते का एक्सेस रोका गया",
+          "आपका न्यूज़रूम एक्सेस रोक दिया गया है। जानकारी के लिए प्रशासक से संपर्क करें।",
+        ]
+      : [
+          "Newsroom access suspended",
+          "Your newsroom access was suspended. Contact your administrator for details.",
+        ],
   }[key];
-  return {subject:subject!,text:text!};
+  return { subject: subject!, text: text! };
 }
-export function storyDetails(detail: {number:number; headline:string;category?:string|null; author?:string|null;editor?:string|null; feedback?:string|null;at?:string|null;deadline?:string|null;release?:string|null;published?:string|null;},lang:"hi"|"en") {
-  const hi=lang==="hi";
-  const time=(s:string) => new Date(s).toLocaleString(hi?"hi-IN":"en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+" IST";
+export function storyDetails(
+  detail: {
+    number: number;
+    headline: string;
+    category?: string | null;
+    author?: string | null;
+    editor?: string | null;
+    feedback?: string | null;
+    at?: string | null;
+    deadline?: string | null;
+    release?: string | null;
+    published?: string | null;
+  },
+  lang: "hi" | "en",
+) {
+  const hi = lang === "hi";
+  const time = (s: string) =>
+    new Date(s).toLocaleString(hi ? "hi-IN" : "en-IN", {
+      timeZone: "Asia/Kolkata",
+      dateStyle: "medium",
+      timeStyle: "short",
+    }) + " IST";
   return [
-    "#"+detail.number+" · "+detail.headline,
-    detail.category,detail.author && (hi?"लेखक · ":"By · ")+detail.author,
-    detail.editor && (hi?"संपादक · ":"Editor · ")+detail.editor,
-    detail.at && (hi?"समय · ":"Event · ")+time(detail.at),
-    detail.deadline && (hi?"समय सीमा · ":"Deadline · ")+time(detail.deadline),
-    detail.release && (hi?"निर्धारित प्रकाशन · ":"Scheduled · ")+time(detail.release),
-    detail.published && (hi?"प्रकाशन · ":"Published · ")+time(detail.published)+"\n"+absoluteSiteUrl("/n/"+detail.number),
-    detail.feedback && (hi?"संपादकीय प्रतिक्रिया · ":"Feedback · ")+detail.feedback,
-  ].filter(Boolean).join("\n");
+    "#" + detail.number + " · " + detail.headline,
+    detail.category,
+    detail.author && (hi ? "लेखक · " : "By · ") + detail.author,
+    detail.editor && (hi ? "संपादक · " : "Editor · ") + detail.editor,
+    detail.at && (hi ? "समय · " : "Event · ") + time(detail.at),
+    detail.deadline && (hi ? "समय सीमा · " : "Deadline · ") + time(detail.deadline),
+    detail.release && (hi ? "निर्धारित प्रकाशन · " : "Scheduled · ") + time(detail.release),
+    detail.published &&
+      (hi ? "प्रकाशन · " : "Published · ") +
+        time(detail.published) +
+        "\n" +
+        absoluteSiteUrl("/n/" + detail.number),
+    detail.feedback && (hi ? "संपादकीय प्रतिक्रिया · " : "Feedback · ") + detail.feedback,
+  ]
+    .filter(Boolean)
+    .join("\n");
 }

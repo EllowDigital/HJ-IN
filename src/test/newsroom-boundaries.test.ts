@@ -7,7 +7,12 @@ import {
   consentHistory,
   subscriberList,
   suppressedAddresses,
-  mailbox, mailHealth, deliveryAction, scheduleMail, writeMail, mailOperation,
+  mailbox,
+  mailHealth,
+  deliveryAction,
+  scheduleMail,
+  writeMail,
+  mailOperation,
 } from "@/lib/cms/mail.functions";
 import { authorContributions } from "@/lib/cms/people.functions";
 const service = vi.hoisted(() => vi.fn());
@@ -86,7 +91,12 @@ describe("Newsroom authorization boundaries", () => {
         subscriberList,
         suppressedAddresses,
         consentHistory,
-        mailbox, mailHealth, deliveryAction, scheduleMail, writeMail, mailOperation,
+        mailbox,
+        mailHealth,
+        deliveryAction,
+        scheduleMail,
+        writeMail,
+        mailOperation,
       ]) {
         await expect(invoke(handler, context, { q: "", page: 0 })).rejects.toThrow("permission");
       }

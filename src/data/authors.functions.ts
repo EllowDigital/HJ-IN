@@ -14,7 +14,7 @@ export const authorPage = createServerFn({ method: "GET" })
     }),
   )
   .handler(async ({ data }) => {
-    const expanded=newsroomEnabled();
+    const expanded = newsroomEnabled();
     const db = publicDb();
     type PublicAuthor = {
       id: string;
@@ -33,7 +33,8 @@ export const authorPage = createServerFn({ method: "GET" })
       db
         .from("authors")
         .select(
-          "id,slug,name_hi,name_en,designation,bio_hi,bio_en,avatar_media_id" + (expanded ? ",verified,public_profile,merged_into" : ""),
+          "id,slug,name_hi,name_en,designation,bio_hi,bio_en,avatar_media_id" +
+            (expanded ? ",verified,public_profile,merged_into" : ""),
         )
         .eq(field, value)
         .returns<PublicAuthor[]>()
@@ -43,10 +44,12 @@ export const authorPage = createServerFn({ method: "GET" })
     if (result.error) throw new Error("Author unavailable.");
     const author = result.data;
     if (!author) return null;
-    const aliases = expanded ? await db
-      .from("authors")
-      .select("id")
-      .eq("merged_into" as never, author.id) : {data:[],error:null};
+    const aliases = expanded
+      ? await db
+          .from("authors")
+          .select("id")
+          .eq("merged_into" as never, author.id)
+      : { data: [], error: null };
     if (aliases.error) throw new Error("Cannot load bylines.");
     const [[portrait], feed] = await Promise.all([
       withPhotos(db, [author]),

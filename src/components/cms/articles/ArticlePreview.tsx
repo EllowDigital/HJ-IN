@@ -67,7 +67,7 @@ export function ArticlePreview({ id }: { id: string }) {
             const name = a.language === "en" ? person.name_en || person.name_hi : person.name_hi;
             return (
               <span key={c.id} className="inline-flex items-center gap-2 text-sm">
-                <AuthorPhoto name={name} photo={person.photo} size="size-8"/>
+                <AuthorPhoto name={name} photo={person.photo} size="size-8" />
                 {name} · {c.kind}
               </span>
             );

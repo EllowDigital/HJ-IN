@@ -273,8 +273,8 @@ function AuthorEditor({
       close();
       toast.success("Author saved.");
       await Promise.all(
-        ["directory", "article-options", "story", "published-news", "cms-media", "article"].map((k) =>
-          cache.invalidateQueries({ queryKey: [k] }),
+        ["directory", "article-options", "story", "published-news", "cms-media", "article"].map(
+          (k) => cache.invalidateQueries({ queryKey: [k] }),
         ),
       );
     },
