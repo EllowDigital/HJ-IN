@@ -45,14 +45,15 @@ export const saveChoice = createServerFn({ method: "POST" })
   });
 export const notices = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ page: z.number().int().nonnegative() }))
+  .validator(z.object({ page: z.number().int().nonnegative().max(100000),unread:z.boolean().optional() }))
   .handler(async ({ context, data }) => {
     await check(context);
-    const result = await deskDb(context.supabase)
+    let query = deskDb(context.supabase)
       .from("hj_notifications")
       .select("*")
-      .eq("user_id", context.userId)
-      .order("created_at", { ascending: false })
+      .eq("user_id", context.userId);
+    if(data.unread) query=query.is("read_at",null);
+    const result=await query.order("created_at", { ascending: false }).order("id",{ascending:false})
       .range(data.page * 20, data.page * 20 + 20);
     if (result.error) throw new Error("Notifications unavailable.");
     return { rows: result.data.slice(0, 20), more: result.data.length > 20 };

@@ -191,6 +191,10 @@ export const Route = createFileRoute("/news/$slug")({
   component: ArticlePage,
 });
 
+function CreditPhoto({name,photo}:{name:string;photo?:string|null}){
+ return photo?<img alt="" loading="lazy" width={36} height={36} className="size-9 shrink-0 rounded-full object-cover" src={photo}/>:<span aria-hidden className="grid place-items-center rounded-full size-9 shrink-0 bg-secondary">{name[0]}</span>;
+}
+const hindiCredits:Record<string,string>={contributor:"सहयोग",reporting:"रिपोर्टिंग",editorial:"संपादन",photo:"फोटो",video:"वीडियो",agency:"एजेंसी",translation:"अनुवाद"};
 function ArticlePage() {
   const { article: a, selected } = Route.useLoaderData();
   const english = a.language === "en";
@@ -277,19 +281,7 @@ function ArticlePage() {
                     search={english ? { lang: "en" } : {}}
                     className="inline-flex items-center gap-2 font-semibold text-primary hover:underline"
                   >
-                    {c.photo ? (
-                      <img
-                        src={c.photo}
-                        alt=""
-                        width={36}
-                        height={36}
-                        className="size-9 rounded-full object-cover"
-                      />
-                    ) : (
-                      <span className="grid place-items-center rounded-full size-9 bg-secondary">
-                        {c.name[0]}
-                      </span>
-                    )}
+                    <CreditPhoto name={c.name} photo={c.photo}/>
                     {c.name}
                   </Link>
                 </span>
@@ -367,15 +359,15 @@ function ArticlePage() {
             </p>
           )}
           {team.map((c) => (
-            <p key={c.slug} className="text-sm mt-2 capitalize">
-              {c.kind} ·{" "}
+            <p key={c.slug} className="flex flex-wrap gap-2 items-center text-sm mt-2 capitalize">
+              {english?c.kind:hindiCredits[c.kind]??c.kind} ·{" "}
               <Link
                 to="/author/$slug"
                 params={{ slug: c.slug }}
                 search={english ? { lang: "en" } : {}}
-                className="underline"
+                className="inline-flex items-center gap-2 underline"
               >
-                {c.name}
+                <CreditPhoto name={c.name} photo={c.photo}/>{c.name}
               </Link>
             </p>
           ))}
