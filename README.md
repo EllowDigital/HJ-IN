@@ -41,17 +41,17 @@ npm run dev
 
 ## Developer commands
 
-| Command                          | Purpose                                                                 |
-| :------------------------------- | :---------------------------------------------------------------------- |
-| `npm run test -- --maxWorkers=2` | Regression tests                                                        |
-| `npm run lint`                   | Lint checks                                                             |
-| `npm run typecheck`              | Type checking                                                           |
-| `npm run test:newsroom`          | In-memory SQL migration and policy tests                                |
-| `npm run seo:generate` | Regenerate XML review copies from the configured anonymous publication view |
-| `npm run test:build`             | Offline Netlify route and client bundle checks after a production build |
-| `npm run format`                 | Format source                                                           |
-| `npm run build`                  | Production build                                                        |
-| `npm run preview`                | Preview build                                                           |
+| Command                          | Purpose                                                                     |
+| :------------------------------- | :-------------------------------------------------------------------------- |
+| `npm run test -- --maxWorkers=2` | Regression tests                                                            |
+| `npm run lint`                   | Lint checks                                                                 |
+| `npm run typecheck`              | Type checking                                                               |
+| `npm run test:newsroom`          | In-memory SQL migration and policy tests                                    |
+| `npm run seo:generate`           | Regenerate XML review copies from the configured anonymous publication view |
+| `npm run test:build`             | Offline Netlify route and client bundle checks after a production build     |
+| `npm run format`                 | Format source                                                               |
+| `npm run build`                  | Production build                                                            |
+| `npm run preview`                | Preview build                                                               |
 
 Lovable manages editor preview builds automatically. Review [package.json](package.json) for current scripts. The verification commands use the committed npm lockfile and include local development dependencies. Run `npm run test:build -- <build-directory>` when the Netlify build is in a separate copy. These local checks do not need production credentials. See [verification scope and pending work](docs/releases/README.md#verification).
 
@@ -72,14 +72,14 @@ Lovable manages editor preview builds automatically. Review [package.json](packa
 
 ## Configuration and operations
 
-| Guide | Use it for |
-| --- | --- |
-| [Newsroom](docs/newsroom.md) | Editing, credits, author photos, Cloudinary verification, missing files and restoration |
-| [Staff and Auth](docs/staff-auth.md) | First setup, invitations, account protection, password reset and MFA |
-| [Hosting and search](docs/netlify-deployment.md) | Netlify, routes, social images, XML generation, SEO and maintenance |
-| [Newsroom release](docs/releases/README.md) | Role matrix, SQL order, audit, tests, pending work and recovery |
-| [Email and photographs](docs/releases/author-photos-and-email.md) | Provider setup, delivery checks, templates and photo workflows |
-| [Database baseline](docs/supabase-newsroom-release.md) and [access controls](docs/newsroom-controls-release.md) | Recorded SQL used by the isolated database rehearsal |
+| Guide                                                                                                           | Use it for                                                                              |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| [Newsroom](docs/newsroom.md)                                                                                    | Editing, credits, author photos, Cloudinary verification, missing files and restoration |
+| [Staff and Auth](docs/staff-auth.md)                                                                            | First setup, invitations, account protection, password reset and MFA                    |
+| [Hosting and search](docs/netlify-deployment.md)                                                                | Netlify, routes, social images, XML generation, SEO and maintenance                     |
+| [Newsroom release](docs/releases/README.md)                                                                     | Role matrix, SQL order, audit, tests, pending work and recovery                         |
+| [Email and photographs](docs/releases/author-photos-and-email.md)                                               | Provider setup, delivery checks, templates and photo workflows                          |
+| [Database baseline](docs/supabase-newsroom-release.md) and [access controls](docs/newsroom-controls-release.md) | Recorded SQL used by the isolated database rehearsal                                    |
 
 Public URLs use `/news/<slug>-<number>`. The short and historical paths remain valid. The public server reads only published records with anonymous Supabase access. XML routes regenerate from those records on demand. Never deploy a static sitemap snapshot or a catch-all SPA rewrite over the server.
 
