@@ -27,7 +27,9 @@ async function requestGroup(rows: Row[]): Promise<Group> {
     warning,
   });
   if (Date.now() < retryAfter) return fail(throttled);
+  retryAfter = 0;
   try {
+    const deadline = AbortSignal.timeout(15000);
     const { base, headers } = provider(rows[0]!);
     const url = new URL(base + "/by_asset_ids");
     for (const row of rows) url.searchParams.append("asset_ids[]", row.cloudinary_asset_id);
@@ -58,18 +60,22 @@ async function requestGroup(rows: Row[]): Promise<Group> {
     // immutable ID and delivery path, with at most two concurrent lookups.
     const results: Result[] = [];
     let cursor = 0;
+    async function read(response: Response) {
+      if (response.status === 420 || response.status === 429) retryAfter = Date.now() + 60_000;
+      return providerResponse(response);
+    }
     async function worker() {
       while (cursor < rows.length) {
         const row = rows[cursor++]!;
         try {
-          const target = provider(row);
-          const value =
-            found.get(row.cloudinary_asset_id) ?? (await providerResponse(await target.read()));
+          if (Date.now() < retryAfter || deadline.aborted) throw new Error("Scan paused");
+          const target = provider(row, deadline);
+          const value = found.get(row.cloudinary_asset_id) ?? (await read(await target.read()));
           if (value)
             results.push(
               sameIdentity(row, value) ? result(row, "present") : result(row, "failed", mismatch),
             );
-          else if (await providerResponse(await target.byPublicId()))
+          else if (await read(await target.byPublicId()))
             results.push(
               result(
                 row,
@@ -84,7 +90,10 @@ async function requestGroup(rows: Row[]): Promise<Group> {
       }
     }
     await Promise.all([worker(), worker()]);
-    return { results, warning: "" };
+    return {
+      results,
+      warning: Date.now() < retryAfter ? throttled : deadline.aborted ? unavailable : "",
+    };
   } catch {
     return fail(unavailable);
   }

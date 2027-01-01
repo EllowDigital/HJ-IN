@@ -436,8 +436,8 @@ export function MediaLibrary({
       if (reconciled)
         toast.success("Already absent from Cloudinary. Library records removed: " + reconciled);
       if (absent) toast.message("Already removed from the library: " + absent);
-      const deleted=chosen.length-failures.length-reconciled-absent;
-      if(deleted>0)toast.success(deleted===1?"File deleted.":deleted+" files deleted.");
+      const deleted = chosen.length - failures.length - reconciled - absent;
+      if (deleted > 0) toast.success(deleted === 1 ? "File deleted." : deleted + " files deleted.");
     } finally {
       lock.current = false;
       setPending(false);
@@ -529,7 +529,7 @@ export function MediaLibrary({
             type="button"
             variant="ghost"
             size={missing && !a.inUse ? "sm" : "icon"}
-            className={missing&&!a.inUse?"asset-delete asset-orphan":"asset-delete"}
+            className={missing && !a.inUse ? "asset-delete asset-orphan" : "asset-delete"}
             disabled={busy || !removable(a)}
             title={
               a.inUse
@@ -553,7 +553,9 @@ export function MediaLibrary({
           scan.replacementReady && (
             <Button
               type="button"
-              variant="outline" size="sm" className="asset-swap"
+              variant="outline"
+              size="sm"
+              className="asset-swap"
               disabled={busy || !canReplace}
               title={restore}
               aria-label={restore}
@@ -597,7 +599,11 @@ export function MediaLibrary({
           <img
             loading="lazy"
             decoding="async"
-            className={mode === "grid" ? "absolute inset-0 size-full object-cover" : "size-full object-contain"}
+            className={
+              mode === "grid"
+                ? "absolute inset-0 size-full object-cover"
+                : "size-full object-contain"
+            }
             src={a.url}
             onError={() => failed(a.id)}
             alt={a.alt_text_hi ?? ""}

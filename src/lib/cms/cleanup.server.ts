@@ -11,7 +11,7 @@ export type Identity = {
 };
 export class CleanupIssue extends Error {}
 
-export function provider(asset: Identity) {
+export function provider(asset: Identity, deadline?: AbortSignal) {
   const { cloud, key, secret } = cloudinaryConfig();
   const id = asset.cloudinary_asset_id;
   if (
@@ -26,7 +26,9 @@ export function provider(asset: Identity) {
       headers,
       redirect: "error",
       cache: "no-store",
-      signal: AbortSignal.timeout(6000),
+      signal: deadline
+        ? AbortSignal.any([deadline, AbortSignal.timeout(6000)])
+        : AbortSignal.timeout(6000),
     });
   const read = () => get(id);
   const byPublicId = () =>
@@ -53,14 +55,15 @@ export function sameIdentity(asset: Identity, found: Record<string, unknown>) {
 }
 
 export async function providerResponse(
-  response: Response,allowEmpty=false,
+  response: Response,
+  allowEmpty = false,
 ): Promise<Record<string, unknown> | null> {
   if (response.status === 404) {
     const body = await response.text();
     if (
-      (!body&&allowEmpty) ||
+      (!body && allowEmpty) ||
       /(?:resource|asset|image|video|public id)[^\n]*(?:not found|does not exist)|^not found[.: ]*$/i.test(
-        (body?JSON.parse(body)?.error?.message:"") ?? "",
+        (body ? JSON.parse(body)?.error?.message : "") ?? "",
       )
     )
       return null;
@@ -73,7 +76,7 @@ export async function providerResponse(
   return found;
 }
 export async function verifyProvider(asset: Identity) {
-  const found = await providerResponse(await provider(asset).read(),true);
+  const found = await providerResponse(await provider(asset).read(), true);
   if (!found) return "missing";
   if (!sameIdentity(asset, found))
     throw new CleanupIssue(

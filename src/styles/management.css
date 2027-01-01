@@ -127,7 +127,11 @@
 }
 .media-library .asset-actions .asset-swap,
 .media-library .asset-actions .asset-orphan {
-  white-space:normal;height:auto;padding-inline:0.5rem;gap:0.3rem;font-size:0.8rem;
+  white-space: normal;
+  height: auto;
+  padding-inline: 0.5rem;
+  gap: 0.3rem;
+  font-size: 0.8rem;
 }
 .asset-card .asset-actions .asset-swap {
   grid-column: 1/-1;
@@ -226,21 +230,21 @@
   justify-content: space-evenly;
   padding: 0.3rem 0.55rem 0.55rem;
 }
-.asset-card .asset-actions:has(.asset-swap){
-  display:grid;
-  grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:0.15rem;
+.asset-card .asset-actions:has(.asset-swap) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.15rem;
 }
-.asset-card .asset-actions:has(.asset-orphan){
-  grid-template-columns:repeat(3,minmax(0,1fr)) auto;
+.asset-card .asset-actions:has(.asset-orphan) {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
 }
-.asset-card .asset-actions button[aria-label]{
-  width:100%;
-  min-width:0;
+.asset-card .asset-actions:has(.asset-swap) button[aria-label] {
+  width: 100%;
+  min-width: 0;
 }
 .asset-card .asset-actions button.asset-orphan {
-  font-size:0.75rem;
-  padding-inline:0.2rem;
+  font-size: 0.75rem;
+  padding-inline: 0.2rem;
 }
 .asset-actions button[aria-label] {
   color: #4c5c73;
@@ -349,12 +353,16 @@
   }
 }
 @container library (21rem <= width < 30rem) {
-  .media-library .asset-card .asset-actions:has(.asset-swap){
-    grid-template-columns:repeat(4,minmax(0,1fr));
-    padding-inline:0.35rem;
+  .media-library .asset-card .asset-actions:has(.asset-swap) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding-inline: 0.35rem;
   }
-  .media-library .asset-card .asset-actions button[aria-label] { min-width:0; }
-  .asset-card .asset-orphan span { display:none; }
+  .media-library .asset-card .asset-actions button[aria-label] {
+    min-width: 0;
+  }
+  .asset-card .asset-orphan span {
+    display: none;
+  }
 }
 @container library (23rem <= width < 30rem) {
   .asset-card .asset-actions {

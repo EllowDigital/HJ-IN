@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { authorizeUpload, finalizeUpload } from "@/lib/cms/media.functions";
+import {
+  authorizeUpload,
+  finalizeUpload,
+  verifyMediaBatch,
+  replaceMediaImage,
+  deleteMedia,
+} from "@/lib/cms/media.functions";
 import { cloudinarySignature } from "@/lib/cms/cloudinary.server";
 import { uploadGuard, uploadPresets } from "@/lib/cms/media";
 
@@ -180,6 +186,24 @@ describe("signed media workflow", () => {
       id: "saved-id",
     });
     expect(calls.api).toHaveBeenCalledTimes(2);
+  });
+  it("requires active administrator authorization for forced scans, replacements and deletions", async () => {
+    calls.staff.mockRejectedValue(new Error("Admin required"));
+    const id = "cb045e6a-f731-4231-9ed9-7a32d6b464ff";
+    const form = new FormData();
+    form.set("id", id);
+    form.set("version", "1");
+    form.set("confirmed", "yes");
+    form.set("mode", "replace");
+    form.set("file", new File(["jpeg"], "upload.jpg", { type: "image/jpeg" }));
+    await expect(replaceMediaImage({ data: form })).rejects.toThrow(/Admin/);
+    await expect(
+      deleteMedia({ data: { id, confirmed: true, missingOnly: true, version: 1 } }),
+    ).rejects.toThrow(/Admin/);
+    await expect(verifyMediaBatch({ data: { after: null, force: true } })).rejects.toThrow(/Admin/);
+    expect(calls.staff.mock.calls.map((call) => call[2])).toEqual([true, true, true]);
+    expect(calls.rpc).not.toHaveBeenCalled();
+    expect(calls.api).not.toHaveBeenCalled();
   });
   it("denies non-staff before provider access", async () => {
     calls.staff.mockRejectedValueOnce(new Error("Staff required"));

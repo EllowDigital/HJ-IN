@@ -48,7 +48,14 @@ for (const doc of ["supabase-newsroom-release", "newsroom-controls-release"]) {
   for (const [i, block] of blocks.entries()) await run(doc + i, block.split("```")[0]);
 }
 await run("Legacy media cleanup", read("scripts/fixtures/media.sql"), true);
-console.log("Baseline and legacy media cleanup passed");
+await run(
+  "Standalone image changes with legacy controls",
+  read("docs/releases/13_media_replacement.sql") +
+    "\n" +
+    read("scripts/fixtures/image-replacement.sql"),
+  true,
+);
+console.log("Baseline, legacy cleanup and standalone image replacement passed");
 const releases = readdirSync("docs/releases")
   .filter((f) => f.endsWith(".sql"))
   .sort();

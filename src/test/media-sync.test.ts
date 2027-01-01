@@ -179,6 +179,25 @@ describe("Cloudinary inventory checks", () => {
     ]);
     expect(request).toHaveBeenCalledTimes(2);
   });
+  it("treats empty verification errors as failed and pauses when the provider limits requests", async () => {
+    request
+      .mockResolvedValueOnce(Response.json({ resources: [] }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }));
+    expect((await inspectBatch([row], true)).results[0]?.status).toBe("failed");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      request.mockResolvedValueOnce(new Response(null, { status: 420 }));
+      const limited = await inspectBatch([row], true);
+      expect(limited.warning).toMatch(/rate limit/i);
+      expect((await inspectBatch([row], true)).results[0]?.status).toBe("failed");
+      expect(request).toHaveBeenCalledTimes(3);
+      vi.setSystemTime(new Date(Date.now() + 61000));
+      request.mockResolvedValueOnce(Response.json({ resources: [current] }));
+      expect((await inspectBatch([row], true)).results[0]?.status).toBe("present");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("deletes an orphan through a version-bound transaction without a Cloudinary DELETE", async () => {
     const { db, rpc } = inventory();
     rpc.mockReset().mockResolvedValue({ data: current.asset_id, error: null });
