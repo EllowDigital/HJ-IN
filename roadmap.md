@@ -1,3 +1,9 @@
+# Public edition design and loading
+
+- [x] Refine the public masthead, responsive lead and supporting stories, section layouts, article reading, search and contact presentation while preserving news and sharing links.
+- [x] Use bundled Hindi fonts and responsive signed Cloudinary images; avoid loading staff authentication and search controls on the initial public page.
+- [x] 208 regression tests passed; build and Netlify output succeeded; navigation, search, real articles, loaded images and contact presentation checked at 320, 390, 768 and 1280px without page or console errors.
+
 # Uploaded CMS fixes and enhancements
 
 - [x] Fix offset publication timestamps when updating articles; keep concurrency tokens unchanged, add friendly validation and repeated-save protection. Regression tests cover editor updates, schedules and offset dates.

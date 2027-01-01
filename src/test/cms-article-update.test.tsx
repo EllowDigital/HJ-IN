@@ -22,10 +22,12 @@ vi.mock("@/lib/cms/articles.functions", () => ({
   getEditorialArticle: calls.get,
   articleOptions: calls.options,
   articleHistory: vi.fn(),
+  findBylines: vi.fn(async () => ({ authors: [], more: false })),
   changeArticleTrash: calls.trash,
 }));
 vi.mock("@/lib/cms/access.functions", () => ({ getStaffAccess: calls.access }));
 vi.mock("@/lib/cms/seo-ai.functions", () => ({ suggestSeo: vi.fn() }));
+vi.mock("@/lib/cms/desk.functions", () => ({ editorFeedback: vi.fn() }));
 vi.mock("@/components/cms/media/MediaPicker", () => ({ MediaPicker: () => null }));
 vi.mock("@/components/cms/articles/RichEditor", () => ({ RichEditor: () => null }));
 
@@ -45,7 +47,9 @@ const article = {
   featured_media_id: null,
   social_media_id: null,
   published_at: "2026-12-25T10:57:00.682+00:00",
-  content: { blocks: [{ type: "paragraph", content: [{ type: "text", text: "यह पूरी खबर है।" }] }] },
+  content: {
+    blocks: [{ type: "paragraph", content: [{ type: "text", text: "यह पूरी खबर है।" }] }],
+  },
 };
 let client: QueryClient;
 beforeEach(() => {

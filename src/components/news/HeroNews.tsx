@@ -19,6 +19,7 @@ export function HeroNews({
   const split = wide && Boolean(lead.image);
   return (
     <article
+      lang={lead.language ?? "hi"}
       className={cn("min-w-0", split && "grid gap-6 md:grid-cols-2 md:items-center", className)}
     >
       {lead.image && (
