@@ -273,7 +273,7 @@ function AuthorEditor({
       close();
       toast.success("Author saved.");
       await Promise.all(
-        ["directory", "article-options", "story", "published-news"].map((k) =>
+        ["directory", "article-options", "story", "published-news", "cms-media", "article"].map((k) =>
           cache.invalidateQueries({ queryKey: [k] }),
         ),
       );
@@ -349,6 +349,15 @@ function AuthorEditor({
           ) : (
             <>
               <div className="grid sm:grid-cols-2 gap-3">
+                <AuthorPhotoField
+                  name={a.name_hi}
+                  photo={photo}
+                  value={a.avatar_media_id}
+                  onChange={(m) => {
+                    setPhoto(m?.url ?? null);
+                    set({ ...a, avatar_media_id: m?.id ?? null });
+                  }}
+                />
                 {(["name_hi", "name_en", "slug", "designation"] as const).map((k, i) => (
                   <label key={k}>
                     {["Hindi name", "English name", "Profile slug", "Designation"][i]}
@@ -429,15 +438,7 @@ function AuthorEditor({
                     />
                   </label>
                 ))}
-                <AuthorPhotoField
-                  name={a.name_hi}
-                  photo={photo}
-                  value={a.avatar_media_id}
-                  onChange={(m) => {
-                    setPhoto(m?.url ?? null);
-                    set({ ...a, avatar_media_id: m?.id ?? null });
-                  }}
-                />
+
                 {(["bio_hi", "bio_en"] as const).map((k) => (
                   <label key={k}>
                     Biography · {k === "bio_hi" ? "Hindi" : "English"}

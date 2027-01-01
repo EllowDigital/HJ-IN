@@ -232,7 +232,7 @@ async function sendOne(db: NewsClient, job: Delivery, message: Mail) {
     name=person.data?.full_name || undefined;
     ({ subject, text } = localizedNotice(event, text, lang));
     if (notice.story && notice.event) {
-      const details=await db.rpc("hj_mail_story" as never,{_message:message.id} as never);
+      const details=await db.rpc("hj_mail_story" as never,{_message:message.id} as never) as unknown as {data:unknown;error:unknown};
       if(details.error)throw new Error("Newsroom details unavailable.");
       if(!details.data)return {ok:false as const,retry:false,reason:"Story access changed"};
       const story = z.object({

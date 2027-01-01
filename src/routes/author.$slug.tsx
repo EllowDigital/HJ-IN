@@ -1,3 +1,4 @@
+import { AuthorPhoto } from "@/components/news/AuthorPhoto";
 import { createFileRoute, notFound, Link, redirect } from "@tanstack/react-router";
 import { authorPage } from "@/data/authors.functions";
 import { publicPageHeaders } from "@/lib/public-cache";
@@ -72,19 +73,7 @@ function Profile() {
   return (
     <div lang={s.lang ?? "hi"} className="container-news py-8">
       <section className="grid sm:grid-cols-[auto_minmax(0,1fr)] gap-6 border-b-2 pb-6">
-        {a.photo ? (
-          <img
-            src={a.photo}
-            alt=""
-            width="124"
-            height="124"
-            className="size-32 object-cover rounded-full"
-          />
-        ) : (
-          <span className="size-24 grid place-items-center bg-secondary rounded-full text-4xl">
-            {a.name[0]}
-          </span>
-        )}
+        <AuthorPhoto name={a.name} photo={a.photo} size="size-32 text-4xl"/>
         <div className="space-y-3 max-w-3xl break-words">
           <h1 className="text-3xl font-bold">
             {a.name}{" "}

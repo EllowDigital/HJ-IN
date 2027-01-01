@@ -116,7 +116,7 @@ export function Composer({
         recipient: addresses(recipients.to)[0] ?? "reader@example.invalid",
         body: JSON.stringify(editor?.getJSON()),
         stories: previewStories.data ?? [],
-        unsubscribe: kind === "direct" ? "" : "#unsubscribe-preview",
+        unsubscribe: kind === "direct" ? "" : "#preview",
       });
     } catch {
       return "Check links and formatting.";

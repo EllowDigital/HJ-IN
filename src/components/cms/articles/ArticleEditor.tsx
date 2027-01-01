@@ -433,7 +433,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     );
   const data = options.data;
   const authorOptions = [...picked, ...(loaded.data?.credited ?? []), ...data.authors];
-  const selectedAuthor = data.authors.find(
+  const selectedAuthor = authorOptions.find(
     (item) => item.id === (assigns || id ? author : own?.id),
   );
   const context = { title, number };
@@ -1132,6 +1132,9 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           <DialogTitle lang={language} className="pr-8 text-3xl">
             {title || "Preview"}
           </DialogTitle>
+          {!newsroom && selectedAuthor && <div className="inline-flex items-center gap-2 text-sm">
+            <AuthorPhoto name={selectedAuthor.name_hi} photo={selectedAuthor.photo} size="size-8"/>{selectedAuthor.name_hi}
+          </div>}
           {newsroom && (
             <div className="flex flex-wrap gap-3 text-sm">
               {bylines
@@ -1140,9 +1143,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                   const a = authorOptions.find((row) => row.id === c.id);
                   return (
                     <span key={c.id} className="inline-flex gap-2 items-center">
-                      {a?.photo && (
-                        <img src={a.photo} alt="" className="size-8 rounded-full object-cover" />
-                      )}
+                      <AuthorPhoto name={(language==="en" ? a?.name_en : null) || a?.name_hi || ""} photo={a?.photo} size="size-8"/>
                       {language === "en" ? a?.name_en || a?.name_hi : a?.name_hi} · {c.kind}
                     </span>
                   );

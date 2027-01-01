@@ -104,14 +104,15 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
     setResponseHeader("Cache-Control", "private, no-store");
     const bodyData = working?.body;
     let credited: Awaited<ReturnType<typeof bylineOptions>> = [];
-    if (working?.credits.length) {
-      const db = await service();
+    const credits = working?.credits ?? (row.author_id ? [{id:row.author_id,kind:"primary" as const,visible:true}] : []);
+    if (credits.length) {
+      const db = working ? await service() : context.supabase;
       const names = await db
         .from("authors")
         .select(bylineFields)
         .in(
           "id",
-          working.credits.map((c) => c.id),
+          credits.map((c) => c.id),
         );
       if (names.error) throw new Error("Could not load story credits.");
       credited = await bylineOptions(db, names.data, context.userId);
@@ -202,7 +203,7 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
           }
         : null,
       stage: working?.task.stage ?? null,
-      credits: working?.credits ?? [],
+      credits,
       editorial: bodyData?.editorial ?? blankEditorial,
       article: { ...article, content: { ...body, blocks: withImageSources(blocks, urls) } as Json },
       videoId,

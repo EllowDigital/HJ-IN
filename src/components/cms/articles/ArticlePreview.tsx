@@ -1,3 +1,4 @@
+import { AuthorPhoto } from "@/components/news/AuthorPhoto";
 import { ArticleStatusBadge } from "@/components/cms/workspace/WorkspaceUI";
 import { Button } from "@/components/ui/button";
 import { Pencil, LockKeyhole } from "lucide-react";
@@ -66,16 +67,7 @@ export function ArticlePreview({ id }: { id: string }) {
             const name = a.language === "en" ? person.name_en || person.name_hi : person.name_hi;
             return (
               <span key={c.id} className="inline-flex items-center gap-2 text-sm">
-                {person.photo ? (
-                  <img src={person.photo} alt="" className="size-8 rounded-full object-cover" />
-                ) : (
-                  <span
-                    aria-hidden
-                    className="grid size-8 place-items-center rounded-full bg-secondary"
-                  >
-                    {name[0]}
-                  </span>
-                )}
+                <AuthorPhoto name={name} photo={person.photo} size="size-8"/>
                 {name} · {c.kind}
               </span>
             );
