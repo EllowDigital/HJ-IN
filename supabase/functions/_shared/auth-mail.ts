@@ -61,7 +61,7 @@ export function authMessages(event:HookEvent, projectURL:string, preference?:str
       text=hi?"अगर आपने यह बदलाव नहीं किया है तो तुरंत अपने खाते की सुरक्षा जाँचें और प्रशासक से संपर्क करें।":"If you did not make this change, secure your account and contact an administrator immediately.";
     }else if(kind==="reauthentication"){
       if(!data.token||!/^\d{4,12}$/.test(data.token))throw new Error("Missing verification code.");
-      text=(hi?"आपका सत्यापन कोड है ":"Your verification code is ")+data.token+(hi?"। यह कोड साझा न करें।":" . Never share this code.");
+      text=(hi?"आपका सत्यापन कोड है ":"Your verification code is ")+data.token+(hi?"। यह कोड साझा न करें।":". Never share this code.");
     }else{
       const url=new URL("/auth/v1/verify",projectURL);
       if (url.protocol!=="https:"||url.username||url.password||!hash||!/^[\w-]{16,512}$/.test(hash))throw new Error("Invalid verification link.");

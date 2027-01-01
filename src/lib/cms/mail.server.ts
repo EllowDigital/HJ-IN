@@ -200,11 +200,17 @@ async function sendOne(db: NewsClient, job: Delivery, message: Mail) {
   let event=notice?.kind ?? subject.replace(/^Hindustan Janmat · /, "").replaceAll(" ", "_");
   if(system.success){
     event=system.data.system;
-    if(event==="suspension"){
+    if(["suspension","removal","welcome","invitation_reminder"].includes(event)){
       if(!message.actor) throw new Error("Missing staff member.");
       const profile=await db.from("profiles").select("email,is_active").eq("id",message.actor).maybeSingle();
       if(profile.error)throw new Error("Access check unavailable.");
-      if(!profile.data || profile.data.is_active || profile.data.email?.toLowerCase()!==job.recipient)return {ok:false as const,retry:false,reason:"Staff status changed"};
+      const shouldBeActive=event==="welcome" || event==="invitation_reminder";
+      if(!profile.data || profile.data.is_active!==shouldBeActive || profile.data.email?.toLowerCase()!==job.recipient)return {ok:false as const,retry:false,reason:"Staff status changed"};
+    }
+    if(event==="invitation_reminder"){
+      const pending=await db.rpc("hj_invitation_pending" as never,{_uid:message.actor} as never);
+      if(pending.error)throw new Error("Invitation status unavailable.");
+      if(!pending.data)return {ok:false as const,retry:false,reason:"Invitation no longer pending"};
     }
     ({subject,text}=receiptCopy(system.data.system,lang));
   }
@@ -246,7 +252,7 @@ async function sendOne(db: NewsClient, job: Delivery, message: Mail) {
   const unsubscribe = marketing ? subscriptionLink("unsubscribe", job.subscriber!, job.cycle!) : "";
   const action = confirm
     ? subscriptionLink("confirm", job.subscriber!, job.cycle!)
-    : alert
+    : system.success && event==="welcome" ? absoluteSiteUrl("/admin/profile") : alert
       ? absoluteSiteUrl(notice?.story ? "/admin/desk?story=" + notice.story : event==="contact" ? "/admin/contacts" : "/admin")
       : "";
   const rendered = renderMessage({
@@ -285,7 +291,7 @@ async function sendOne(db: NewsClient, job: Delivery, message: Mail) {
     });
   }
   const payload = {
-    from: sender(system.success ? (event==="suspension"?"notification":"receipt") : message.kind, special ? event : "", Boolean(notice?.story)),
+    from: sender(system.success ? "receipt" : message.kind, special ? event : "", Boolean(notice?.story)),
     to: marketing || !m ? [job.recipient] : m.to,
     subject: variable(subject, job.recipient),
     ...rendered,

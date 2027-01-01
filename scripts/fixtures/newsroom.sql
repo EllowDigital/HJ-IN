@@ -157,13 +157,17 @@ begin
  perform public.hj_trash(founder,linked,(select updated_at from public.articles where id=linked),true);
  if not exists(select from public.articles where id=linked and status='draft' and trashed_at is null) then raise exception 'Restore failed';end if;
 
+ -- Exercise automated notifications with real approval transitions and opt-in.
+ insert into public.hj_preferences(user_id,page,choice,value) values(guest,'/admin/profile','mail','on'),(guest,'/admin/profile','language','hi'),(manager,'/admin/profile','mail','on');
  -- A contributor works on the assigned edition and cannot impersonate its original byline.
  select jsonb_build_object('id',linked,'expected_updated_at',updated_at) into result from public.hj_desk where article_id=linked;
  begin perform public.hj_story(guest,'save',second||result||jsonb_build_object('author_id',other));raise exception 'Assigned byline replaced';exception when insufficient_privilege then null;end;
  result=public.hj_story(guest,'submit',second||result);
  result=public.hj_story(manager,'review',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));
  result=public.hj_story(manager,'changes',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at','note','Check attribution'));
+ if not exists(select from public.hj_mail m where actor=guest and lang='hi' and content->>'kind'='changes' and public.hj_mail_story(m.id)->>'feedback'='Check attribution') then raise exception 'Missing correction context';end if;
  result=public.hj_story(guest,'submit',second||jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at','title','Attribution confirmed'));
+ if not exists(select from public.hj_mail where actor=manager and content->>'kind'='resubmit') then raise exception 'Missing resubmission';end if;
  if result->>'stage'<>'resubmitted' then raise exception 'Lost correction cycle';end if;
  result=public.hj_story(manager,'review',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));
  result=public.hj_story(manager,'check',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));
@@ -176,6 +180,12 @@ begin
  result=public.hj_story(guest,'restore',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at','revision',1));
  if (select body->>'title' from public.hj_versions where article_id=linked order by revision desc limit 1)<>'English edition' then raise exception 'Revision restore failed';end if;
 
+ if not exists(select from public.hj_mail where actor=guest and content->>'kind'='approve') or exists(select from public.hj_mail where content->>'kind' in ('save','note','lock','unlock')) then raise exception 'Wrong event notification';end if;
+ update public.hj_desk set deadline=now()+interval '12 hours' where article_id=linked;
+ if public.hj_mail_reminders()<>1 or public.hj_mail_reminders()<>0 then raise exception 'Duplicate deadline reminder';end if;
+ if exists(select from public.hj_mail where content::text like '%Check attribution%') then raise exception 'Editorial note copied into logs';end if;
+ -- Local fixture only. Consume non-newsletter jobs before the consent queue test.
+ update public.hj_deliveries set status='skipped' where status='pending' and message_id in (select id from public.hj_mail where kind='notification');
  reset role;
 
 end$$;

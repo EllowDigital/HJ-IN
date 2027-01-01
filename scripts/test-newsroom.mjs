@@ -26,7 +26,7 @@ create schema auth; create schema extensions;create schema cron;
 grant usage on schema auth,extensions to anon,authenticated,service_role;
 alter default privileges in schema public grant all on tables to service_role;
 alter default privileges in schema public grant all on sequences to service_role;
-create table auth.users(id uuid primary key,email text,invited_at timestamptz);
+create table auth.users(id uuid primary key,email text,invited_at timestamptz,email_confirmed_at timestamptz,last_sign_in_at timestamptz);
 create table auth.mfa_factors(user_id uuid,status text);
 create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('aal',current_setting('hj.fixture.aal',true))$$;
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
@@ -52,7 +52,7 @@ const releases = readdirSync("docs/releases")
   .filter((f) => f.endsWith(".sql"))
   .sort();
 if (
-  releases.length < 10 ||
+  releases.length < 11 ||
   releases.some((name, i) => !name.startsWith(String(i + 1).padStart(2, "0") + "_"))
 )
   throw new Error("Missing or out-of-order newsroom release file.");

@@ -4,6 +4,7 @@ set local lock_timeout='4s';
 alter table public.hj_mail add column provider_schedule boolean not null default false;
 alter table public.hj_deliveries add column provider_state text,
   add column last_checked_at timestamptz;
+create unique index hj_invitation_once on public.hj_mail(actor,(content->>'system')) where content->>'system' in ('welcome','invitation_reminder');
 create index hj_pollable on public.hj_deliveries(last_checked_at nulls first) where provider_id is not null;
 create index hj_delivery_lookup on public.hj_deliveries(recipient,updated_at desc);
 create index hj_mail_created on public.hj_mail(created_at desc,kind);
@@ -34,6 +35,7 @@ begin
  if new.article_id is not null then
    select * into ev from public.hj_events where article_id=new.article_id and kind=new.kind order by created_at desc limit 1;
    if new.kind='submit' and ev.details->>'to'='resubmitted' then action='resubmit';end if;
+   if new.kind='published' and exists(select from public.hj_versions where article_id=new.article_id and revision=ev.revision and nullif(trim(body->'editorial'->>'correction'),'') is not null) then action='correction';end if;
  end if;
  insert into public.hj_mail(actor,kind,subject,content,lang,state,send_at)
  values(new.user_id,'notification','Hindustan Janmat · '||replace(action,'_',' '),
@@ -69,7 +71,7 @@ $$;
 create function private.hj_receipt(_kind text,_email text,_lang text,_actor uuid default null) returns void language plpgsql set search_path='' as $$
 declare msg uuid;address text:=lower(btrim(_email));
 begin
- if address is null or _kind not in ('contact_receipt','unsubscribe','suspension')
+ if address is null or _kind not in ('contact_receipt','unsubscribe','suspension','removal','invitation_reminder','welcome')
    or exists(select from public.hj_suppression where email=address) then return;end if;
  if _kind='contact_receipt' then
    perform pg_advisory_xact_lock(8756131,hashtext(address));
@@ -77,7 +79,8 @@ begin
      where d.recipient=address and d.updated_at>now()-interval '1 day' and m.content->>'system'=_kind) then return;end if;
  end if;
  insert into public.hj_mail(actor,kind,subject,content,lang,state,send_at)
- values(_actor,'direct','Hindustan Janmat · '||replace(_kind,'_',' '),jsonb_build_object('system',_kind),_lang,'queued',now()) returning id into msg;
+ values(_actor,'direct','Hindustan Janmat · '||replace(_kind,'_',' '),jsonb_build_object('system',_kind),_lang,'queued',now()) on conflict do nothing returning id into msg;
+ if msg is null then return;end if;
  insert into public.hj_deliveries(message_id,recipient) values(msg,address);
 end$$;
 create function private.hj_mail_activity() returns trigger language plpgsql security definer set search_path='' as $$
@@ -91,8 +94,17 @@ begin
    if new.status='unsubscribed' and old.status is distinct from new.status then
      perform private.hj_receipt('unsubscribe',new.email,new.lang);
    end if;
+ elsif tg_table_name='hj_logins' then
+   if exists(select from auth.users where id=new.user_id and invited_at is not null and invited_at>now()-interval '14 days')
+      and private.hj_staff(new.user_id) is not null then
+     select value into locale from public.hj_preferences where user_id=new.user_id and page='/admin/profile' and choice='language';
+     perform private.hj_receipt('welcome',(select email from public.profiles where id=new.user_id),case when locale='hi' then 'hi' else 'en' end,new.user_id);
+   end if;
+ elsif tg_table_name='user_roles' then
+   select value into locale from public.hj_preferences where user_id=old.user_id and page='/admin/profile' and choice='language';
+   perform private.hj_receipt('removal',(select email from public.profiles where id=old.user_id),case when locale='hi' then 'hi' else 'en' end,old.user_id);
  elsif tg_table_name='profiles' then
-   if old.is_active and not new.is_active then
+   if old.is_active and not new.is_active and exists(select from public.user_roles where user_id=new.id) then
      select value into locale from public.hj_preferences where user_id=new.id and page='/admin/profile' and choice='language';
      perform private.hj_receipt('suspension',new.email,case when locale='hi' then 'hi' else 'en' end,new.id);
    elsif old.is_active and new.is_active and (new.full_name,new.designation,new.avatar_media_id,new.contact_phone,new.staff_location,new.biography) is distinct from
@@ -106,6 +118,12 @@ begin
      from (select scheduled_by as uid from public.hj_desk where article_id=new.article_id
            union select user_id from public.user_roles where role in ('admin','super_admin','managing_editor')) targets
      where private.hj_staff(uid) is not null and not exists(select from public.hj_notifications where user_id=uid and kind=new.kind and article_id=new.article_id and created_at>now()-interval '6 hours');
+   elsif new.kind in ('trash','restore_trash') then
+     insert into public.hj_notifications(user_id,kind,body,article_id)
+       select distinct uid,new.kind,replace(new.kind,'_',' ')||' · #'||a.article_number,new.article_id
+       from public.articles a join public.hj_desk d on d.article_id=a.id
+       cross join lateral unnest(array[d.writer,d.reviewer,a.created_by]) uid
+       where a.id=new.article_id and uid<>new.actor and private.hj_staff(uid) is not null;
    elsif new.kind='save_author' and new.details->>'profile' is not null then
      insert into public.hj_notifications(user_id,kind,body)
      select (new.details->>'profile')::uuid,'author','Author profile updated'
@@ -114,15 +132,35 @@ begin
  end if;
  return null;
 end$$;
+create trigger hj_welcome_mail after insert on public.hj_logins for each row execute function private.hj_mail_activity();
+create trigger hj_removed_mail after delete on public.user_roles for each row execute function private.hj_mail_activity();
 create trigger hj_contact_mail after insert on public.contact_messages for each row execute function private.hj_mail_activity();
 create trigger hj_consent_mail after update of status on public.hj_subscribers for each row execute function private.hj_mail_activity();
 create trigger hj_profile_mail after update on public.profiles for each row execute function private.hj_mail_activity();
-create trigger hj_event_mail after insert on public.hj_events for each row when(new.kind in ('schedule_failed','save_author')) execute function private.hj_mail_activity();
+create trigger hj_event_mail after insert on public.hj_events for each row when(new.kind in ('schedule_failed','save_author','trash','restore_trash')) execute function private.hj_mail_activity();
 
-create function public.hj_mail_reminders() returns int language plpgsql set search_path='' as $$
-declare task public.hj_desk;n int:=0;
+create function public.hj_invitation_pending(_uid uuid) returns boolean language sql stable security definer set search_path='' as $$
+ select exists(select from auth.users u join public.profiles p on u.id=p.id
+ where u.id=_uid and u.invited_at between now()-interval '7 days' and now()-interval '24 hours'
+ and u.last_sign_in_at is null and u.email_confirmed_at is null and lower(u.email)=lower(p.email)
+ and private.hj_staff(u.id) is not null and not exists(select from public.hj_logins where user_id=u.id))
+$$;
+revoke all on function public.hj_invitation_pending(uuid) from public,anon,authenticated;
+grant execute on function public.hj_invitation_pending(uuid) to service_role;
+create function public.hj_mail_reminders() returns int language plpgsql security definer set search_path='' as $$
+declare task public.hj_desk;n int:=0;person record;
 begin
  if not pg_try_advisory_xact_lock(2930113) then return 0;end if;
+ for person in
+   select u.id,p.email,coalesce(pref.value,'en') as locale from auth.users u
+   join public.profiles p on p.id=u.id
+   left join public.hj_preferences pref on pref.user_id=u.id and pref.page='/admin/profile' and pref.choice='language'
+   where u.invited_at between now()-interval '7 days' and now()-interval '24 hours'
+   and public.hj_invitation_pending(u.id)
+   and not exists(select from public.hj_mail where actor=u.id and content->>'system'='invitation_reminder')
+   order by u.invited_at limit 25 loop
+   perform private.hj_receipt('invitation_reminder',person.email,case when person.locale='hi' then 'hi' else 'en' end,person.id);
+ end loop;
  for task in select * from public.hj_desk d where d.stage in ('draft','changes_requested') and private.hj_staff(d.writer) is not null
    and d.deadline>now() and d.deadline<=now()+interval '24 hours'
    and not exists(select from public.hj_events e where e.kind='deadline' and e.article_id=d.article_id
@@ -180,6 +218,7 @@ begin
  if not found then return true;end if;
  update public.hj_deliveries set last_checked_at=clock_timestamp() where id=d.id;
  if exists(select from public.hj_mail_events where id=_id) then return true;end if;
+ if d.provider_state='cancelled' then return true;end if;
  select content into c from public.hj_mail where id=d.message_id;
  multiple=coalesce(jsonb_array_length(c->'to'),0)+coalesce(jsonb_array_length(c->'cc'),0)+coalesce(jsonb_array_length(c->'bcc'),0)>1;
  if multiple and cardinality(addresses)<>1 then addresses=array[''];end if;

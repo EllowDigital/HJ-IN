@@ -26,7 +26,7 @@ Deno.serve(async (request)=>{
     if(typeof credential!=="string"||!/^v1,whsec_[A-Za-z0-9+/=]{24,}$/.test(credential))return failure(503);
     let event;
     try {
-      event = new Webhook(credential.slice(3)).verify(body,Object.fromEntries(request.headers)) as Parameters<typeof authMessages>[0] & {user:{id:string}};
+      event = new Webhook(credential.slice("v1,whsec_".length)).verify(body,Object.fromEntries(request.headers)) as Parameters<typeof authMessages>[0] & {user:{id:string}};
     }catch{return failure(401)}
     const profileId=event.user.id;
     let lang:string|undefined;

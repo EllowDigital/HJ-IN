@@ -241,10 +241,13 @@ export function renderMail(input:Parameters<typeof renderMessage>[0]){
   return renderMessage(input).html;
 }
 
-export const receiptTypes = ["contact_receipt","unsubscribe","suspension"] as const;
+export const receiptTypes = ["contact_receipt","unsubscribe","suspension","removal","welcome","invitation_reminder"] as const;
 export function receiptCopy(key:typeof receiptTypes[number],lang:"hi"|"en"){
   const hi=lang==="hi";
   const [subject,text]={
+    welcome:hi?["न्यूज़रूम में आपका स्वागत है","आपने अपना आमंत्रण स्वीकार कर लिया है। अपनी प्रोफ़ाइल और सूचना प्राथमिकताएँ जाँचें।"]:["Welcome to the newsroom","Your invitation has been accepted. Check your profile and notification preferences when you sign in."],
+    invitation_reminder:hi?["न्यूज़रूम का आमंत्रण लंबित है","अपने मूल आमंत्रण का उपयोग करें। यदि लिंक की समय सीमा समाप्त हो गई है तो प्रशासक से संपर्क करें।"]:["Your newsroom invitation is pending","Please use the link in your original invitation. If it has expired, contact your administrator for assistance."],
+    removal:hi?["न्यूज़रूम की भूमिका हटाई गई","आपकी स्टाफ भूमिका हटा दी गई है। आपके प्रकाशित लेखों के क्रेडिट सुरक्षित हैं।"]:["Newsroom access removed","Your staff assignment was removed. Your published bylines are preserved."],
     contact_receipt:hi ? ["आपका संदेश मिला","आपका संदेश हिन्दुस्तान जनमत की टीम को मिल गया है। यह संदेश प्राप्ति की सूचना है।"] : ["Message received","The Hindustan Janmat team has received your enquiry. Thank you for contacting us."],
     unsubscribe:hi ? ["सदस्यता समाप्त हुई","इस पते पर अब हमारे न्यूज़लेटर नहीं भेजे जाएँगे।"] : ["Unsubscribed","You have been removed from Hindustan Janmat newsletters."],
     suspension:hi ? ["स्टाफ खाते का एक्सेस रोका गया","आपका न्यूज़रूम एक्सेस रोक दिया गया है। जानकारी के लिए प्रशासक से संपर्क करें।"] : ["Newsroom access suspended","Your newsroom access was suspended. Contact your administrator for details."],
