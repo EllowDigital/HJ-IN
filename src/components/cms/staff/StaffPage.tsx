@@ -432,7 +432,7 @@ export function StaffPage() {
                       try {
                         await resetPassword({ data: { id: p.id } });
                         setMessage(
-                          "Password reset email sent. The staff member can set their password privately.",
+                          "Resend accepted the reset email. The staff member can set a password from the private link.",
                         );
                       } catch (failure) {
                         setMessage(

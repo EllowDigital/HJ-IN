@@ -102,7 +102,7 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
           callbackHandled = true;
           const exchanged = await supabase.auth.exchangeCodeForSession(code);
           if (exchanged.error) throw new Error(authFailureMessage(exchanged.error));
-          if(exchanged.data.redirectType==="recovery"){verifiedCallback=true;rememberPasswordEmail()}
+          rememberPasswordEmail();
         }
         const result=await supabase.auth.getUser();
         if (!active) return;
@@ -115,10 +115,13 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
         let recent=verifiedCallback||hasPasswordEmail();
         if(recent&&!verifiedCallback&&supabase.auth.getClaims){
           const {data,error}=await supabase.auth.getClaims();
-          recent=!!data&&!error&&data.claims.sub===result.data.user.id&&!!data.claims.amr?.some(item=>["otp","recovery","invite","magiclink"].includes(item.method))&&!data.claims.amr.some(item=>item.method==="password");
+          const methods=data?.claims.amr?.map(item=>typeof item==="string"?item:item.method)??[];
+          recent=!!data&&!error&&data.claims.sub===result.data.user.id&&methods.some(method=>["otp","recovery","invite","magiclink"].includes(method))&&!methods.includes("password");
         }
         if(!active)return;
         setNeedsCurrentPassword(!recent);
+        await challenge();
+        if(!active)return;
         setRecovery(true);
         setError("");
         window.history.replaceState(window.history.state, "", url.pathname);
@@ -157,8 +160,7 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
     setError("");
     setMessage("");
     try {
-      if (mode === "login") {
-        if (factor) {
+      if (factor) {
           const { error } = await supabase.auth.mfa.challengeAndVerify({
             factorId: factor,
             code: otp,
@@ -166,7 +168,11 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
           if (error) throw new Error("Code rejected. Check your authenticator and retry.");
           setOtp("");
           setFactor("");
-        } else {
+
+          if(mode==="reset")return;
+      }
+      if (mode==="login"){
+        if (!factor) {
           const { error: failure } = await supabase.auth.signInWithPassword({
             email: email.trim(),
             password,
@@ -255,6 +261,7 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
               variant="ghost"
               onClick={async () => {
                 await supabase.auth.signOut();
+                if(mode==="reset"){forgetPasswordEmail();setRecovery(false);await navigate({to:"/admin/login",replace:true})}
                 setFactor("");
                 setOtp("");
               }}
@@ -276,7 +283,7 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
             />
           </div>
         )}
-        {mode === "reset" && needsCurrentPassword && recovery && (
+        {!factor && mode === "reset" && needsCurrentPassword && recovery && (
           <div className="space-y-2">
             <Label htmlFor="current-password">Current password</Label>
             <Input
@@ -314,7 +321,7 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
             </Button>
           </div>
         )}
-        {mode === "reset" && (
+        {!factor && mode === "reset" && (
           <div className="space-y-2">
             <Label htmlFor="confirm">Confirm password</Label>
             <Input
@@ -349,7 +356,7 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
           {pending && <LoaderCircle className="size-4 animate-spin" />}
           {pending
             ? "Please wait…"
-            : mode === "login"
+            : factor ? "Verify code" : mode === "login"
               ? "Sign in"
               : mode === "forgot"
                 ? cooldown > 0

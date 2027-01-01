@@ -20,7 +20,7 @@ const calls = vi.hoisted(() => ({
   access: vi.fn(),
   navigate: vi.fn(),
   verify: vi.fn(),
-  exchange: vi.fn(),
+  exchange: vi.fn(),assurance:vi.fn(),challenge:vi.fn(),list:vi.fn(),claims:vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({
@@ -31,7 +31,7 @@ vi.mock("@/lib/cms/access.functions", () => ({ getStaffAccess: calls.access, req
 vi.mock("@/integrations/supabase/public-client", () => ({
   supabase: {
     auth: {
-      getUser: calls.getUser,
+      getUser: calls.getUser,getClaims:calls.claims,mfa:{getAuthenticatorAssuranceLevel:calls.assurance,listFactors:calls.list,challengeAndVerify:calls.challenge},
       updateUser: calls.update,
       signInWithPassword: calls.signIn,
       signOut: calls.signOut,
@@ -48,6 +48,8 @@ describe("Supabase staff password flows", () => {
     window.history.replaceState({}, "", "/admin/reset-password");
     window.sessionStorage.clear();
     calls.getUser.mockResolvedValue({ data: { user: null }, error: null });
+    calls.assurance.mockResolvedValue({data:{currentLevel:"aal1",nextLevel:"aal1"}});
+    calls.claims.mockResolvedValue({data:{claims:{sub:"staff-id",amr:[{method:"otp"}]}}});
     calls.reset.mockResolvedValue({ error: null });
     calls.update.mockResolvedValue({ error: null });
     calls.access.mockResolvedValue({ role: "editor" });
@@ -144,6 +146,26 @@ describe("Supabase staff password flows", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/expired/);
     expect(window.location.search).toBe("");
     expect(screen.getByRole("button",{name:"Update password"})).toBeDisabled();
+  });
+  it("requires a fresh authenticator challenge when resetting an enrolled staff account",async()=>{
+    rememberPasswordEmail();
+    calls.getUser.mockResolvedValue({data:{user:{id:"staff-id"}},error:null});
+    calls.assurance.mockResolvedValue({data:{currentLevel:"aal1",nextLevel:"aal2"}});
+    calls.list.mockResolvedValue({data:{totp:[{id:"factor1",status:"verified"}]}});
+    calls.challenge.mockResolvedValue({error:null});
+    render(<AuthForm mode="reset"/>);
+    fireEvent.change(await screen.findByLabelText("Authenticator code"),{target:{value:"012345"}});
+    fireEvent.click(screen.getByRole("button",{name:"Verify code"}));
+    await screen.findByLabelText("New password");
+    expect(calls.challenge).toHaveBeenCalledWith({factorId:"factor1",code:"012345"});
+    expect(calls.update).not.toHaveBeenCalled();
+  });
+  it("rejects a stale recovery marker for a password session",async()=>{
+    rememberPasswordEmail();
+    calls.claims.mockResolvedValue({data:{claims:{sub:"staff-id",amr:[{method:"password"}]}}});
+    calls.getUser.mockResolvedValue({data:{user:{id:"staff-id"}},error:null});
+    render(<AuthForm mode="reset"/>);
+    await screen.findByLabelText("Current password");
   });
   it("requires current password for an ordinary signed-in password change", async () => {
     calls.getUser.mockResolvedValue({ data: { user: { id: "staff-id" } }, error: null });

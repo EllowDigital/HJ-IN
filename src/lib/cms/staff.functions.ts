@@ -251,14 +251,10 @@ export const sendStaffPasswordReset = createServerFn({ method: "POST" })
     setResponseHeader("Cache-Control","private, no-store");
     const {sendRecovery}=await import("./recovery.server");
     const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
-    try{
-      const state=await sendRecovery(supabaseAdmin,profile.data.email,data.id);
-      if(state==="limited")throw new Error();
-      if(state!=="accepted")throw new Error();
-    }catch{
-      throw new Error("Reset mail was not accepted. Check the account and Resend configuration.");
-    }
-    return { ok: true };
+    const state=await sendRecovery(supabaseAdmin,profile.data.email,data.id).catch(()=>null);
+    if(state==="limited")throw new Error("Reset request limit reached. Please wait before retrying.");
+    if(state!=="accepted") throw new Error("Reset mail was not accepted. Check the account and Resend configuration.");
+    return {ok:true};
   });
 export const updateProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
