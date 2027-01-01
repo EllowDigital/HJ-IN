@@ -1,3 +1,4 @@
+import {PublicationImage} from "@/components/news/PublicationImage";
 import { useState } from "react";
 import { Camera, ChevronLeft, ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -9,6 +10,7 @@ import { articleSharePath } from "@/lib/share";
 
 type Photo = {
   articleNumber: number;
+  slug:string;
   image: string;
   imageSet?: string | undefined;
   caption: string;
@@ -29,7 +31,7 @@ export function PhotoCard({
       onClick={onOpen}
       className={cn("img-zoom group relative block w-full bg-navy text-left", className)}
     >
-      <img
+      <PublicationImage
         src={photo.image}
         srcSet={photo.imageSet}
         sizes="(min-width: 768px) 36vw, 96vw"
@@ -53,7 +55,7 @@ export function PhotoGallery({ english = false }: { english?: boolean } = {}) {
     .articles.filter((article) => Boolean(article.image) && !article.isVideo)
     .slice(0, 5)
     .map((article) => ({
-      articleNumber: article.articleNumber,
+      articleNumber: article.articleNumber,slug:article.slug,
       image: article.image,
       imageSet: article.imageSet,
       caption: article.imageCaption || article.title,
@@ -92,7 +94,7 @@ export function PhotoGallery({ english = false }: { english?: boolean } = {}) {
         >
           {cur && (
             <figure>
-              <img
+              <PublicationImage
                 src={cur.image}
                 srcSet={cur.imageSet}
                 sizes="(min-width: 900px) 860px, 95vw"
@@ -103,7 +105,7 @@ export function PhotoGallery({ english = false }: { english?: boolean } = {}) {
                 <DialogTitle className="text-base font-semibold">{cur.caption}</DialogTitle>
                 <div className="flex shrink-0 gap-2">
                   <ShareButton
-                    path={articleSharePath(cur.articleNumber)}
+                    path={articleSharePath(cur)} english={english}
                     title={cur.caption}
                     className="text-navy-foreground hover:bg-primary hover:text-primary-foreground"
                   />

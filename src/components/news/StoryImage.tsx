@@ -1,3 +1,4 @@
+import {PublicationImage} from "@/components/news/PublicationImage";
 import type { Article } from "@/data/news";
 
 type StoryPhoto = Pick<Article, "image" | "imageSet" | "imageAlt" | "title">;
@@ -15,7 +16,7 @@ export function StoryImage({
 }) {
   if (!story.image) return null;
   return (
-    <img
+    <PublicationImage
       src={story.image}
       srcSet={story.imageSet}
       sizes={story.imageSet ? sizes : undefined}

@@ -1,6 +1,7 @@
 import { Link2, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { shareTargets } from "@/lib/share";
+import { absoluteSiteUrl } from "@/lib/site-url";
 import { cn } from "@/lib/utils";
 
 async function copyText(text: string) {
@@ -21,23 +22,24 @@ async function copyText(text: string) {
   }
 }
 
-/** Shares a permanent link to a story or section; `path` is resolved against the current site. */
+/** Only share public publication URLs, even from a preview host. */
 export function ShareButton({
   path,
   title,
-  variant = "icon",
+  variant = "icon",english=false,
   className,
 }: {
-  path: string;
+  path: string;english?:boolean;
   title: string;
   variant?: "icon" | "bar";
   className?: string;
 }) {
-  const link = () => new URL(path, window.location.origin).href;
+  const label=english?"Share":"शेयर करें";
+ const link=()=>absoluteSiteUrl(path);
   const copy = async () => {
     const url = link();
-    if (await copyText(url)) toast.success("लिंक कॉपी हो गया");
-    else toast.message("लिंक कॉपी करें", { description: url });
+    if (await copyText(url)) toast.success(english?"Link copied":"लिंक कॉपी हो गया");
+    else toast.message(english?"Copy link":"लिंक कॉपी करें", { description: url });
   };
   const share = async () => {
     const url = link();
@@ -51,7 +53,7 @@ export function ShareButton({
     }
     await copy();
   };
-  const open = (target: "whatsapp" | "facebook" | "x" | "telegram") =>
+  const open = (target: keyof ReturnType<typeof shareTargets>) =>
     window.open(shareTargets(link(), title)[target], "_blank", "noopener,noreferrer");
 
   if (variant === "icon")
@@ -59,8 +61,8 @@ export function ShareButton({
       <button
         type="button"
         onClick={share}
-        aria-label={`${"शेयर करें"}: ${title}`}
-        title={"शेयर करें"}
+        aria-label={`${label}: ${title}`}
+        title={label}
         className={cn(
           "inline-flex h-9 w-9 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:bg-paper hover:text-primary focus-visible:outline-2 focus-visible:outline-primary",
           className,
@@ -75,27 +77,28 @@ export function ShareButton({
   return (
     <div
       role="group"
-      aria-label={"शेयर करें"}
+      aria-label={label}
       className={cn("flex flex-wrap items-center gap-2", className)}
     >
-      <span className="kicker mr-1">{"शेयर करें"}</span>
+      <span className="kicker mr-1">{label}</span>
       <button type="button" className={item} onClick={() => open("whatsapp")}>
-        व्हाट्सऐप
+        {english?"WhatsApp":"व्हाट्सऐप"}
       </button>
       <button type="button" className={item} onClick={() => open("facebook")}>
-        फ़ेसबुक
+        {english?"Facebook":"फ़ेसबुक"}
       </button>
       <button type="button" className={item} onClick={() => open("x")}>
-        एक्स
+        {english?"X":"एक्स"}
       </button>
       <button type="button" className={item} onClick={() => open("telegram")}>
-        टेलीग्राम
+        {english?"Telegram":"टेलीग्राम"}
       </button>
-      <button type="button" className={item} onClick={copy}>
-        <Link2 className="h-4 w-4" aria-hidden /> {"लिंक कॉपी करें"}
+      <button type="button" className={item} onClick={()=>open("linkedin")}>LinkedIn</button>
+<button type="button" className={item} onClick={copy}>
+        <Link2 className="h-4 w-4" aria-hidden /> {english?"Copy link":"लिंक कॉपी करें"}
       </button>
       <button type="button" className={item} onClick={share}>
-        <Share2 className="h-4 w-4" aria-hidden /> {"और विकल्प"}
+        <Share2 className="h-4 w-4" aria-hidden /> {english?"More":"और विकल्प"}
       </button>
     </div>
   );

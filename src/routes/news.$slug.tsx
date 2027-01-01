@@ -1,3 +1,4 @@
+import {PublicationImage} from "@/components/news/PublicationImage";
 import { AuthorPhoto } from "@/components/news/AuthorPhoto";
 import { publicPageHeaders } from "@/lib/public-cache";
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
@@ -14,7 +15,7 @@ import { getPublishedArticle, getRelatedStories } from "@/data/publication.funct
 import { ArticleBody } from "@/components/news/ArticleBody";
 import { useEffect } from "react";
 import { ShareButton } from "@/components/news/ShareButton";
-import { articleSharePath, canonicalSlug, parseNewsSlug } from "@/lib/share";
+import { articleSharePath, articleCanonical, previewUrl, canonicalSlug, parseNewsSlug } from "@/lib/share";
 import { useServerFn } from "@tanstack/react-start";
 import { recordArticleView } from "@/lib/public-submissions.functions";
 import { absoluteSiteUrl } from "@/lib/site-url";
@@ -54,18 +55,19 @@ export const Route = createFileRoute("/news/$slug")({
   },
   head: ({ loaderData }) => {
     const a = loaderData?.article;
-    const canonical =
-      a?.canonical || (a ? absoluteSiteUrl("/news/" + encodeURIComponent(canonicalSlug(a))) : "");
+    const canonical=a?articleCanonical(a):"";
+    const preview=a?previewUrl(a.articleNumber,a.updatedAt||a.publishedAt):"";
+    const description=a?.seoDescription?.trim()||a?.excerpt?.trim()||a?.title||"हिन्दुस्तान जनमत";
     const title = a ? a.seoTitle || a.title : "ख़बर उपलब्ध नहीं है";
     return {
       meta: [
         { title: title + " — " + (a?.language === "en" ? "Hindustan Janmat" : "हिन्दुस्तान जनमत") },
         { property: "og:locale", content: a?.language === "en" ? "en_IN" : "hi_IN" },
-        { name: "description", content: a?.seoDescription || a?.excerpt || "हिन्दुस्तान जनमत" },
+        { name: "description", content: description },
         { property: "og:title", content: title },
         {
           property: "og:description",
-          content: a?.seoDescription || a?.excerpt || "हिन्दुस्तान जनमत",
+          content: description,
         },
         { property: "og:type", content: "article" },
         ...(a
@@ -77,14 +79,20 @@ export const Route = createFileRoute("/news/$slug")({
             ]
           : []),
         { name: "twitter:title", content: title },
-        { name: "twitter:description", content: a?.seoDescription || a?.excerpt || title },
+        { name: "twitter:description", content: description },
         { name: "twitter:card", content: "summary_large_image" },
-        ...(a && (a.socialImage || a.image).startsWith("https://")
-          ? [
-              { property: "og:image", content: a.socialImage || a.image },
-              { name: "twitter:image", content: a.socialImage || a.image },
-            ]
-          : []),
+        ...(a?[
+        {property:"og:image",content:preview},
+        {property:"og:image:secure_url",content:preview},
+        {property:"og:image:type",content:"image/jpeg"},
+        {property:"og:image:width",content:"1200"},
+        {property:"og:image:height",content:"630"},
+        {property:"og:image:alt",content:a.socialImage?a.title:a.imageAlt||a.title},
+        {name:"twitter:image",content:preview},
+        {name:"twitter:image:alt",content:a.socialImage?a.title:a.imageAlt||a.title},
+        {property:"article:section",content:a.category},
+        ...(a.translation?[{property:"og:locale:alternate",content:a.translation.language==="hi"?"hi_IN":"en_IN"}]:[]),
+      ]:[]),
         ...(a
           ? [
               { property: "article:published_time", content: a.publishedAt },
@@ -127,7 +135,7 @@ export const Route = createFileRoute("/news/$slug")({
                       "@type": "ListItem",
                       position: 1,
                       name: "Hindustan Janmat",
-                      item: absoluteSiteUrl("/"),
+                      item: absoluteSiteUrl(a.language==="en"?"/?lang=en":"/"),
                     },
                     {
                       "@type": "ListItem",
@@ -149,12 +157,12 @@ export const Route = createFileRoute("/news/$slug")({
                   "@context": "https://schema.org",
                   "@type": "NewsArticle",
                   headline: a.title,
-                  description: a.excerpt,
+                  description,
                   inLanguage: a.language === "en" ? "en-IN" : "hi-IN",
                   mainEntityOfPage: canonical,
                   datePublished: a.publishedAt,
                   dateModified: a.updatedAt || a.publishedAt,
-                  ...(a.image.startsWith("https://") ? { image: [a.image] } : {}),
+                  image: [preview],url:canonical,
                   ...(a.credits?.length
                     ? {
                         author: a.credits
@@ -192,7 +200,7 @@ export const Route = createFileRoute("/news/$slug")({
                       : {}),
                   publisher: {
                     "@type": "NewsMediaOrganization",
-                    name: "हिन्दुस्तान जनमत",
+                    name: "हिन्दुस्तान जनमत",logo:absoluteSiteUrl("/web-app-manifest-512x512.png"),
                     url: absoluteSiteUrl("/"),
                   },
                 }).replace(/</g, "\\u003c"),
@@ -337,7 +345,7 @@ function ArticlePage() {
           </p>
           <ShareButton
             variant="bar"
-            path={articleSharePath(a.articleNumber)}
+            path={articleSharePath(a)} english={english}
             title={a.title}
             className="mt-4"
           />
@@ -379,7 +387,7 @@ function ArticlePage() {
             <section className="grid gap-4 sm:grid-cols-2 my-6">
               {a.gallery.map((m) => (
                 <figure key={m.src}>
-                  <img loading="lazy" src={m.src} alt={m.alt} className="w-full rounded-md" />
+                  <PublicationImage loading="lazy" src={m.src} alt={m.alt} className="w-full rounded-md" />
                   <figcaption className="text-sm whitespace-pre-line">
                     {[m.caption, m.credit].filter(Boolean).join(" · ")}
                   </figcaption>
@@ -413,7 +421,7 @@ function ArticlePage() {
           )}
           <ShareButton
             variant="bar"
-            path={articleSharePath(a.articleNumber)}
+            path={articleSharePath(a)} english={english}
             title={a.title}
             className="mt-8 border-t border-border pt-5"
           />

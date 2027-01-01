@@ -94,17 +94,18 @@ export async function verifyUploadPreset(type: "image" | "video") {
 // Call only after an RLS-protected record lookup or a published anonymous lookup.
 export async function mediaDeliveryUrl(
   asset: { secure_url: string; resource_type: string },
-  width = 1200,
+  width: number | "social" = 1200,
 ) {
   const config = cloudinaryConfig();
   const source = new URL(asset.secure_url);
-  if (source.hostname !== "res.cloudinary.com") throw new Error("Invalid media origin.");
+  if (source.origin !== "https://res.cloudinary.com" || source.username || source.password || source.search || source.hash || !/^[a-z0-9_-]+$/i.test(config.cloud) || !["image","video"].includes(asset.resource_type)) throw new Error("Invalid media origin.");
   const prefix = `/${config.cloud}/${asset.resource_type}/`;
   if (!source.pathname.startsWith(prefix)) throw new Error("Invalid media account.");
   const rest = source.pathname.slice(prefix.length);
   const match = /^(authenticated|upload)\/(?:s--[A-Za-z0-9_-]+--\/)?v(\d+)\/(.+)$/.exec(rest);
   if (!match?.[1] || !match[2] || !match[3]) throw new Error("Invalid media identity.");
-  const transformation =
+  if(width==="social"&&asset.resource_type!=="image")throw new Error("Not a preview image.");
+  const transformation = width==="social"?"c_fill,g_auto,h_630,w_1200,f_jpg,q_82":
     asset.resource_type === "image" ? `c_limit,w_${width},f_auto,q_auto` : "q_auto";
   const publicId = decodeURIComponent(match[3]);
   const digest = await crypto.subtle.digest(

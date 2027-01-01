@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as ImageSitemapDotxmlRouteImport } from './routes/image-sitemap[.]xml'
 import { Route as NewsSitemapDotxmlRouteImport } from './routes/news-sitemap[.]xml'
 import { Route as RssDotxmlRouteImport } from './routes/rss[.]xml'
 import { Route as SearchRouteImport } from './routes/search'
@@ -29,6 +30,7 @@ import { Route as AuthorSlugRouteImport } from './routes/author.$slug'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
 import { Route as NIdRouteImport } from './routes/n.$id'
 import { Route as NewsSlugRouteImport } from './routes/news.$slug'
+import { Route as ShareImageRouteImport } from './routes/share.$image'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated.admin.index'
 import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authenticated.admin.analytics'
 import { Route as AuthenticatedAdminArticlesRouteImport } from './routes/_authenticated.admin.articles'
@@ -60,6 +62,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ImageSitemapDotxmlRoute = ImageSitemapDotxmlRouteImport.update({
+  id: '/image-sitemap.xml',
+  path: '/image-sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NewsSitemapDotxmlRoute = NewsSitemapDotxmlRouteImport.update({
@@ -145,6 +152,11 @@ const NIdRoute = NIdRouteImport.update({
 const NewsSlugRoute = NewsSlugRouteImport.update({
   id: '/news/$slug',
   path: '/news/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShareImageRoute = ShareImageRouteImport.update({
+  id: '/share/$image',
+  path: '/share/$image',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
@@ -253,6 +265,7 @@ const AuthenticatedAdminArticlesIdPreviewRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/contact': typeof ContactRoute
+  '/image-sitemap.xml': typeof ImageSitemapDotxmlRoute
   '/news-sitemap.xml': typeof NewsSitemapDotxmlRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/search': typeof SearchRoute
@@ -270,6 +283,7 @@ export interface FileRoutesByFullPath {
   '/category/$slug': typeof CategorySlugRoute
   '/n/$id': typeof NIdRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/share/$image': typeof ShareImageRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/articles': typeof AuthenticatedAdminArticlesRouteWithChildren
   '/admin/authors': typeof AuthenticatedAdminAuthorsRoute
@@ -292,6 +306,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/contact': typeof ContactRoute
+  '/image-sitemap.xml': typeof ImageSitemapDotxmlRoute
   '/news-sitemap.xml': typeof NewsSitemapDotxmlRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/search': typeof SearchRoute
@@ -308,6 +323,7 @@ export interface FileRoutesByTo {
   '/category/$slug': typeof CategorySlugRoute
   '/n/$id': typeof NIdRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/share/$image': typeof ShareImageRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/authors': typeof AuthenticatedAdminAuthorsRoute
   '/admin/breaking-news': typeof AuthenticatedAdminBreakingNewsRoute
@@ -331,6 +347,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/contact': typeof ContactRoute
+  '/image-sitemap.xml': typeof ImageSitemapDotxmlRoute
   '/news-sitemap.xml': typeof NewsSitemapDotxmlRoute
   '/rss.xml': typeof RssDotxmlRoute
   '/search': typeof SearchRoute
@@ -348,6 +365,7 @@ export interface FileRoutesById {
   '/category/$slug': typeof CategorySlugRoute
   '/n/$id': typeof NIdRoute
   '/news/$slug': typeof NewsSlugRoute
+  '/share/$image': typeof ShareImageRoute
   '/_authenticated/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/_authenticated/admin/articles': typeof AuthenticatedAdminArticlesRouteWithChildren
   '/_authenticated/admin/authors': typeof AuthenticatedAdminAuthorsRoute
@@ -372,6 +390,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/contact'
+    | '/image-sitemap.xml'
     | '/news-sitemap.xml'
     | '/rss.xml'
     | '/search'
@@ -389,6 +408,7 @@ export interface FileRouteTypes {
     | '/category/$slug'
     | '/n/$id'
     | '/news/$slug'
+    | '/share/$image'
     | '/admin/analytics'
     | '/admin/articles'
     | '/admin/authors'
@@ -411,6 +431,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/contact'
+    | '/image-sitemap.xml'
     | '/news-sitemap.xml'
     | '/rss.xml'
     | '/search'
@@ -427,6 +448,7 @@ export interface FileRouteTypes {
     | '/category/$slug'
     | '/n/$id'
     | '/news/$slug'
+    | '/share/$image'
     | '/admin/analytics'
     | '/admin/authors'
     | '/admin/breaking-news'
@@ -449,6 +471,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/contact'
+    | '/image-sitemap.xml'
     | '/news-sitemap.xml'
     | '/rss.xml'
     | '/search'
@@ -466,6 +489,7 @@ export interface FileRouteTypes {
     | '/category/$slug'
     | '/n/$id'
     | '/news/$slug'
+    | '/share/$image'
     | '/_authenticated/admin/analytics'
     | '/_authenticated/admin/articles'
     | '/_authenticated/admin/authors'
@@ -490,6 +514,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   ContactRoute: typeof ContactRoute
+  ImageSitemapDotxmlRoute: typeof ImageSitemapDotxmlRoute
   NewsSitemapDotxmlRoute: typeof NewsSitemapDotxmlRoute
   RssDotxmlRoute: typeof RssDotxmlRoute
   SearchRoute: typeof SearchRoute
@@ -506,6 +531,7 @@ export interface RootRouteChildren {
   CategorySlugRoute: typeof CategorySlugRoute
   NIdRoute: typeof NIdRoute
   NewsSlugRoute: typeof NewsSlugRoute
+  ShareImageRoute: typeof ShareImageRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -529,6 +555,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/image-sitemap.xml': {
+      id: '/image-sitemap.xml'
+      path: '/image-sitemap.xml'
+      fullPath: '/image-sitemap.xml'
+      preLoaderRoute: typeof ImageSitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/news-sitemap.xml': {
@@ -648,6 +681,13 @@ declare module '@tanstack/react-router' {
       path: '/news/$slug'
       fullPath: '/news/$slug'
       preLoaderRoute: typeof NewsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share/$image': {
+      id: '/share/$image'
+      path: '/share/$image'
+      fullPath: '/share/$image'
+      preLoaderRoute: typeof ShareImageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
@@ -853,6 +893,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   ContactRoute: ContactRoute,
+  ImageSitemapDotxmlRoute: ImageSitemapDotxmlRoute,
   NewsSitemapDotxmlRoute: NewsSitemapDotxmlRoute,
   RssDotxmlRoute: RssDotxmlRoute,
   SearchRoute: SearchRoute,
@@ -869,6 +910,7 @@ const rootRouteChildren: RootRouteChildren = {
   CategorySlugRoute: CategorySlugRoute,
   NIdRoute: NIdRoute,
   NewsSlugRoute: NewsSlugRoute,
+  ShareImageRoute: ShareImageRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
