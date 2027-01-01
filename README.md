@@ -28,7 +28,7 @@ Only staff-published stories appear publicly. An empty database deliberately pro
 
 See the [newsroom guide](docs/newsroom.md) for database versions, Cloudinary folder verification and recovery.
 
-The [newsroom upgrade report and runbook](docs/releases/README.md) covers seven roles, linked bylines, approvals, editions, the publishing calendar, notifications and Resend. The three release switches in `.env.example` default to off. Stage the SQL and application together. Later grants close the legacy write path, so do not run the scripts against an active legacy editor.
+The [newsroom upgrade report and runbook](docs/releases/README.md) covers seven roles, linked bylines, approvals, editions, the publishing calendar, notifications and Resend. The newsroom switch in `.env.example` defaults to off. The [author photo and mail report](docs/releases/author-photos-and-email.md) explains both Authors screens, the single `RESEND_API_KEY` setting, installation, the signed Auth hook, DNS evidence and remaining live checks. Stage the SQL and application together. Later grants close the legacy write path, so do not run the scripts against an active legacy editor.
 
 ## Quick start
 

@@ -9,7 +9,13 @@ See the [implementation report, access matrix and database runbook](releases/REA
 3. In Review desk, assign a writer, reviewer, deadline and priority. Use the monthly calendar for deadlines and releases. Independent reviewers check the facts, request changes with feedback or approve the exact version. Private notes stay with the editorial team.
 4. An authorized publisher releases an approved version or schedules it. Any administrator override needs a recorded reason. Revisions of a published article stay private until released. Use a correction notice to explain material changes to readers.
 5. The bell opens assignment and decision history. In My profile, choose notification preferences and enable account verification. The search control also opens staff activity for administrators. Only Developers see integration checks. A configured key does not establish that a provider is reachable.
-6. Use Mailing centre to save and preview templates or campaigns. Sending requires separate provider, worker and consent configuration. Never use production recipients during testing.
+6. Use Mailing centre to save and preview templates or campaigns. Check the [mail release guide](releases/author-photos-and-email.md) before enabling delivery. Never use production recipients during testing.
+
+### Author photographs
+
+In **Admin → Authors**, choose **Add author** or **New author**, or edit an existing byline. Select **Upload or choose photo**, then pick an image or upload one. Choose a square portrait with the face centred. The circular preview shows how it will appear. **Change photo** lets you confirm a replacement. Use **Remove Author photo** to detach the image. Save the record to apply the change. The original stays in Media.
+
+Both modes use the public author's portrait for the article and profile page. A change applies to that author's historical bylines after caches refresh. Updating the staff sign-in profile does not publish its picture. In the upgraded directory a linked writer can edit their own portrait. Author assignment, staff identity and administrative permissions remain separate.
 
 ### Using the review desk
 
@@ -22,7 +28,9 @@ See the [implementation report, access matrix and database runbook](releases/REA
 
 ### Communication
 
-Select **Mailing centre** for templates, messages, campaigns and consent records. Start from an existing template to link the next version. Open a message to preview it and follow its template history. Link previews cannot change subscription state. The message preview uses the currently published headlines.
+Select **Mailing centre** for templates, messages, campaigns and consent records. Expand **Filter deliveries** for recipient, category, status, creation dates in India time and template ID. **Delivery health** reports configuration separately from provider data. A key being present does not prove delivery. Use the message details to view attempts, provider receipts and a timeline. Reschedule or cancel a future message before processing begins. Only the person who sent an attachment-free newsletter test can request a temporary sharing link. Never share private information.
+
+Start from an existing template to link the next version. Open a message to preview it and follow its template history. Link previews cannot change subscription state. The message preview uses the currently published headlines.
 
 Subscribers can request different language or category preferences by submitting the newsletter form again and confirming the email. A staff import requests confirmation. Filter subscriber records by address, language, status or an explicitly chosen category. Export covers the current page. Use **Suppression** for bounce and complaint records. Staff alerts follow the language and opt-in under **My profile**. See [delivery setup and safeguards](releases/README.md#mail-and-newsletters).
 
