@@ -1,4 +1,5 @@
 // Exercise the local production handler without contacting Supabase or a provider.
+import {JSDOM} from "jsdom";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,43 +22,52 @@ Object.assign(process.env, {
   MAIL_JOB_TOKEN: "",
   RESEND_WEBHOOK_SECRET: "",
 });
+const now=new Date(Date.now()-60000).toISOString();
+const rows=["hi","en"].map((language,i)=>({
+ id:"00000000-0000-4000-8000-00000000000"+(i+1),
+ article_number:1007+i, slug:i?"english":"fixture",
+ title:i?"English news & updates":"समाचार & News", language,
+ seo_title:i?"News today":"आज की खबर",seo_description:i?"Edition summary":"आज का समाचार",
+ updated_at:now,published_at:now,category_id:"cat",translation_group_id:"group",
+ article_categories:[{category_id:"cat"}],article_locations:[],article_media:[],article_authors:[],
+ content:{blocks:[{type:"paragraph",content:[{text:"News",type:"text"}]}]},
+ featured_media_id:i?null:"cover",
+}));
 const calls = [];
 const unexpected = [];
 globalThis.fetch = async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== api || url.pathname !== "/rest/v1/articles") {
-    unexpected.push(url.pathname);
-    throw new Error("Outside the local fixture");
+  const p=url.searchParams;
+  if(request.method==="GET" && url.origin===api){
+   const table=url.pathname.replace("/rest/v1/","");
+   if(table==="categories") return Response.json([{id:"cat",name_en:"Local",name_hi:"स्थानीय",slug:"local",is_active:true}]);
+   if(["breaking_news","site_settings","media_assets"].includes(table))return Response.json([]);
+   if(table==="articles"){
+    calls.push(p);
+    const filtered=rows.filter(a=>(!p.has("language")||p.get("language")==="eq."+a.language)&&(!p.has("article_number")||p.get("article_number")==="eq."+a.article_number)&&p.get("id")!=="neq."+a.id);
+    return Response.json(filtered,{headers:{"content-range":"0-"+Math.max(0,filtered.length-1)+"/"+filtered.length}});
+   }
   }
-  const p = url.searchParams;
-  calls.push(p);
-  return Response.json([
-    {
-      article_number: 1007,
-      slug: "fixture",
-      title: "समाचार & News",
-      language: p.get("language") === "eq.en" ? "en" : "hi",
-      published_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    },
-  ]);
+  unexpected.push(url.pathname);
+  throw new Error("Outside the local fixture");
 };
 const { default: handler } = await import(
   pathToFileURL(resolve(functions, manifest.serverEntry)).href
 );
-async function route(path, status, method = "GET") {
-  const result = await handler(new Request("https://example.invalid" + path, { method }));
+async function route(path, status, method = "GET",agent="local") {
+  const result = await handler(new Request("https://example.invalid" + path, { method,headers:{"user-agent":agent,accept:"*/*"} }));
   assert.equal(result.status, status, path + " returned HTTP " + result.status);
   console.log(method, path, status);
   return result;
 }
-for (const path of ["/sitemap.xml", "/news-sitemap.xml", "/rss.xml", "/rss.xml?lang=en"]) {
+for (const path of ["/sitemap.xml", "/news-sitemap.xml","/image-sitemap.xml", "/rss.xml", "/rss.xml?lang=en"]) {
   const res = await route(path, 200);
   assert.match(res.headers.get("content-type") ?? "", /xml/);
   const body = await res.text();
   assert.match(body, /^<\?xml /);
-  assert.match(body, /\/news\/fixture-1007/);
+  assert.match(body, path.endsWith("en")?/\/news\/english-1008/:/\/news\/fixture-1007/);
+  if(path.includes("image-sitemap"))assert.match(body,/\/share\/1007\.jpg\?v=/);
   assert.ok(!body.includes("<html"));
   if (path.includes("rss")) {
     const language = path.endsWith("en") ? "en" : "hi";
@@ -65,12 +75,47 @@ for (const path of ["/sitemap.xml", "/news-sitemap.xml", "/rss.xml", "/rss.xml?l
     assert.equal(calls.at(-1).get("language"), "eq." + language);
   }
 }
-assert.equal(calls.length, 4);
+assert.equal(calls.length, 5);
 for (const query of calls) {
   assert.equal(query.get("status"), "eq.published");
   assert.ok(query.get("published_at")?.startsWith("lte."));
   assert.ok(query.get("or")?.includes("edition_ready.eq.true"));
 }
+// Crawler-visible HTML from the actual production server. No client JS is executed.
+for(const agent of ["WhatsApp/2.24","facebookexternalhit/1.1","Twitterbot/1.0","TelegramBot","LinkedInBot"]){
+ for(const article of rows){
+  const path="/news/"+article.slug+"-"+article.article_number;
+  const res=await route(path,200,"GET",agent);
+  const dom=new JSDOM(await res.text());
+  const doc=dom.window.document;
+  const tag=name=>{
+    const tags=doc.head.querySelectorAll('meta[property="'+name+'"],meta[name="'+name+'"]');
+    assert.equal(tags.length,1,agent+" "+name);
+    return tags[0].content;
+  };
+  assert.equal(doc.documentElement.lang,article.language);
+  assert.equal(tag("og:title"),article.seo_title);
+  assert.equal(tag("og:description"),article.seo_description);
+  assert.equal(tag("og:type"),"article");
+  assert.equal(tag("twitter:card"),"summary_large_image");
+  assert.equal(tag("og:url"),"https://hindustanjanmat.com"+path);
+  assert.equal(doc.querySelector('link[rel="canonical"]').href,tag("og:url"));
+  assert.equal(doc.querySelectorAll("link[hreflang]").length,2);
+  const image=new URL(tag("og:image"));
+  assert.equal(image.origin,"https://hindustanjanmat.com");
+  assert.equal(tag("twitter:image"),image.href);
+  const schemas=[...doc.querySelectorAll('script[type="application/ld+json"]')].map(node=>JSON.parse(node.textContent)["@type"]);
+  assert.ok(schemas.includes("NewsArticle")&&schemas.includes("BreadcrumbList"));
+  const jpeg=await route(image.pathname+image.search,200,"GET",agent);
+  assert.equal(jpeg.headers.get("content-type"),"image/jpeg");
+  const bytes=Buffer.from(await jpeg.arrayBuffer());
+  assert.ok(bytes.length>1000&&bytes[0]===255&&bytes[1]===216);
+  dom.window.close();
+ }
+}
+await route("/share/8888.jpg",404);
+await route("/share/invalid.jpg",404);
+await route("/share/1007.jpg",200,"HEAD");
 await route("/api/mail-worker", 401, "POST");
 await route("/api/resend", 503, "POST");
 await route("/api/subscription", 400);

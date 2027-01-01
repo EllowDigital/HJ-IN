@@ -162,6 +162,7 @@ export const listRecords = createServerFn({ method: "GET" })
           string,
           Json
         >;
+        if (row["status"]==="published")row["published_title"]=row["title"]??null;
         if (task["working_title"]) row["title"] = task["working_title"];
         row["desk_version"] = task["updated_at"] ?? null;
         row["desk_stage"] = task["stage"] ?? null;

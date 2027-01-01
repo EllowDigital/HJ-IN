@@ -28,6 +28,7 @@ async function picture(url:string) {
  let offset=0;
  for(const part of chunks){bytes.set(part,offset);offset+=part.byteLength}
  if(bytes[0]===255&&bytes[1]===216&&bytes[2]===255&&bytes.at(-2)===255&&bytes.at(-1)===217)return bytes;
+ return undefined;
 }
 
 // The caller supplies only a story number. The public, sessionless query resolves
