@@ -4,9 +4,9 @@ import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { readFileSync, readdirSync } from "node:fs";
 const db = new PGlite({ extensions: { pg_trgm } });
 const read = (p) => readFileSync(p, "utf8").replaceAll("\r", "");
-async function run(label, sql) {
+async function run(label, sql, rollback = false) {
   try {
-    await db.exec("begin;\n" + sql + "\ncommit;");
+    await db.exec("begin;\n" + sql + (rollback ? "\nrollback;" : "\ncommit;"));
   } catch (e) {
     console.error(
       label,
@@ -47,7 +47,8 @@ for (const doc of ["supabase-newsroom-release", "newsroom-controls-release"]) {
     .slice(doc === "newsroom-controls-release" ? 2 : 1);
   for (const [i, block] of blocks.entries()) await run(doc + i, block.split("```")[0]);
 }
-console.log("Baseline loaded");
+await run("Legacy media cleanup", read("scripts/fixtures/media.sql"), true);
+console.log("Baseline and legacy media cleanup passed");
 const releases = readdirSync("docs/releases")
   .filter((f) => f.endsWith(".sql"))
   .sort();
@@ -60,6 +61,7 @@ for (const file of releases) {
   await run(file, read("docs/releases/" + file));
   console.log(file, "OK");
 }
+await run("Newsroom media cleanup", read("scripts/fixtures/media.sql"), true);
 await run("verification", read("scripts/fixtures/newsroom.sql"));
 await run("mail verification", read("scripts/fixtures/mail.sql"));
 console.log("Editorial workflow, delivery and consent checks passed.");
