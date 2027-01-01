@@ -113,7 +113,7 @@ export async function readPublication(
   const multi = upgraded && !!filter.number;
   const byAuthor = upgraded && !!(filter.author || filter.authorIds?.length);
   const columns =
-    "id,language,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,location_scope,location_state,location_city,coverage_level,published_at,updated_at,is_featured,is_breaking,article_popularity(views),article_categories(category_id),article_locations(country,state,district,city),article_media(media_asset_id,purpose)" +
+    "section:categories!articles_category_id_fkey!inner(is_active),id,language,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,location_scope,location_state,location_city,coverage_level,published_at,updated_at,is_featured,is_breaking,article_popularity(views),article_categories(category_id),article_locations(country,state,district,city),article_media(media_asset_id,purpose)" +
     (multi ? ",translation_group_id,editorial,article_authors(author_id,position,credit)" : "") +
     (byAuthor ? ",matches_author:article_authors!inner(author_id)" : "") +
     (filter.number ? ",content,social_media_id,seo_title,seo_description" : "") +
@@ -135,11 +135,13 @@ export async function readPublication(
   let articleQuery = db
     .from("articles")
     .select(columns, { count: "exact" })
+    .eq("section.is_active", true)
     .eq("status", "published")
     .lte("published_at", new Date().toISOString())
     .order("published_at", { ascending: false })
     .order("id", { ascending: false })
     .range(from, from + pageSize - 1);
+  if (upgraded) articleQuery = articleQuery.or("language.eq.hi,edition_ready.eq.true");
   if (!filter.number || !upgraded)
     articleQuery = articleQuery.eq("language", english && upgraded ? "en" : "hi");
   if (!upgraded && english) articleQuery = articleQuery.eq("article_number", -1);
@@ -261,7 +263,11 @@ export async function readPublication(
     multi && first
       ? db
           .from("articles")
-          .select("language,slug,article_number")
+          .select(
+            "language,slug,article_number,section:categories!articles_category_id_fkey!inner(is_active)",
+          )
+          .eq("section.is_active", true)
+          .or("language.eq.hi,edition_ready.eq.true")
           .eq("translation_group_id", first.translation_group_id)
           .neq("id", first.id)
           .eq("status", "published")

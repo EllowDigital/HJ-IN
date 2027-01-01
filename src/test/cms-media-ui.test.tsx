@@ -66,6 +66,23 @@ afterEach(() => {
   localStorage.clear();
 });
 
+it("rechecks a missing file in record-only mode and reports a protected reference", async () => {
+  const existing = await api.listMedia();
+  api.listMedia.mockResolvedValue({ ...existing, canDelete: true });
+  api.pendingMedia.mockResolvedValue([]);
+  api.inspectMedia.mockResolvedValue({ status: "missing", history: "" });
+  api.deleteMedia.mockResolvedValue({ ok: false, message: "Protected by another revision." });
+  const approve = vi.spyOn(window, "confirm").mockReturnValue(true);
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Verify file" }));
+  await screen.findByText(/Deletion will recheck/);
+  fireEvent.click(screen.getByRole("button", { name: "Delete file" }));
+  await screen.findByText(/Protected by another revision/);
+  expect(approve).toHaveBeenCalledWith(expect.stringContaining("No original will be deleted"));
+  expect(api.deleteMedia).toHaveBeenCalledWith({
+    data: { id: "one", confirmed: true, missingOnly: true },
+  });
+});
 it("distinguishes failed thumbnails from provider absence and retains historical references", async () => {
   const existing = await api.listMedia();
   api.listMedia.mockResolvedValue({ ...existing, canDelete: true });

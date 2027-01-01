@@ -71,6 +71,27 @@ describe("Permanent media removal", () => {
     await expect(removeFromProvider(asset)).rejects.toThrow("changed");
     expect(request).toHaveBeenCalledOnce();
   });
+  it("acknowledges a completed retry only after confirming the database row is gone", async () => {
+    const check = vi
+      .fn()
+      .mockResolvedValueOnce({ data: null, error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: "503" } });
+    const db = {
+      rpc: vi.fn().mockResolvedValue({ error: { code: "P0001" } }),
+      from: () => ({
+        select() {
+          return this;
+        },
+        eq() {
+          return this;
+        },
+        maybeSingle: check,
+      }),
+    } as unknown as NewsClient;
+    expect(await removeFile(db, "admin", "media")).toBe("absent");
+    await expect(removeFile(db, "admin", "media")).rejects.toThrow(/lock/);
+    expect(request).not.toHaveBeenCalled();
+  });
   it("does not contact Cloudinary for a referenced file", async () => {
     const db = {
       rpc: vi.fn().mockResolvedValue({ data: null, error: null }),

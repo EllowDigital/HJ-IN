@@ -78,10 +78,16 @@ export async function removeFromProvider(asset: Identity, missingOnly = false) {
   return "removed";
 }
 
+async function removedAlready(db: NewsClient, id: string) {
+  const check = await db.from("media_assets").select("id").eq("id", id).maybeSingle();
+  return !check.error && !check.data;
+}
+
 /** A failed provider operation stays locked and visible in the admin retry queue. */
 export async function removeFile(db: NewsClient, actor: string, id: string, missingOnly = false) {
   const { data: assetId, error } = await control(db, "hj_claim_media", { _actor: actor, _id: id });
   if (error) {
+    if (error.code === "P0001" && (await removedAlready(db, id))) return "absent";
     if (error.code === "42501")
       throw new CleanupIssue("Administrator access is required. Sign in again.");
     if (error.code === "PGRST202" || error.code === "42883")
@@ -104,6 +110,7 @@ export async function removeFile(db: NewsClient, actor: string, id: string, miss
     .eq("id", id)
     .eq("status", "deleting")
     .maybeSingle();
+  if (!lookup && !asset && (await removedAlready(db, id))) return "absent";
   if (lookup || !asset || asset.cloudinary_asset_id !== assetId)
     throw new Error("The media record changed.");
   try {
@@ -113,6 +120,7 @@ export async function removeFile(db: NewsClient, actor: string, id: string, miss
       _id: id,
       _asset_id: assetId,
     });
+    if (result.error && (await removedAlready(db, id))) return "absent";
     if (result.error)
       throw new CleanupIssue(
         "Cloudinary file absent. Database cleanup incomplete. Retry under Incomplete deletions.",

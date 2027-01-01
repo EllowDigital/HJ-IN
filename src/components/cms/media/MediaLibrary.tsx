@@ -341,13 +341,16 @@ export function MediaLibrary({
     }
   }
   async function erase(chosen: { id: string; inUse: boolean }[], name?: string) {
+    const onlyRecords = chosen.every((a) => checks[a.id]?.status === "missing");
     if (
       busy ||
       !chosen.length ||
       chosen.some((a) => a.inUse) ||
       !window.confirm(
         (name ?? chosen.length + " selected file(s)") +
-          " will be permanently removed from Cloudinary and the media library. This cannot be undone. Continue?",
+          (onlyRecords
+            ? " is missing from Cloudinary. Remove the unreferenced library record after verification? No original will be deleted."
+            : " will be permanently removed from Cloudinary and the media library. This cannot be undone. Continue?"),
       )
     )
       return;
@@ -356,7 +359,8 @@ export function MediaLibrary({
     setPending(true);
     setError("");
     const failures: string[] = [];
-    let reconciled = 0;
+    let reconciled = 0,
+      absent = 0;
     try {
       for (const a of chosen) {
         const label = rows.find((row) => row.id === a.id)?.filename ?? name ?? "File";
@@ -366,6 +370,7 @@ export function MediaLibrary({
           });
           if (!result.ok) failures.push(label + " · " + result.message);
           else if (result.result === "missing") reconciled++;
+          else if (result.result === "absent") absent++;
         } catch {
           failures.push(
             label + " · No confirmation received. Refresh the library before trying again.",
@@ -378,7 +383,8 @@ export function MediaLibrary({
       if (failures.length) setError(failures.join(" · "));
       if (reconciled)
         toast.success("Already absent from Cloudinary. Library records removed: " + reconciled);
-      if (chosen.length > failures.length + reconciled) toast.success("Files deleted.");
+      if (absent) toast.message("Already removed from the library: " + absent);
+      if (chosen.length > failures.length + reconciled + absent) toast.success("Files deleted.");
     } finally {
       lock.current = false;
       setPending(false);

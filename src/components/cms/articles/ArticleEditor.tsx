@@ -107,6 +107,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     [subtitle, setSubtitle] = useState(""),
     [slug, setSlug] = useState(""),
     [savedSlug, setSavedSlug] = useState(""),
+    [savedTitle, setSavedTitle] = useState(""),
     [excerpt, setExcerpt] = useState(""),
     [category, setCategory] = useState(""),
     [secondary, setSecondary] = useState<string[]>([]),
@@ -165,6 +166,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     setVideo(loaded.data.videoId ?? null);
     setManual(true);
     setTitle(a.title);
+    setSavedTitle(a.title);
     setSubtitle(a.subtitle ?? "");
     setSlug(a.slug);
     setSavedSlug(a.slug);
@@ -297,7 +299,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
 
       setId(result.id);
       setNumber(result.article_number);
-      setSavedSlug(slug);
+      setSavedSlug(parsed.data.slug);
+      setSavedTitle(parsed.data.title);
       if (access.data?.profile?.id) {
         try {
           const key = "hj-draft-" + access.data.profile.id;
@@ -539,7 +542,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
             </Button>
           )}
           {status === "published" && number && (
-            <ShareStory title={title} number={number} slug={savedSlug} />
+            <ShareStory title={savedTitle} number={number} slug={savedSlug} />
           )}
           <span role="status" className="text-xs text-muted-foreground">
             {saveError ? null : message || hint}
