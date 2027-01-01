@@ -47,6 +47,8 @@ export const subscriberList = createServerFn({ method: "GET" })
       q: z.string().max(120),
       page,
       filter: z.enum(["all", "active", "pending", "suppressed", "unsubscribed"]),
+      lang: z.enum(["all", "hi", "en"]).optional(),
+      category: uuid.optional(),
     }),
   )
   .handler(async ({ context, data }) => {
@@ -56,29 +58,49 @@ export const subscriberList = createServerFn({ method: "GET" })
       .select("id,email,lang,categories,status,created_at,updated_at", { count: "exact" });
     if (data.q) query = query.ilike("email", "%" + data.q.replace(/[_%]/g, "") + "%");
     if (data.filter !== "all") query = query.eq("status", data.filter);
+    if (data.lang && data.lang !== "all") query = query.eq("lang", data.lang);
+    if (data.category) query = query.contains("categories", [data.category]);
     const result = await query
       .order("created_at", { ascending: false })
+      .order("id")
       .range(data.page * 50, data.page * 50 + 49);
     if (result.error) throw new Error("Unable to load subscribers.");
-    const history = await db
+    return { rows: result.data, total: result.count ?? 0 };
+  });
+export const consentHistory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ subscriber: uuid, page }))
+  .handler(async ({ context, data }) => {
+    const db = mailDb(await authorized(context));
+    const result = await db
       .from("hj_consent")
-      .select("*")
-      .in(
-        "subscriber",
-        result.data.map((s) => s.id),
-      )
+      .select("id,kind,source,created_at", { count: "exact" })
+      .eq("subscriber", data.subscriber)
       .order("created_at", { ascending: false })
-      .limit(500);
-    if (history.error) throw new Error("Unable to load consent history.");
+      .order("id")
+      .range(data.page * 20, data.page * 20 + 19);
+    if (result.error) throw new Error("Could not load consent history.");
     return {
-      rows: result.data,
       total: result.count ?? 0,
-      events: history.data.map((e) => ({
-        subscriber: e.subscriber,
-        kind: e.kind,
-        created_at: e.created_at,
+      rows: result.data.map((row) => ({
+        ...row,
+        source: ["reader", "provider"].includes(row.source) ? row.source : "staff import",
       })),
     };
+  });
+export const suppressedAddresses = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ q: z.string().max(120), page }))
+  .handler(async ({ context, data }) => {
+    const db = mailDb(await authorized(context));
+    let query = db.from("hj_suppression").select("email,reason,created_at", { count: "exact" });
+    if (data.q) query = query.ilike("email", "%" + data.q.replace(/[_%]/g, "") + "%");
+    const result = await query
+      .order("created_at", { ascending: false })
+      .order("email")
+      .range(data.page * 50, data.page * 50 + 49);
+    if (result.error) throw new Error("Could not load suppressed addresses.");
+    return { total: result.count ?? 0, rows: result.data };
   });
 export const importSubscribers = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -414,8 +436,10 @@ export const mailOperation = createServerFn({ method: "POST" })
             .single();
     if (result.error)
       throw new Error("Cannot update this item. Check retry window and delivery state.");
-    await deskDb(client)
+    const audit = await deskDb(client)
       .from("hj_events")
       .insert({ actor: context.userId, kind: "mail_" + data.action, details: { id: data.id } });
+    if (audit.error)
+      throw new Error("Message updated. Activity receipt unavailable. Refresh before retrying.");
     return true;
   });

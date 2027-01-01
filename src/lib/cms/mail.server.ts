@@ -22,8 +22,14 @@ type Tables = {
   hj_deliveries: Table<Delivery>;
   hj_mail_events: Table<{ delivery: string; kind: string; created_at: string }>;
   hj_subscribers: Table<Subscriber>;
-  hj_consent: Table<{ subscriber: string; kind: string; created_at: string }>;
-  hj_suppression: Table<{ email: string; reason: string }>;
+  hj_consent: Table<{
+    id: string;
+    source: string;
+    subscriber: string;
+    kind: string;
+    created_at: string;
+  }>;
+  hj_suppression: Table<{ created_at: string; email: string; reason: string }>;
 };
 export function mailDb(db: NewsClient) {
   return db as unknown as SupabaseClient<{

@@ -44,16 +44,18 @@ bun run dev
 
 ## Developer commands
 
-| Command                          | Purpose          |
-| :------------------------------- | :--------------- |
-| `bun run test -- --maxWorkers=2` | Regression tests |
-| `bun run lint`                   | Lint checks      |
-| `bunx tsc --noEmit`              | Type checking    |
-| `bun run format`                 | Format source    |
-| `bun run build`                  | Production build |
-| `bun run preview`                | Preview build    |
+| Command                          | Purpose                                                                 |
+| :------------------------------- | :---------------------------------------------------------------------- |
+| `bun run test -- --maxWorkers=2` | Regression tests                                                        |
+| `bun run lint`                   | Lint checks                                                             |
+| `bun run typecheck`              | Type checking                                                           |
+| `npm run test:newsroom`          | In-memory SQL migration and policy tests                                |
+| `npm run test:build`             | Offline Netlify route and client bundle checks after a production build |
+| `bun run format`                 | Format source                                                           |
+| `bun run build`                  | Production build                                                        |
+| `bun run preview`                | Preview build                                                           |
 
-Lovable manages editor preview builds automatically. Review [package.json](package.json) for current scripts.
+Lovable manages editor preview builds automatically. Review [package.json](package.json) for current scripts. The verification commands use the committed npm lockfile and include local development dependencies. Run `npm run test:build -- <build-directory>` when the Netlify build is in a separate copy. These local checks do not need production credentials. See [verification scope and pending work](docs/releases/README.md#verification).
 
 ## Architecture
 

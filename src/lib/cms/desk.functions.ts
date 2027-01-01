@@ -248,6 +248,7 @@ export const deskStory = createServerFn({ method: "GET" })
     const names = new Map(authors.data.map((a) => [a.id, a]));
     const involved = new Set([
       lastEditor,
+      task.lock_owner,
       task.writer,
       task.reviewer,
       task.published_by,
@@ -257,8 +258,15 @@ export const deskStory = createServerFn({ method: "GET" })
       ...history.data.map((h) => h.actor),
       ...versions.data.map((v) => v.actor),
     ]);
+    const known = new Set(staff.map((person) => person.id));
+    const former = [...involved].filter((id): id is string => !!id && !known.has(id));
+    const previousStaff = former.length
+      ? await admin.from("profiles").select("id,full_name").in("id", former)
+      : { data: [], error: null };
+    if (previousStaff.error) throw new Error("Could not resolve previous staff credits.");
     return {
       task,
+      previousStaff: previousStaff.data,
       reviewer,
       manager,
       people: staff.filter((p) => manager || involved.has(p.id)),
@@ -372,6 +380,7 @@ export const diagnostics = createServerFn({ method: "GET" })
         "schedule_failed",
       ])
       .order("created_at", { ascending: false })
+      .order("id")
       .range(data.page * 20, data.page * 20 + 20);
     if (result.error) throw new Error("Audit history unavailable.");
     const staff = await team(client);

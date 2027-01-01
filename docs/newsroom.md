@@ -11,6 +11,21 @@ See the [implementation report, access matrix and database runbook](releases/REA
 5. The bell opens assignment and decision history. In My profile, choose notification preferences and enable account verification. The search control also opens staff activity for administrators. Only Developers see integration checks. A configured key does not establish that a provider is reachable.
 6. Use Mailing centre to save and preview templates or campaigns. Sending requires separate provider, worker and consent configuration. Never use production recipients during testing.
 
+### Using the review desk
+
+- Choose a stage, assignment scope, order, page size and level of detail. The bell can show unread notices only. The dashboard and full review desk retain their own per-account choices.
+- Use the feedback field for comments and decisions. Reviewers can open **Private reviewer note** for sensitive discussions. Paging between history and revisions keeps drafts on the screen. A reservation or fact check never posts an unfinished comment.
+- Use **Credits** in Authors for dated public and internal contributions. A linked writer sees only their own directory record. A profile merge keeps earlier credit identities. For byline changes after publication, save a new revision and release it through the review desk.
+- Withdrawing a schedule unlocks editing. Changes clear the previous approval. A replacement publication keeps the original number and first publication date. The calendar uses India time and the scheduling control uses the browser's local time.
+- Use **Change media** to review a replacement before accepting. The previous asset remains available. Enter only publishable information in credit, source and copyright fields.
+- Developers can expand **System health** on the dashboard to check owner access, late releases, schedule errors, failed mail and pending media deletions. Settings indicators describe server configuration. Verify provider connectivity separately.
+
+### Communication
+
+Select **Mailing centre** for templates, messages, campaigns and consent records. Start from an existing template to link the next version. Open a message to preview it and follow its template history. Link previews cannot change subscription state. The message preview uses the currently published headlines.
+
+Subscribers can request different language or category preferences by submitting the newsletter form again and confirming the email. A staff import requests confirmation. Filter subscriber records by address, language, status or an explicitly chosen category. Export covers the current page. Use **Suppression** for bounce and complaint records. Staff alerts follow the language and opt-in under **My profile**. See [delivery setup and safeguards](releases/README.md#mail-and-newsletters).
+
 ## Existing release
 
 The publication uses Hindi content and an English staff interface. The persistent share URL is `/n/<article_number>`. The current canonical URL is `/news/<slug>-<article_number>`. Historical slugs, UUIDs and obsolete canonical slugs resolve through a published-story check. Private drafts and scheduled stories remain protected. Article numbers start at 1001 and can contain gaps. They are permanent identifiers, not a count of published stories.

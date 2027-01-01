@@ -14,6 +14,8 @@ import {
   mailStories,
   mailOperation,
   subscriberList,
+  consentHistory,
+  suppressedAddresses,
   importSubscribers,
 } from "@/lib/cms/mail.functions";
 import { addresses, campaignKinds, confirmationText, renderMail, type Mail } from "@/lib/cms/mail";
@@ -28,6 +30,7 @@ const folders = [
   "template",
   "archived",
   "subscribers",
+  "suppression",
 ] as const;
 const stamp = (s: string) =>
   new Date(s).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
@@ -38,7 +41,9 @@ export function MailCentre() {
     [id, setId] = useState(""),
     [compose, setCompose] = useState<Mail | null | false>(false);
   const q = useDebouncedValue(term, 300);
-  const input = { page, q, folder: folder === "subscribers" ? ("all" as const) : folder };
+  const audience = folder === "subscribers" || folder === "suppression";
+  const client = useQueryClient();
+  const input = { page, q: audience ? "" : q, folder: audience ? ("all" as const) : folder };
   const box = useQuery({
     queryKey: ["mail", input],
     queryFn: () => mailbox({ data: input }),
@@ -58,7 +63,13 @@ export function MailCentre() {
         }
       />
       {box.error ? (
-        <Button variant="outline" onClick={() => box.refetch()}>
+        <Button
+          variant="outline"
+          onClick={() => {
+            void box.refetch();
+            if (audience) void client.invalidateQueries({ queryKey: ["subscribers"] });
+          }}
+        >
           Retry mailbox
         </Button>
       ) : !box.data || !counts ? (
@@ -126,9 +137,7 @@ export function MailCentre() {
                 <input
                   type="search"
                   aria-label="Search"
-                  placeholder={
-                    folder === "subscribers" ? "Search email addresses" : "Search subjects"
-                  }
+                  placeholder={audience ? "Search email addresses" : "Search subjects"}
                   value={term}
                   maxLength={100}
                   onChange={(e) => {
@@ -141,7 +150,13 @@ export function MailCentre() {
                 </Button>
               </div>
               {folder === "subscribers" ? (
-                <Subscribers marketing={box.data.marketing} q={q} />
+                <Subscribers
+                  marketing={box.data.marketing}
+                  categories={box.data.categories}
+                  q={q}
+                />
+              ) : folder === "suppression" ? (
+                <Suppression key={q} q={q} />
               ) : (
                 <>
                   {!box.data.rows.length && <p className="p-6">No messages in this view.</p>}
@@ -446,15 +461,105 @@ function MessagePreview({ message: m }: { message: Mail }) {
     </details>
   );
 }
-function Subscribers({ q, marketing }: { q: string; marketing: boolean }) {
-  const [page, setPage] = useState(0),
-    [filter, setFilter] = useState<Parameters<typeof subscriberList>[0]["data"]["filter"]>("all");
+function Suppression({ q }: { q: string }) {
+  const [page, setPage] = useState(0);
+  const list = useQuery({
+    queryKey: ["subscribers", "suppression", q, page],
+    queryFn: () => suppressedAddresses({ data: { q, page } }),
+  });
+  return (
+    <section className="p-4 space-y-3 text-sm">
+      <h2 className="font-semibold">Suppressed addresses</h2>
+      <p>
+        Provider reports prevent further sends to these addresses, including those without a
+        newsletter subscription.
+      </p>
+      {list.isPending ? (
+        <TableSkeleton />
+      ) : list.error ? (
+        <p role="alert">Suppression list unavailable. Use Refresh to retry.</p>
+      ) : !list.data.rows.length ? (
+        <p>No matching addresses.</p>
+      ) : (
+        list.data.rows.map((row) => (
+          <div key={row.email} className="border-t pt-2 break-words">
+            <strong>{row.email}</strong>
+            <p>
+              {row.reason} · {stamp(row.created_at)}
+            </p>
+          </div>
+        ))
+      )}
+      <Pager page={page} size={50} setPage={setPage} count={list.data?.total ?? 0} />
+    </section>
+  );
+}
+function SubscriberHistory({ subscriber }: { subscriber: string }) {
+  const [page, setPage] = useState(0);
+  const [open, setOpen] = useState(false);
+  const history = useQuery({
+    queryKey: ["subscribers", "consent", subscriber, page],
+    queryFn: () => consentHistory({ data: { subscriber, page } }),
+    enabled: open,
+  });
+  return (
+    <details className="mt-2 text-sm" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className="cursor-pointer">Consent history</summary>
+      {open &&
+        (history.isPending ? (
+          <p role="status">Loading…</p>
+        ) : history.error ? (
+          <Button variant="outline" onClick={() => history.refetch()}>
+            Retry consent history
+          </Button>
+        ) : (
+          <>
+            {!history.data.total && <p>No consent events recorded.</p>}
+            {history.data.rows.map((row) => (
+              <p key={row.id}>
+                {row.kind} · {row.source} · {stamp(row.created_at)}
+              </p>
+            ))}
+            {history.data.total > 20 && (
+              <Pager page={page} size={20} setPage={setPage} count={history.data.total} />
+            )}
+          </>
+        ))}
+    </details>
+  );
+}
+function Subscribers({
+  q,
+  marketing,
+  categories,
+}: {
+  q: string;
+  marketing: boolean;
+  categories: Awaited<ReturnType<typeof mailbox>>["categories"];
+}) {
+  const [paging, move] = useState({ page: 0, q });
+  const page = paging.q === q ? paging.page : 0;
+  const setPage = (next: number) => move({ q, page: next });
+  const [filter, setFilter] = useWorkspacePreference(
+    "subscriberStatus",
+    ["all", "active", "pending", "suppressed", "unsubscribed"],
+    "all",
+  );
+  const [edition, setEdition] = useWorkspacePreference(
+    "subscriberLanguage",
+    ["all", "hi", "en"],
+    "all",
+  );
+  const [category, setCategory] = useState("");
   const [raw, setRaw] = useState(""),
     [lang, setLang] = useState<"hi" | "en">("hi"),
     [consent, setConsent] = useState(false);
   const list = useQuery({
-    queryKey: ["subscribers", page, filter, q],
-    queryFn: () => subscriberList({ data: { page, filter, q } }),
+    queryKey: ["subscribers", "list", page, filter, q, edition, category],
+    queryFn: () =>
+      subscriberList({
+        data: { page, filter, q, lang: edition, ...(category ? { category } : {}) },
+      }),
   });
   const add = useMutation({
     mutationFn: () => importSubscribers({ data: { emails: addresses(raw), lang, consent: true } }),
@@ -474,9 +579,9 @@ function Subscribers({ q, marketing }: { q: string; marketing: boolean }) {
   function download() {
     if (!list.data) return;
     const csv = [
-      "email,language,status",
+      "email,language,status,category_ids",
       ...list.data.rows.map((s) =>
-        [s.email, s.lang, s.status]
+        [s.email, s.lang, s.status, s.categories.join("|")]
           .map((v) => '"' + v.replace(/^[=+@-]/, "'$&").replaceAll('"', '""') + '"')
           .join(","),
       ),
@@ -533,6 +638,33 @@ function Subscribers({ q, marketing }: { q: string; marketing: boolean }) {
             <option key={k}>{k}</option>
           ))}
         </select>
+        <select
+          aria-label="Subscriber language"
+          value={edition}
+          onChange={(e) => {
+            setEdition(e.target.value as typeof edition);
+            setPage(0);
+          }}
+        >
+          <option value="all">Both editions</option>
+          <option value="hi">Hindi</option>
+          <option value="en">English</option>
+        </select>
+        <select
+          aria-label="Explicit category preference"
+          value={category}
+          onChange={(e) => {
+            setCategory(e.target.value);
+            setPage(0);
+          }}
+        >
+          <option value="">All category preferences</option>
+          {categories.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.name_en || item.name_hi}
+            </option>
+          ))}
+        </select>
         <Button variant="outline" disabled={!list.data?.rows.length} onClick={download}>
           Export this page
         </Button>
@@ -541,19 +673,25 @@ function Subscribers({ q, marketing }: { q: string; marketing: boolean }) {
         <p role="alert">Subscribers unavailable.</p>
       ) : list.isPending ? (
         <TableSkeleton />
+      ) : !list.data.rows.length ? (
+        <p>No matching subscribers.</p>
       ) : (
         list.data.rows.map((s) => (
           <details key={s.id} className="border-b pb-3 break-all">
             <summary>
               {s.email} · {s.lang} · {s.status}
             </summary>
-            {list.data.events
-              .filter((e) => e.subscriber === s.id)
-              .map((e, i) => (
-                <p key={i}>
-                  {e.kind} · {stamp(e.created_at)}
-                </p>
-              ))}
+            <p className="text-sm">
+              {s.categories.length
+                ? s.categories
+                    .map((id) => {
+                      const item = categories.find((c) => c.id === id);
+                      return item?.name_en || item?.name_hi || "Inactive category";
+                    })
+                    .join(", ")
+                : "All categories"}
+            </p>
+            <SubscriberHistory subscriber={s.id} />
           </details>
         ))
       )}

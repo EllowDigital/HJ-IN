@@ -3,7 +3,22 @@
 The CMS uses the existing external Supabase Auth project. No shared passwords,
 public registration, or replacement authentication service is introduced.
 
-## Staff management
+## Staged newsroom access
+
+With the [managed newsroom release](releases/README.md#access-and-attribution)
+and `NEWSROOM_V2` enabled, the Founder can also manage managing editors,
+senior journalists and contributors. Only Super Admins can appoint another
+administrator. The original Developer's bootstrap UUID remains protected even
+from other Super Admins. Changes to a staff role clear its editorial overrides.
+For an enrolled account, verify the authenticator challenge before opening
+the staff workspace. Membership and access must be checked on the server.
+
+Allow the exact `/admin/reset-password` callback on each approved origin.
+Configure Supabase Auth email delivery separately from the CMS mail worker.
+Test invitations and recovery on controlled addresses with both a fresh
+session and an existing signed-in session.
+
+## Staff management on the existing four-role release
 
 - Super Admins can invite Journalists, Editors, Admins, and Super Admins.
 - Admins can invite and manage Journalists and Editors only. Nobody can change

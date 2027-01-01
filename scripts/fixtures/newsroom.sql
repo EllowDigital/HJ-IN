@@ -23,7 +23,7 @@ begin
  begin update public.profiles set is_active=false where id=owner_id;raise exception 'Owner suspended';exception when insufficient_privilege then null;end;
  begin perform public.manage_staff_access(founder,reviewer,'super_admin',true);raise exception 'Founder promotion succeeded';exception when others then if sqlerrm not like 'Cannot manage equal%' then raise;end if;end;
  if has_table_privilege('authenticated','articles','update') or has_function_privilege('authenticated','public.hj_story(uuid,text,jsonb)','execute') then raise exception 'Direct write grants';end if;
- -- Protect the founder's target even when there is another active Super Admin.
+ -- Keep the original owner protected even when there is another active Super Admin.
  insert into auth.users(id,email) values(second_admin,second_admin::text||'@example.invalid');
  update public.profiles set is_active=true where id=second_admin;
  perform public.manage_staff_access(owner_id,second_admin,'super_admin',true);
@@ -96,6 +96,20 @@ begin
  if exists(select id from public.articles where id=linked) then raise exception 'Premature English release';end if;
  reset role;
  set local role service_role;
+ -- Exercise a revoked scheduler grant, then return to the approved revision for direct publication.
+ begin
+  perform public.hj_permission(founder,manager,'schedule',true);
+  perform public.hj_story(manager,'schedule',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at','release_at',now()+interval '2 hours'));
+  update public.hj_desk set release_at=now()-interval '1 second' where article_id=linked;
+  perform public.hj_permission(founder,manager,'schedule',false);
+  if public.publish_due_articles()<>0 or exists(select from public.articles where id=linked and status='published') then raise exception 'Revoked scheduler published';end if;
+  if not exists(select from public.hj_events where article_id=linked and kind='schedule_failed') then raise exception 'Schedule failure lost';end if;
+  perform public.hj_permission(founder,manager,'schedule',true);
+  if public.publish_due_articles()<>1 then raise exception 'Restored permission did not release';end if;
+  if public.publish_due_articles()<>0 then raise exception 'Retry published twice';end if;
+  raise exception using errcode='ZX001',message='Roll back only this scheduler scenario';
+ exception when sqlstate 'ZX001' then null;
+ end;
  result=public.hj_story(manager,'publish',jsonb_build_object('id',linked,'expected_updated_at',result->>'updated_at'));
  if (select count(*) from public.article_authors where article_id=linked)<>3 then raise exception 'Missing contribution';end if;
  if exists(select from public.articles where id=linked and editorial ? 'references') then raise exception 'Private source leaked';end if;
@@ -115,6 +129,8 @@ begin
  reset role;
  perform set_config('request.jwt.claim.sub',writer::text,true);
  set local role authenticated;
+ if has_table_privilege('authenticated','hj_events','select') or has_table_privilege('authenticated','hj_events','update') or has_table_privilege('service_role','hj_versions','update') or has_table_privilege('service_role','hj_events','delete') then raise exception 'History access too broad';end if;
+ if exists(select from public.hj_notifications where user_id<>writer) then raise exception 'Notification crossed accounts';end if;
  if has_column_privilege('authenticated','public.articles','author_id','UPDATE') or has_column_privilege('authenticated','public.authors','slug','UPDATE') then raise exception 'Unexpected raw column grant';end if;
  if public.hj_stage_counts() is distinct from (select coalesce(jsonb_object_agg(stage,n),'{}') from (select stage,count(*) as n from public.hj_desk group by stage) x) then raise exception 'Stage count not scoped';end if;
  if exists(select from public.hj_desk where article_id=linked) then raise exception 'Assignment leaked';end if;
@@ -128,6 +144,10 @@ begin
  if not exists(select from public.hj_desk where article_id=sid) then raise exception 'Assigned writer denied';end if;
  reset role;
  set local role service_role;
+ uid=gen_random_uuid();
+ perform public.hj_login(writer,uid);
+ perform public.hj_login(writer,uid);
+ if (select count(*) from public.hj_notifications where user_id=writer and kind='security')<>1 then raise exception 'Duplicate session alert';end if;
  if (select working_title from public.hj_desk where article_id=sid)<>'नया संस्करण' then raise exception 'Old working title';end if;
  begin perform public.hj_plan(writer,date_trunc('month',now())::date,0);raise exception 'Writer saw the whole team';exception when insufficient_privilege then null;end;
  if (public.hj_plan(manager,date_trunc('month',now() at time zone 'Asia/Kolkata')::date,0)->>'total')::int<1 then raise exception 'Missing publications';end if;

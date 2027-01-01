@@ -1,3 +1,10 @@
+# Newsroom verification · 1 January 2027
+
+- [x] Rehearse all ten proposed database scripts, ownership controls, role overrides, credit protection, reviewer reassignment, scheduling retries and consent using local fixtures.
+- [x] Add author history, separate reviewer notes, language-aware alerts, suppression lookup, notification filters, platform diagnostics and media attribution. Check local feed output and disabled worker routes.
+- [ ] Rehearse the managed release on a restored staging project, including real staff sessions, joined API queries and the hourly job. Keep the release switches off until verified.
+- [ ] Complete the [release checklist](docs/releases/README.md#verification) for provider delivery, authenticated media, data parity and browser coverage. Older entries below are dated implementation notes.
+
 # Public edition design and loading
 
 - [x] Refine the public masthead, responsive lead and supporting stories, section layouts, article reading, search and contact presentation while preserving news and sharing links.

@@ -1,6 +1,6 @@
 import { PlanningCalendar } from "./PlanningCalendar";
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useBlocker } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ClipboardCheck, Clock, Lock, ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
@@ -245,6 +245,17 @@ export default function ReviewQueue({ compact = false }: { compact?: boolean }) 
 type Input = Parameters<typeof workflow>[0]["data"];
 type Snapshot = Awaited<ReturnType<typeof deskStory>>;
 export function ReviewStory({ id, access }: { id: string; access: Access }) {
+  return <ReviewWork key={access.profile.id + ":" + id} id={id} access={access} />;
+}
+function ReviewWork({ id, access }: { id: string; access: Access }) {
+  const [note, setNote] = useState("");
+  const [privateNote, setPrivateNote] = useState("");
+  const [schedule, setSchedule] = useState("");
+  const dirty = !!(note.trim() || privateNote.trim());
+  useBlocker({
+    shouldBlockFn: () => dirty && !window.confirm("Discard unsent editorial notes?"),
+    enableBeforeUnload: dirty,
+  });
   const [page, setPage] = useState(0);
   const [historyPage, setHistoryPage] = useState(0);
   const q = useQuery({
@@ -271,6 +282,7 @@ export function ReviewStory({ id, access }: { id: string; access: Access }) {
           key={q.data.task.updated_at}
           item={q.data}
           access={access}
+          draft={{ note, setNote, privateNote, setPrivateNote, schedule, setSchedule }}
           page={page}
           setPage={setPage}
           historyPage={historyPage}
@@ -281,6 +293,7 @@ export function ReviewStory({ id, access }: { id: string; access: Access }) {
   );
 }
 function Case({
+  draft,
   item,
   access,
   page,
@@ -289,6 +302,14 @@ function Case({
   setHistoryPage,
 }: {
   item: Snapshot;
+  draft: {
+    note: string;
+    setNote: (v: string) => void;
+    privateNote: string;
+    setPrivateNote: (v: string) => void;
+    schedule: string;
+    setSchedule: (v: string) => void;
+  };
   access: Access;
   page: number;
   setPage: (n: number) => void;
@@ -296,14 +317,15 @@ function Case({
   setHistoryPage: (n: number) => void;
 }) {
   const { task: t, manager, reviewer, article: a, people, versions } = item;
-  const [note, setNote] = useState(""),
-    [schedule, setSchedule] = useState(""),
-    [compare, setCompare] = useState(0);
+  const { note, setNote, privateNote, setPrivateNote, schedule, setSchedule } = draft;
+  const [compare, setCompare] = useState(0);
   const cache = useQueryClient();
   const change = useMutation({
     mutationFn: (data: Input) => workflow({ data }),
     onSuccess: async (_, data) => {
-      setNote("");
+      if (data.action === "note") setPrivateNote("");
+      else if (data.note) setNote("");
+      if (data.action === "schedule") setSchedule("");
       setHistoryPage(0);
       toast.success("Recorded · " + label(data.action));
       if (["unpublish", "publish", "archive"].includes(data.action)) notifyPublicationChange();
@@ -324,7 +346,12 @@ function Case({
     },
     onError: (e) => toast.error(e.message),
   });
-  const name = (id: string | null) => people.find((p) => p.id === id)?.full_name || "Unassigned";
+  const name = (id: string | null) =>
+    id
+      ? people.find((p) => p.id === id)?.full_name ||
+        item.previousStaff?.find((p) => p.id === id)?.full_name ||
+        "Former staff member"
+      : "Unassigned";
   const locked = !!t.lock_until && Date.parse(t.lock_until) > Date.now();
   const user = access.profile.id,
     admin = canAdminister(access.role),
@@ -337,12 +364,19 @@ function Case({
     !["published", "scheduled", "archived"].includes(t.stage) &&
     (admin || t.stage === "approved");
   function send(action: Input["action"], more: Partial<Input> = {}) {
+    // Reserving a lock, checking facts and changing assignments do not post unfinished feedback.
+    const message =
+      action === "note"
+        ? privateNote
+        : ["lock", "unlock", "assign", "review", "check", "restore"].includes(action)
+          ? ""
+          : note;
     if (
       (["changes", "reject", "comment", "note", "request", "unpublish", "archive"].includes(
         action,
       ) ||
         (["publish", "schedule"].includes(action) && t.stage !== "approved")) &&
-      !note.trim()
+      !message.trim()
     ) {
       toast.error("Add feedback or a reason first.");
       return;
@@ -354,7 +388,13 @@ function Case({
       !window.confirm(label(action) + " article #" + a.article_number + "?")
     )
       return;
-    change.mutate({ action, id: t.article_id, expected_updated_at: t.updated_at, note, ...more });
+    change.mutate({
+      action,
+      id: t.article_id,
+      expected_updated_at: t.updated_at,
+      note: message,
+      ...more,
+    });
   }
   const button = (action: Input["action"], text: string, disabled = false) => (
     <Button
@@ -460,8 +500,11 @@ function Case({
             <h2 className="font-bold">Feedback & decisions</h2>
             {item.history.map((h) => (
               <div className="border-b py-3 last:border-0" key={h.id}>
-                <strong className="capitalize">{label(h.kind)}</strong> · {name(h.actor)} · v
-                {h.revision} <small>{date(h.created_at)}</small>
+                <strong className="capitalize">
+                  {h.kind === "note" ? "Private note" : label(h.kind)}
+                </strong>{" "}
+                · {h.actor ? name(h.actor) : "System"} · v{h.revision}{" "}
+                <small>{date(h.created_at)}</small>
                 {h.note && <p className="whitespace-pre-wrap">{h.note}</p>}
               </div>
             ))}
@@ -573,18 +616,34 @@ function Case({
           </div>
           <section className="cms-panel p-4 hj-form">
             <h2 className="font-bold">Editorial actions</h2>
+            {reviewer && (
+              <details className="rounded border p-3">
+                <summary className="cursor-pointer font-semibold">Private reviewer note</summary>
+                <label className="mt-2 grid gap-1">
+                  Visible to reviewers and newsroom managers
+                  <textarea
+                    rows={3}
+                    maxLength={3000}
+                    value={privateNote}
+                    disabled={change.isPending}
+                    onChange={(e) => setPrivateNote(e.target.value)}
+                  />
+                </label>
+                {button("note", "Save private note", !privateNote.trim())}
+              </details>
+            )}
             <label>
               Feedback or override reason
               <textarea
                 rows={3}
                 maxLength={3000}
                 value={note}
+                disabled={change.isPending}
                 onChange={(e) => setNote(e.target.value)}
               />
             </label>
             <div className="flex flex-wrap gap-2">
               {button("comment", "Comment")}
-              {reviewer && button("note", "Private note")}
               {button("request", "Request collaborator")}
               {reviewer &&
                 ["submitted", "resubmitted", "on_hold"].includes(t.stage) &&
