@@ -6,7 +6,7 @@ import { placeLabel } from "@/data/locations";
 const from = vi.hoisted(() => vi.fn());
 vi.mock("@/data/publication.server", () => ({ publicDb: () => ({ from }) }));
 afterEach(() => {
-  vi.resetAllMocks();
+  vi.useRealTimers(); vi.resetAllMocks();
   vi.unstubAllEnvs();
 });
 describe("Public edition URLs", () => {
@@ -41,7 +41,7 @@ function table(error: unknown = null) {
   const item = {
     slug: "new-story",
     language: "en",
-    article_number: 1051,
+    article_number: 1051,featured_media_id:"cover",
     title: "बात & News <24> \u0001",
     published_at: "2026-12-30T04:00:00Z",
     updated_at: "2026-12-31T01:00:00Z",
@@ -54,7 +54,7 @@ function table(error: unknown = null) {
     lte: vi.fn().mockReturnThis(),
     gte: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
-    range: vi.fn().mockReturnThis(),
+    range: vi.fn().mockReturnThis(),returns:vi.fn().mockReturnThis(),count:1,
     or: vi.fn().mockReturnThis(),
   };
   from.mockReturnValue(db);
@@ -64,10 +64,11 @@ describe("XML output", () => {
   it("filters XML control characters and preserves valid Unicode", () => {
     expect(xml('A\u0000\ud800😀 & "खबर"')).toBe("A😀 &amp; &quot;खबर&quot;");
   });
-  it.each(["sitemap", "news", "rss"] as const)(
+  it.each(["sitemap", "news", "image", "rss"] as const)(
     "serializes a valid %s using the published edition query",
     async (kind) => {
       vi.stubEnv("NEWSROOM_V2", "true");
+      vi.useFakeTimers({now:new Date("2026-12-31T11:00:00Z")});
       const db = table();
       const response = await feed(kind, new Request("https://example.invalid/?lang=en"));
       expect(response.status).toBe(200);
@@ -85,9 +86,27 @@ describe("XML output", () => {
         expect(doc.querySelector("item title")?.textContent).toBe("बात & News <24> ");
         expect(db.eq).toHaveBeenCalledWith("language", "en");
       } else expect(doc.querySelector("lastmod")?.textContent).toBe("2026-12-31T01:00:00Z");
+      if(kind==="image")expect(doc.getElementsByTagNameNS("*","loc")[1]?.textContent).toContain("/share/1051.jpg?v=");
       if (kind === "news") expect(db.gte).toHaveBeenCalledWith("published_at", expect.any(String));
     },
   );
+  it("splits large indexes and drops stale, invalid, duplicate and syndicated URLs on regeneration",async()=>{
+    vi.stubEnv("NEWSROOM_V2","true");
+    const db=table();
+    const item=db.data[0]!;
+    const read=async(path="")=>feed("sitemap",new Request("https://example.invalid/"+path));
+    db.data=Array(500).fill(item);db.count=501;
+    expect(await (await read()).text()).toContain("/sitemap.xml?part=2");
+    db.data=[item,item,{...item,slug:"../admin"},{...item,slug:"future",published_at:"2099-01-01T00:00:00Z"},Object.assign({...item,slug:"syndicated"},{editorial:{canonical:"https://source.example/story"}})];
+    const body=await (await read("?part=2")).text();
+    expect(db.range).toHaveBeenCalledWith(500,999);
+    expect(body.match(/<url>/g)).toHaveLength(1);
+    expect(body).not.toMatch(/admin|future|syndicated/);
+    db.data=[];db.count=0;
+    expect(await (await read()).text()).not.toContain("new-story");
+    expect((await read("?part=0")).status).toBe(404);
+    expect((await read("?part=2")).status).toBe(404);
+  });
   it("returns an unavailable response without database error details", async () => {
     vi.stubEnv("NEWSROOM_V2", "false");
     const db = table({ code: "ERROR", details: "private" });
