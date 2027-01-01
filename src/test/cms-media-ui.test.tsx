@@ -86,6 +86,24 @@ describe("Media tasks", () => {
     await screen.findByRole("button", { name: "Edit details" });
   });
 
+  it("stores readable media rights alongside the photographer credit", async () => {
+    api.updateMediaMetadata.mockResolvedValue({});
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Edit details" }));
+    for (const [label, value] of [
+      ["Credit", "Reporter"],
+      ["Source", "Office"],
+      ["Copyright or licence", "Agency 2026"],
+    ] as const) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Save details" }));
+    await waitFor(() =>
+      expect(api.updateMediaMetadata).toHaveBeenCalledWith({
+        data: expect.objectContaining({ credit: "Reporter\nSource · Office\n© Agency 2026" }),
+      }),
+    );
+  });
   it("keeps failed edits for retry and dismisses only the saved dialog", async () => {
     api.updateMediaMetadata.mockRejectedValueOnce(new Error("denied")).mockResolvedValueOnce({});
     mount();

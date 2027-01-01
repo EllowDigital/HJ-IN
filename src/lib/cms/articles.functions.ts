@@ -18,28 +18,45 @@ import { mediaDeliveryUrl } from "./cloudinary.server";
 
 const bylineFields = "id,name_hi,name_en,profile_id,avatar_media_id";
 type BylineRow = {
-  id:string; name_hi:string; name_en:string|null; profile_id:string|null; avatar_media_id:string|null
+  id: string;
+  name_hi: string;
+  name_en: string | null;
+  profile_id: string | null;
+  avatar_media_id: string | null;
 };
-async function bylineOptions(db: NewsClient, rows: BylineRow[], userId:string) {
-  return (await withPhotos(db,rows)).map(({id,name_hi,name_en,photo,profile_id})=>({
-    id, name_hi, name_en, photo, mine: profile_id===userId
+async function bylineOptions(db: NewsClient, rows: BylineRow[], userId: string) {
+  return (await withPhotos(db, rows)).map(({ id, name_hi, name_en, photo, profile_id }) => ({
+    id,
+    name_hi,
+    name_en,
+    photo,
+    mine: profile_id === userId,
   }));
 }
 
 // Resolve the writer separately so a large directory can never hide their linked identity.
-export const findBylines = createServerFn({method:"GET"})
+export const findBylines = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({q:z.string().max(140),page:z.number().int().min(0).max(1000000)}))
-  .handler(async ({context,data})=>{
-    await requireStaff(context.supabase,context.userId,true);
-    setResponseHeader("Cache-Control","private, no-store");
-    const db=await service();
-    const q=data.q.replace(/[^\p{L}\p{M}\p{N} -]/gu,"").trim();
-    let query=db.from("authors").select(bylineFields).eq("is_active",true);
-    if(q) query=query.or(["name_hi","name_en","slug"].map(k=>k+".ilike.%"+q+"%").join(","));
-    const result=await query.order("name_hi").order("id").range(data.page*25,data.page*25+25);
-    if(result.error) throw new Error("Could not load active authors.");
-    return {rows:await bylineOptions(db,result.data.slice(0,25),context.userId),more:result.data.length>25};
+  .validator(z.object({ q: z.string().max(140), page: z.number().int().min(0).max(1000000) }))
+  .handler(async ({ context, data }) => {
+    await requireStaff(context.supabase, context.userId, true);
+    setResponseHeader("Cache-Control", "private, no-store");
+    const db = await service();
+    const q = data.q.replace(/[^\p{L}\p{M}\p{N} -]/gu, "").trim();
+    let query = db.from("authors").select(bylineFields).eq("is_active", true);
+    if (q)
+      query = query.or(
+        ["name_hi", "name_en", "slug"].map((k) => k + ".ilike.%" + q + "%").join(","),
+      );
+    const result = await query
+      .order("name_hi")
+      .order("id")
+      .range(data.page * 25, data.page * 25 + 25);
+    if (result.error) throw new Error("Could not load active authors.");
+    return {
+      rows: await bylineOptions(db, result.data.slice(0, 25), context.userId),
+      more: result.data.length > 25,
+    };
   });
 
 export const articleOptions = createServerFn({ method: "GET" })
@@ -47,7 +64,7 @@ export const articleOptions = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await requireStaff(context.supabase, context.userId);
     const db = newsroomEnabled() ? await service() : context.supabase;
-    setResponseHeader("Cache-Control","private, no-store");
+    setResponseHeader("Cache-Control", "private, no-store");
     const active = db.from("authors").select(bylineFields).eq("is_active", true);
     const [categories, authors, tags] = await Promise.all([
       context.supabase
@@ -55,14 +72,16 @@ export const articleOptions = createServerFn({ method: "GET" })
         .select("id,name_hi,parent_id")
         .eq("is_active", true)
         .limit(1000),
-      newsroomEnabled()? active.eq("profile_id",context.userId) : active.order("name_hi").limit(1000),
+      newsroomEnabled()
+        ? active.eq("profile_id", context.userId)
+        : active.order("name_hi").limit(1000),
       context.supabase.from("tags").select("id,name_hi").eq("is_active", true).limit(1000),
     ]);
     if (categories.error || authors.error || tags.error)
       throw new Error("Author or category options unavailable.");
     return {
       categories: categories.data ?? [],
-      authors: await bylineOptions(db, authors.data,context.userId),
+      authors: await bylineOptions(db, authors.data, context.userId),
       tags: tags.data ?? [],
     };
   });
@@ -82,14 +101,20 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
       .maybeSingle();
     if (error || !row) throw new Error("Article unavailable.");
     const working = newsroomEnabled() ? await workingCopy(context.supabase, data.id) : null;
-    setResponseHeader("Cache-Control","private, no-store");
+    setResponseHeader("Cache-Control", "private, no-store");
     const bodyData = working?.body;
     let credited: Awaited<ReturnType<typeof bylineOptions>> = [];
-    if(working?.credits.length){
-      const db=await service();
-      const names=await db.from("authors").select(bylineFields).in("id",working.credits.map(c=>c.id));
-      if(names.error) throw new Error("Could not load story credits.");
-      credited=await bylineOptions(db,names.data,context.userId);
+    if (working?.credits.length) {
+      const db = await service();
+      const names = await db
+        .from("authors")
+        .select(bylineFields)
+        .in(
+          "id",
+          working.credits.map((c) => c.id),
+        );
+      if (names.error) throw new Error("Could not load story credits.");
+      credited = await bylineOptions(db, names.data, context.userId);
     }
     const article = {
       ...row,
@@ -106,9 +131,15 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
           .is("trashed_at", null)
           .maybeSingle()
       : null;
-    if(other?.error) throw new Error("Cannot verify the linked edition.");
-    const otherDesk=other?.data ? await deskDb(context.supabase).from("hj_desk").select("stage").eq("article_id",other.data.id).maybeSingle() : null;
-    if(otherDesk?.error) throw new Error("Cannot verify the translation stage.");
+    if (other?.error) throw new Error("Cannot verify the linked edition.");
+    const otherDesk = other?.data
+      ? await deskDb(context.supabase)
+          .from("hj_desk")
+          .select("stage")
+          .eq("article_id", other.data.id)
+          .maybeSingle()
+      : null;
+    if (otherDesk?.error) throw new Error("Cannot verify the translation stage.");
     const [tagLinks, assigned, locations, videos] = await Promise.all([
       context.supabase.from("article_tags").select("tag_id").eq("article_id", data.id),
       context.supabase.from("article_categories").select("category_id").eq("article_id", data.id),
@@ -163,7 +194,13 @@ export const getEditorialArticle = createServerFn({ method: "GET" })
     );
     return {
       credited,
-      translation: other?.data ? {article_number:other.data.article_number,language:other.data.language,status:otherDesk?.data?.stage ?? other.data.status} : null,
+      translation: other?.data
+        ? {
+            article_number: other.data.article_number,
+            language: other.data.language,
+            status: otherDesk?.data?.stage ?? other.data.status,
+          }
+        : null,
       stage: working?.task.stage ?? null,
       credits: working?.credits ?? [],
       editorial: bodyData?.editorial ?? blankEditorial,
@@ -333,16 +370,26 @@ export const articleHistory = createServerFn({ method: "GET" })
   .validator(z.object({ id: z.string().uuid(), page: z.number().int().min(0).max(10000) }))
   .handler(async ({ context, data }) => {
     await requireStaff(context.supabase, context.userId);
-    if(newsroomEnabled()){
-      const {task}=await workingCopy(context.supabase,data.id);
-      if(task.revision){
-        const versions=await deskDb(await service()).from("hj_versions").select("revision,saved_at,body")
-         .eq("article_id",data.id).order("revision",{ascending:false}).range(data.page*5,data.page*5+5);
-        if(versions.error) throw new Error("Revision history unavailable.");
-        return {more:versions.data.length>5,rows:versions.data.slice(0,5).map(v=>({
-          revision:v.revision,date:v.saved_at,title:v.body.title,excerpt:v.body.excerpt,
-          body:plainText((v.body.content as {blocks:unknown[]}).blocks)
-        }))};
+    if (newsroomEnabled()) {
+      const { task } = await workingCopy(context.supabase, data.id);
+      if (task.revision) {
+        const versions = await deskDb(await service())
+          .from("hj_versions")
+          .select("revision,saved_at,body")
+          .eq("article_id", data.id)
+          .order("revision", { ascending: false })
+          .range(data.page * 5, data.page * 5 + 5);
+        if (versions.error) throw new Error("Revision history unavailable.");
+        return {
+          more: versions.data.length > 5,
+          rows: versions.data.slice(0, 5).map((v) => ({
+            revision: v.revision,
+            date: v.saved_at,
+            title: v.body.title,
+            excerpt: v.body.excerpt,
+            body: plainText((v.body.content as { blocks: unknown[] }).blocks),
+          })),
+        };
       }
     }
     const { data: rows, error } = await context.supabase

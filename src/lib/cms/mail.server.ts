@@ -5,7 +5,8 @@ import { absoluteSiteUrl } from "@/lib/site-url";
 import { deskDb, newsroomEnabled, service } from "./desk.server";
 import { mediaDeliveryUrl } from "./cloudinary.server";
 import {
-  localizedNotice,confirmationText,
+  localizedNotice,
+  confirmationText,
   campaignKinds,
   mailContent,
   renderMail,
@@ -38,7 +39,8 @@ export function mailReady() {
     !!env["MAIL_FROM"] &&
     !!env["RESEND_WEBHOOK_SECRET"] &&
     (env["MAIL_JOB_TOKEN"]?.length ?? 0) >= 32 &&
-    (env["MAIL_LINK_SECRET"]?.length ?? 0) >= 32 && env["MAIL_JOB_TOKEN"]!==env["MAIL_LINK_SECRET"]
+    (env["MAIL_LINK_SECRET"]?.length ?? 0) >= 32 &&
+    env["MAIL_JOB_TOKEN"] !== env["MAIL_LINK_SECRET"]
   );
 }
 export function subscriptionsReady() {
@@ -117,7 +119,7 @@ export async function consentRequest(request: Request) {
   const [action, id, cycle, mac, extra] = token.split(".");
   if (
     !newsroomEnabled() ||
-    (process.env["MAIL_LINK_SECRET"]?.length??0)<32 ||
+    (process.env["MAIL_LINK_SECRET"]?.length ?? 0) < 32 ||
     !id ||
     !cycle ||
     !mac ||
@@ -169,7 +171,7 @@ export async function eligible(db: NewsClient, numbers: number[], lang: string) 
     .eq("status", "published")
     .is("trashed_at", null)
     .eq("language", lang as "hi" | "en")
-    .or("scheduled_at.is.null,scheduled_at.lte."+new Date().toISOString())
+    .or("scheduled_at.is.null,scheduled_at.lte." + new Date().toISOString())
     .lte("published_at", new Date().toISOString())
     .in("article_number", numbers)
     .returns<
@@ -195,19 +197,30 @@ async function sendOne(db: NewsClient, job: Delivery, message: Mail) {
     .object({ text: z.string(), story: z.string().uuid().nullable() })
     .nullable()
     .parse(alert ? message.content : null);
-  let {lang,subject}=message;
-  let text=notice?.text??"";
-  if(notice && message.actor){
-    const [preference,person]=await Promise.all([
-      deskDb(db).from("hj_preferences").select("value").eq("user_id",message.actor).eq("page","/admin/profile").eq("choice","language").maybeSingle(),
-      db.from("profiles").select("email").eq("id",message.actor).eq("is_active",true).maybeSingle()
+  let { lang, subject } = message;
+  let text = notice?.text ?? "";
+  if (notice && message.actor) {
+    const [preference, person] = await Promise.all([
+      deskDb(db)
+        .from("hj_preferences")
+        .select("value")
+        .eq("user_id", message.actor)
+        .eq("page", "/admin/profile")
+        .eq("choice", "language")
+        .maybeSingle(),
+      db
+        .from("profiles")
+        .select("email")
+        .eq("id", message.actor)
+        .eq("is_active", true)
+        .maybeSingle(),
     ]);
-    if(preference.error||person.error) throw new Error("Cannot verify staff preferences.");
-    if(person.data?.email?.toLowerCase()!==job.recipient)
-      return {ok:false as const,retry:false,reason:"Staff recipient changed"};
-    lang=preference.data?.value==="hi"?"hi":"en";
-    const kind=subject.replace(/^Hindustan Janmat · /,"").replaceAll(" ","_");
-    ({subject,text}=localizedNotice(kind,text,lang));
+    if (preference.error || person.error) throw new Error("Cannot verify staff preferences.");
+    if (person.data?.email?.toLowerCase() !== job.recipient)
+      return { ok: false as const, retry: false, reason: "Staff recipient changed" };
+    lang = preference.data?.value === "hi" ? "hi" : "en";
+    const kind = subject.replace(/^Hindustan Janmat · /, "").replaceAll(" ", "_");
+    ({ subject, text } = localizedNotice(kind, text, lang));
   }
   const unsubscribe = marketing ? subscriptionLink("unsubscribe", job.subscriber!, job.cycle!) : "";
   const action = confirm
@@ -225,7 +238,7 @@ async function sendOne(db: NewsClient, job: Delivery, message: Mail) {
     action,
     confirm,
     unsubscribe,
-    text:confirm?confirmationText(lang):text,
+    text: confirm ? confirmationText(lang) : text,
   });
   const attachments: { path: string; filename: string }[] = [];
   if (message.attachment) {
@@ -304,15 +317,28 @@ export async function mailWorker(request: Request) {
     const { message, job } = data as { message: Mail; job: Delivery };
     attempted++;
     // A paused campaign must not exhaust attempts while transactional mail still runs.
-    if(!subscriptionsReady() && (message.kind==="confirmation"||campaignKinds.includes(message.kind))){
-      const now=Date.now();
-      const deferred=await mailDb(db).from("hj_deliveries").update({
-        status:"pending",attempts:job.attempts-1,started_at:job.attempts===1?null:job.started_at,
-        updated_at:new Date(now).toISOString(),available_at:new Date(now+15*60000).toISOString(),
-        error:"Newsletter delivery paused"
-      }).eq("id",job.id).eq("status","sending").eq("attempts",job.attempts).select("id").single();
-      if(deferred.error)return new Response(null,{status:503});
-      await new Promise(resolve=>setTimeout(resolve,650));
+    if (
+      !subscriptionsReady() &&
+      (message.kind === "confirmation" || campaignKinds.includes(message.kind))
+    ) {
+      const now = Date.now();
+      const deferred = await mailDb(db)
+        .from("hj_deliveries")
+        .update({
+          status: "pending",
+          attempts: job.attempts - 1,
+          started_at: job.attempts === 1 ? null : job.started_at,
+          updated_at: new Date(now).toISOString(),
+          available_at: new Date(now + 15 * 60000).toISOString(),
+          error: "Newsletter delivery paused",
+        })
+        .eq("id", job.id)
+        .eq("status", "sending")
+        .eq("attempts", job.attempts)
+        .select("id")
+        .single();
+      if (deferred.error) return new Response(null, { status: 503 });
+      await new Promise((resolve) => setTimeout(resolve, 650));
       continue;
     }
     const result = await sendOne(db, job, message).catch(() => ({

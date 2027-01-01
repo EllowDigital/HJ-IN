@@ -85,6 +85,66 @@ describe("Server mail transport using a local test double", () => {
     expect(chain.update).toHaveBeenCalledWith(expect.objectContaining({ status }));
     expect(chain.eq).toHaveBeenCalledWith("attempts", 1);
   });
+  it("requires independent link and worker credentials", async () => {
+    vi.stubEnv("MAIL_LINK_SECRET", token);
+    expect((await run()).status).toBe(401);
+    expect(db.rpc).not.toHaveBeenCalled();
+  });
+  function queueTest(message: unknown) {
+    const chain = {
+      update: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      single: vi.fn().mockResolvedValue({ error: null }),
+      maybeSingle: vi.fn(),
+    };
+    db.from.mockReturnValue(chain);
+    db.rpc
+      .mockResolvedValueOnce({ data: { job: envelope.job, message } })
+      .mockResolvedValueOnce({ data: null });
+    const transport = vi
+      .fn()
+      .mockResolvedValue(new Response(JSON.stringify({ id: "test-only-receipt" })));
+    vi.stubGlobal("fetch", transport);
+    return { chain, transport };
+  }
+  it("defers paused newsletters without charging for a send attempt", async () => {
+    vi.stubEnv("NEWSLETTERS_ENABLED", "false");
+    const { chain, transport } = queueTest(envelope.message);
+    expect((await run()).status).toBe(200);
+    expect(transport).not.toHaveBeenCalled();
+    expect(chain.update).toHaveBeenCalledWith(
+      expect.objectContaining({ attempts: 0, status: "pending", started_at: null }),
+    );
+  });
+  it.each([true, false])(
+    "rechecks the staff address and localizes the approved story alert (match %s)",
+    async (same) => {
+      const { chain, transport } = queueTest({
+        kind: "notification",
+        actor: id,
+        subject: "Hindustan Janmat · approve",
+        lang: "en",
+        content: { text: "approve · #1034", story: id },
+      });
+      chain.maybeSingle
+        .mockResolvedValueOnce({ data: { value: "hi" } })
+        .mockResolvedValueOnce({
+          data: { email: same ? envelope.job.recipient : "other@example.invalid" },
+        });
+      expect((await run()).status).toBe(200);
+      if (!same) {
+        expect(transport).not.toHaveBeenCalled();
+        expect(chain.update).toHaveBeenCalledWith(expect.objectContaining({ status: "failed" }));
+        return;
+      }
+      const sent = JSON.parse(transport.mock.calls[0]![1].body);
+      expect(sent.subject).toContain("लेख स्वीकृत");
+      expect(sent.html).toContain("लेख स्वीकृत · #1034");
+      expect(sent.html).toContain("/admin/desk?story=" + id);
+      expect(sent.headers).toBeUndefined();
+    },
+  );
   it("rejects a missing worker credential even while delivery is enabled", async () => {
     const response = await mailWorker(
       new Request("https://example.invalid/api/mail-worker", { method: "POST" }),

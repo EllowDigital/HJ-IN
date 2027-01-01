@@ -95,15 +95,15 @@ export function useSyncPreferences(
   choices?: import("@/lib/cms/desk").Preference[],
 ) {
   // The periodic staff refresh must not overwrite choices waiting for a server acknowledgement.
-  const pending=useRef(new Map<string,{value:string;saved:boolean}>());
-  const queue=useRef(Promise.resolve());
+  const pending = useRef(new Map<string, { value: string; saved: boolean }>());
+  const queue = useRef(Promise.resolve());
   useEffect(() => {
     if (!staffId || !enabled) return;
     for (const row of choices ?? []) {
       const key = "hj:cms:" + staffId + ":" + row.page + ":" + row.choice;
-      const change=pending.current.get(key);
-      if(change){
-        if(!change.saved || row.value!==change.value) continue;
+      const change = pending.current.get(key);
+      if (change) {
+        if (!change.saved || row.value !== change.value) continue;
         pending.current.delete(key);
       }
       try {
@@ -115,22 +115,22 @@ export function useSyncPreferences(
         /* device-only storage unavailable */
       }
     }
-  }, [choices,staffId,enabled]);
-  useEffect(()=>{
-    if(!staffId||!enabled) return;
+  }, [choices, staffId, enabled]);
+  useEffect(() => {
+    if (!staffId || !enabled) return;
     function save(e: Event) {
       const { staff, ...data } = (
         e as CustomEvent<import("@/lib/cms/desk").Preference & { staff: string }>
       ).detail;
       if (staff !== staffId) return;
-      const key="hj:cms:"+staff+":"+data.page+":"+data.choice;
-      const change={value:data.value,saved:false};
-      pending.current.set(key,change);
+      const key = "hj:cms:" + staff + ":" + data.page + ":" + data.choice;
+      const change = { value: data.value, saved: false };
+      pending.current.set(key, change);
       queue.current = queue.current
         .then(async () => {
           const { saveChoice } = await import("@/lib/cms/desk.functions");
           await saveChoice({ data: { ...data, owner: staff } });
-          change.saved=true;
+          change.saved = true;
         })
         .catch(async () => {
           const { toast } = await import("sonner");

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import {useQuery} from "@tanstack/react-query";
-import {findBylines} from "@/lib/cms/articles.functions";
-import {useDebouncedValue} from "@/hooks/useDebouncedValue";
+import { useQuery } from "@tanstack/react-query";
+import { findBylines } from "@/lib/cms/articles.functions";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { ArrowDown, ArrowUp, X } from "lucide-react";
 import {
   creditTypes,
@@ -23,20 +23,21 @@ export function Bylines({
   credits: Credit[];
   authors: AuthorOption[];
   editable: boolean;
-  language:"hi"|"en";
-  onPick:(author:AuthorOption)=>void;
+  language: "hi" | "en";
+  onPick: (author: AuthorOption) => void;
   onChange: (v: Credit[]) => void;
 }) {
   const [term, setTerm] = useState("");
-  const [page,setPage]=useState(0);
-  const q=useDebouncedValue(term.trim());
-  const directory=useQuery({
-    queryKey:["article-options","bylines",q,page],
-    queryFn:()=>findBylines({data:{q,page}}),
-    enabled:editable && credits.length<20,
-    retry:false
+  const [page, setPage] = useState(0);
+  const q = useDebouncedValue(term.trim());
+  const directory = useQuery({
+    queryKey: ["article-options", "bylines", q, page],
+    queryFn: () => findBylines({ data: { q, page } }),
+    enabled: editable && credits.length < 20,
+    retry: false,
   });
-  const label=(author?:AuthorOption)=>language==="en" ? author?.name_en||author?.name_hi : author?.name_hi;
+  const label = (author?: AuthorOption) =>
+    language === "en" ? author?.name_en || author?.name_hi : author?.name_hi;
   function order(items: Credit[]) {
     onChange(
       items.map((c, i) =>
@@ -160,15 +161,18 @@ export function Bylines({
             placeholder="Find an author"
             value={term}
             maxLength={140}
-            onChange={(e) => {setPage(0);setTerm(e.target.value)}}
+            onChange={(e) => {
+              setPage(0);
+              setTerm(e.target.value);
+            }}
           />
           <select
             aria-label="Add byline"
-            disabled={directory.isPending||q!==term.trim()||directory.isError}
+            disabled={directory.isPending || q !== term.trim() || directory.isError}
             value=""
             onChange={(e) => {
-              const picked=directory.data?.rows.find(a=>a.id===e.target.value);
-              if(!picked || credits.some(c=>c.id===picked.id)) return;
+              const picked = directory.data?.rows.find((a) => a.id === e.target.value);
+              if (!picked || credits.some((c) => c.id === picked.id)) return;
               onPick(picked);
               setPage(0);
               order([...credits, { id: e.target.value, kind: "coauthor", visible: true }]);
@@ -178,20 +182,43 @@ export function Bylines({
             <option value="" disabled>
               {credits.length ? "Add collaborator" : "Select primary author"}
             </option>
-            {(directory.data?.rows??[]).filter(a=>!credits.some(c=>c.id===a.id))
+            {(directory.data?.rows ?? [])
+              .filter((a) => !credits.some((c) => c.id === a.id))
               .map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name_hi} {a.name_en}
                 </option>
               ))}
           </select>
-          {directory.isError ? <Button type="button" variant="outline" onClick={()=>directory.refetch()}>Retry loading authors</Button> :
-          directory.isPending ? <small role="status">Finding active authors…</small> :
-          !directory.data.rows.length && <small role="status">No active authors found.</small>}
-          {(page>0||directory.data?.more)&&<div className="flex justify-between">
-            <Button type="button" variant="ghost" disabled={!page} onClick={()=>setPage(page-1)}>Previous authors</Button>
-            <Button type="button" variant="ghost" disabled={!directory.data?.more} onClick={()=>setPage(page+1)}>Next authors</Button>
-          </div>}
+          {directory.isError ? (
+            <Button type="button" variant="outline" onClick={() => directory.refetch()}>
+              Retry loading authors
+            </Button>
+          ) : directory.isPending ? (
+            <small role="status">Finding active authors…</small>
+          ) : (
+            !directory.data.rows.length && <small role="status">No active authors found.</small>
+          )}
+          {(page > 0 || directory.data?.more) && (
+            <div className="flex justify-between">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={!page}
+                onClick={() => setPage(page - 1)}
+              >
+                Previous authors
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={!directory.data?.more}
+                onClick={() => setPage(page + 1)}
+              >
+                Next authors
+              </Button>
+            </div>
+          )}
         </>
       ) : (
         !editable && (

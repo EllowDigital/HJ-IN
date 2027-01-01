@@ -9,7 +9,7 @@ import { notices, readNotice, announce } from "@/lib/cms/desk.functions";
 export default function Notices({ unread, admin }: { unread: number; admin: boolean }) {
   const [open, setOpen] = useState(false),
     [page, setPage] = useState(0);
-  const [unreadOnly,setUnreadOnly]=useState(false);
+  const [unreadOnly, setUnreadOnly] = useState(false);
   const cache = useQueryClient();
   const [body, setBody] = useState(""),
     [key, setKey] = useState(() => crypto.randomUUID());
@@ -30,15 +30,15 @@ export default function Notices({ unread, admin }: { unread: number; admin: bool
     onError: () => toast.error("Cannot post this announcement. Please retry."),
   });
   const query = useQuery({
-    queryKey: ["notices", page,unreadOnly],
-    queryFn: () => notices({ data: { page,unread:unreadOnly } }),
+    queryKey: ["notices", page, unreadOnly],
+    queryFn: () => notices({ data: { page, unread: unreadOnly } }),
     enabled: open,
   });
   const mark = useMutation({
     mutationFn: (id: string | null) => readNotice({ data: { id } }),
-    onError:()=>toast.error("Could not mark notifications as read. Please retry."),
-    onSuccess: async (_,id) => {
-      if(!id || (unreadOnly && query.data?.rows.length===1)) setPage(0);
+    onError: () => toast.error("Could not mark notifications as read. Please retry."),
+    onSuccess: async (_, id) => {
+      if (!id || (unreadOnly && query.data?.rows.length === 1)) setPage(0);
       await Promise.all(
         ["staff-access", "notices"].map((k) => cache.invalidateQueries({ queryKey: [k] })),
       );
@@ -55,8 +55,15 @@ export default function Notices({ unread, admin }: { unread: number; admin: bool
       <DialogContent aria-describedby={undefined} className="max-h-[82dvh] overflow-y-auto">
         <DialogTitle>Notifications ({unread} unread)</DialogTitle>
         <label className="flex items-center gap-2 text-sm">
-         <input type="checkbox" checked={unreadOnly} onChange={e=>{setUnreadOnly(e.target.checked);setPage(0)}}/>
-         Show unread only
+          <input
+            type="checkbox"
+            checked={unreadOnly}
+            onChange={(e) => {
+              setUnreadOnly(e.target.checked);
+              setPage(0);
+            }}
+          />
+          Show unread only
         </label>
         {admin && (
           <details>
@@ -98,9 +105,18 @@ export default function Notices({ unread, admin }: { unread: number; admin: bool
         {query.isPending ? (
           "Loading notifications…"
         ) : query.error ? (
-          <div role="alert">Could not load your inbox. <Button variant="outline" onClick={()=>query.refetch()}>Retry</Button></div>
+          <div role="alert">
+            Could not load your inbox.{" "}
+            <Button variant="outline" onClick={() => query.refetch()}>
+              Retry
+            </Button>
+          </div>
         ) : !query.data?.rows.length ? (
-          unreadOnly?"You have no unread notifications on this page.":"Your inbox is empty."
+          unreadOnly ? (
+            "You have no unread notifications on this page."
+          ) : (
+            "Your inbox is empty."
+          )
         ) : (
           query.data.rows.map((n) => (
             <div key={n.id} className="border-b pb-2">

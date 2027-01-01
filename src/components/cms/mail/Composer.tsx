@@ -109,14 +109,14 @@ export function Composer({
   function markup() {
     try {
       return renderMail({
-        preview:true,
+        preview: true,
         lang,
         subject,
         signature,
         recipient: addresses(recipients.to)[0] ?? "reader@example.invalid",
         body: JSON.stringify(editor?.getJSON()),
         stories: previewStories.data ?? [],
-        unsubscribe:kind==="direct"?"":"#unsubscribe-preview",
+        unsubscribe: kind === "direct" ? "" : "#unsubscribe-preview",
       });
     } catch {
       return "Check links and formatting.";

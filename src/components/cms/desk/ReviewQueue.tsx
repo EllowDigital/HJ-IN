@@ -9,7 +9,13 @@ import { TableSkeleton } from "@/components/loading/Loaders";
 import { CMSPageHeader } from "../workspace/WorkspaceUI";
 import { deskList, deskStory, workflow, stageCounts } from "@/lib/cms/desk.functions";
 import { type Stage, stages } from "@/lib/cms/desk";
-import { dashboardTitles, dashboardStages, roleLabels, isReviewer, canAdminister } from "@/lib/cms/permissions";
+import {
+  dashboardTitles,
+  dashboardStages,
+  roleLabels,
+  isReviewer,
+  canAdminister,
+} from "@/lib/cms/permissions";
 import { useWorkspacePreference } from "@/hooks/useWorkspacePreference";
 import { localDateTime } from "@/lib/cms/listing";
 import type { getStaffAccess } from "@/lib/cms/access.functions";
@@ -20,7 +26,11 @@ const label = (s: string) => s.replaceAll("_", " ");
 type Access = Awaited<ReturnType<typeof getStaffAccess>>;
 export default function ReviewQueue({ compact = false }: { compact?: boolean }) {
   const [stage, setStage] = useWorkspacePreference("stage", ["all", ...stages], "all");
-  const [scope,setScope]=useWorkspacePreference("scope",["all","writing","reviewing","approved","published"],"all");
+  const [scope, setScope] = useWorkspacePreference(
+    "scope",
+    ["all", "writing", "reviewing", "approved", "published"],
+    "all",
+  );
   const [size, setSize] = useWorkspacePreference("size", ["10", "20", "50"], "20");
   const [order, setOrder] = useWorkspacePreference(
     "order",
@@ -49,22 +59,35 @@ export default function ReviewQueue({ compact = false }: { compact?: boolean }) 
     <section className="space-y-4 mb-6">
       <CMSPageHeader
         icon={ClipboardCheck}
-        title={compact && result.data ? dashboardTitles[result.data.role] : compact?"My newsroom":"Review desk"}
+        title={
+          compact && result.data
+            ? dashboardTitles[result.data.role]
+            : compact
+              ? "My newsroom"
+              : "Review desk"
+        }
         description={
           result.data
             ? roleLabels[result.data.role] + " · " + result.data.total + " matching stories"
             : "Assignments, deadlines and decisions"
         }
       />
-      {compact && counts.error && <Button variant="outline" onClick={()=>counts.refetch()}>Reload stage counts</Button>}
+      {compact && counts.error && (
+        <Button variant="outline" onClick={() => counts.refetch()}>
+          Reload stage counts
+        </Button>
+      )}
       {compact && counts.data && result.data && (
-        <div aria-label="All accessible stories by stage" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div
+          aria-label="All accessible stories by stage"
+          className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3"
+        >
           {dashboardStages(result.data.role).map((k) => (
             <button
               key={k}
-              aria-pressed={stage === k && scope==="all"}
+              aria-pressed={stage === k && scope === "all"}
               onClick={() => {
-                setStage(stage === k && scope==="all" ? "all" : k);
+                setStage(stage === k && scope === "all" ? "all" : k);
                 setScope("all");
                 setPage(0);
                 setQ("");
@@ -94,19 +117,29 @@ export default function ReviewQueue({ compact = false }: { compact?: boolean }) 
           <input
             type="search"
             placeholder="Headline or #number"
-            aria-label="Find stories" maxLength={90}
+            aria-label="Find stories"
+            maxLength={90}
             value={term}
             onChange={(e) => setTerm(e.target.value)}
           />
           <Button variant="outline">Search</Button>
-          <select aria-label="My assignments" value={scope} onChange={e=>{setScope(e.target.value as typeof scope);setPage(0)}}>
+          <select
+            aria-label="My assignments"
+            value={scope}
+            onChange={(e) => {
+              setScope(e.target.value as typeof scope);
+              setPage(0);
+            }}
+          >
             <option value="all">All accessible stories</option>
             <option value="writing">My writing assignments</option>
-            {result.data && isReviewer(result.data.role)&&<>
-              <option value="reviewing">Assigned to me for review</option>
-              <option value="approved">Approved by me</option>
-              <option value="published">Published by me</option>
-            </>}
+            {result.data && isReviewer(result.data.role) && (
+              <>
+                <option value="reviewing">Assigned to me for review</option>
+                <option value="approved">Approved by me</option>
+                <option value="published">Published by me</option>
+              </>
+            )}
           </select>
           <select
             aria-label="Stage"
@@ -213,10 +246,10 @@ type Input = Parameters<typeof workflow>[0]["data"];
 type Snapshot = Awaited<ReturnType<typeof deskStory>>;
 export function ReviewStory({ id, access }: { id: string; access: Access }) {
   const [page, setPage] = useState(0);
-  const [historyPage,setHistoryPage]=useState(0);
+  const [historyPage, setHistoryPage] = useState(0);
   const q = useQuery({
-    queryKey: ["desk", id, page,historyPage],
-    queryFn: () => deskStory({ data: { id, page,historyPage } }),
+    queryKey: ["desk", id, page, historyPage],
+    queryFn: () => deskStory({ data: { id, page, historyPage } }),
     refetchOnWindowFocus: false,
   });
   return (
@@ -252,13 +285,15 @@ function Case({
   access,
   page,
   setPage,
-  historyPage,setHistoryPage,
+  historyPage,
+  setHistoryPage,
 }: {
   item: Snapshot;
   access: Access;
   page: number;
   setPage: (n: number) => void;
-  historyPage:number;setHistoryPage:(n:number)=>void;
+  historyPage: number;
+  setHistoryPage: (n: number) => void;
 }) {
   const { task: t, manager, reviewer, article: a, people, versions } = item;
   const [note, setNote] = useState(""),
@@ -430,10 +465,24 @@ function Case({
                 {h.note && <p className="whitespace-pre-wrap">{h.note}</p>}
               </div>
             ))}
-            {(historyPage>0||item.olderEvents)&&<div className="flex flex-wrap justify-between gap-1">
-              <Button variant="ghost" disabled={!historyPage} onClick={()=>setHistoryPage(historyPage-1)}>Newer events</Button>
-              <Button variant="ghost" disabled={!item.olderEvents} onClick={()=>setHistoryPage(historyPage+1)}>Older events</Button>
-            </div>}
+            {(historyPage > 0 || item.olderEvents) && (
+              <div className="flex flex-wrap justify-between gap-1">
+                <Button
+                  variant="ghost"
+                  disabled={!historyPage}
+                  onClick={() => setHistoryPage(historyPage - 1)}
+                >
+                  Newer events
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={!item.olderEvents}
+                  onClick={() => setHistoryPage(historyPage + 1)}
+                >
+                  Older events
+                </Button>
+              </div>
+            )}
           </section>
         </div>
         <aside className="space-y-4 min-w-0">
@@ -441,11 +490,23 @@ function Case({
             <h2 className="font-bold">Assignment</h2>
             <p>
               Created by · {name(a.created_by)}
-              <br/>
+              <br />
               Writer · {name(t.writer)}
               <br />
               Reviewer · {name(t.reviewer)}
-              {[["Last edit",item.lastEditor],["Reviewed",t.reviewed_by],["Approved",t.approved_by],["Published",t.published_by]].map(([label,id])=>id && <span key={label} className="block">{label} · {name(id)}</span>)}
+              {[
+                ["Last edit", item.lastEditor],
+                ["Reviewed", t.reviewed_by],
+                ["Approved", t.approved_by],
+                ["Published", t.published_by],
+              ].map(
+                ([label, id]) =>
+                  id && (
+                    <span key={label} className="block">
+                      {label} · {name(id)}
+                    </span>
+                  ),
+              )}
             </p>
             {manager && (
               <details>

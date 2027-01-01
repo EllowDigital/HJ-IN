@@ -131,10 +131,10 @@ const keys = new Map(
 );
 export const placeKey = (input: string) =>
   keys.get(input.trim().normalize("NFC").toLowerCase()) ?? input.trim();
-export function placeLabel(value?:string|null){
- if(!value) return "";
- const key=placeKey(value);
- return Object.prototype.hasOwnProperty.call(places,key) ? places[key] : value;
+export function placeLabel(value?: string | null) {
+  if (!value) return "";
+  const key = placeKey(value);
+  return Object.prototype.hasOwnProperty.call(places, key) ? places[key] : value;
 }
 export const indianStates = Object.values(states);
 export const upDistricts = Object.values(districts);

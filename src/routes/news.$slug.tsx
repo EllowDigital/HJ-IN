@@ -58,8 +58,8 @@ export const Route = createFileRoute("/news/$slug")({
     const title = a ? a.seoTitle || a.title : "ख़बर उपलब्ध नहीं है";
     return {
       meta: [
-        { title: title+" — "+(a?.language==="en"?"Hindustan Janmat":"हिन्दुस्तान जनमत") },
-        {property:"og:locale",content:a?.language==="en"?"en_IN":"hi_IN"},
+        { title: title + " — " + (a?.language === "en" ? "Hindustan Janmat" : "हिन्दुस्तान जनमत") },
+        { property: "og:locale", content: a?.language === "en" ? "en_IN" : "hi_IN" },
         { name: "description", content: a?.seoDescription || a?.excerpt || "हिन्दुस्तान जनमत" },
         { property: "og:title", content: title },
         {
@@ -170,7 +170,11 @@ export const Route = createFileRoute("/news/$slug")({
                           .map((c) => ({
                             "@type": c.kind === "agency" ? "Organization" : "Person",
                             name: c.name,
-                            url: absoluteSiteUrl("/author/" + encodeURIComponent(c.slug)+(a.language==="en"?"?lang=en":"")),
+                            url: absoluteSiteUrl(
+                              "/author/" +
+                                encodeURIComponent(c.slug) +
+                                (a.language === "en" ? "?lang=en" : ""),
+                            ),
                           })),
                       }
                     : a.author
@@ -191,10 +195,31 @@ export const Route = createFileRoute("/news/$slug")({
   component: ArticlePage,
 });
 
-function CreditPhoto({name,photo}:{name:string;photo?:string|null}){
- return photo?<img alt="" loading="lazy" width={36} height={36} className="size-9 shrink-0 rounded-full object-cover" src={photo}/>:<span aria-hidden className="grid place-items-center rounded-full size-9 shrink-0 bg-secondary">{name[0]}</span>;
+function CreditPhoto({ name, photo }: { name: string; photo?: string | null }) {
+  return photo ? (
+    <img
+      alt=""
+      loading="lazy"
+      width={36}
+      height={36}
+      className="size-9 shrink-0 rounded-full object-cover"
+      src={photo}
+    />
+  ) : (
+    <span aria-hidden className="grid place-items-center rounded-full size-9 shrink-0 bg-secondary">
+      {name[0]}
+    </span>
+  );
 }
-const hindiCredits:Record<string,string>={contributor:"सहयोग",reporting:"रिपोर्टिंग",editorial:"संपादन",photo:"फोटो",video:"वीडियो",agency:"एजेंसी",translation:"अनुवाद"};
+const hindiCredits: Record<string, string> = {
+  contributor: "सहयोग",
+  reporting: "रिपोर्टिंग",
+  editorial: "संपादन",
+  photo: "फोटो",
+  video: "वीडियो",
+  agency: "एजेंसी",
+  translation: "अनुवाद",
+};
 function ArticlePage() {
   const { article: a, selected } = Route.useLoaderData();
   const english = a.language === "en";
@@ -281,7 +306,7 @@ function ArticlePage() {
                     search={english ? { lang: "en" } : {}}
                     className="inline-flex items-center gap-2 font-semibold text-primary hover:underline"
                   >
-                    <CreditPhoto name={c.name} photo={c.photo}/>
+                    <CreditPhoto name={c.name} photo={c.photo} />
                     {c.name}
                   </Link>
                 </span>
@@ -297,8 +322,17 @@ function ArticlePage() {
             {english
               ? new Date(a.publishedAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })
               : formatDate(a.publishedAt)}{" "}
-            {a.updatedAt&&Date.parse(a.updatedAt)>Date.parse(a.publishedAt)+60000&&
-              <time dateTime={a.updatedAt}> · {english?"Updated":"अपडेट"} {new Date(a.updatedAt).toLocaleString(english?"en-IN":"hi-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})} </time>}
+            {a.updatedAt && Date.parse(a.updatedAt) > Date.parse(a.publishedAt) + 60000 && (
+              <time dateTime={a.updatedAt}>
+                {" "}
+                · {english ? "Updated" : "अपडेट"}{" "}
+                {new Date(a.updatedAt).toLocaleString(english ? "en-IN" : "hi-IN", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                  timeZone: "Asia/Kolkata",
+                })}{" "}
+              </time>
+            )}
             · {a.readMins} {english ? "min read" : "मिनट पढ़ें"}
           </p>
           <ShareButton
@@ -360,14 +394,15 @@ function ArticlePage() {
           )}
           {team.map((c) => (
             <p key={c.slug} className="flex flex-wrap gap-2 items-center text-sm mt-2 capitalize">
-              {english?c.kind:hindiCredits[c.kind]??c.kind} ·{" "}
+              {english ? c.kind : (hindiCredits[c.kind] ?? c.kind)} ·{" "}
               <Link
                 to="/author/$slug"
                 params={{ slug: c.slug }}
                 search={english ? { lang: "en" } : {}}
                 className="inline-flex items-center gap-2 underline"
               >
-                <CreditPhoto name={c.name} photo={c.photo}/>{c.name}
+                <CreditPhoto name={c.name} photo={c.photo} />
+                {c.name}
               </Link>
             </p>
           ))}
@@ -384,10 +419,10 @@ function ArticlePage() {
           />
           <Link
             to="/"
-            search={english?{lang:"en"}:{}}
+            search={english ? { lang: "en" } : {}}
             className="mt-6 inline-block font-semibold text-primary hover:text-primary-deep"
           >
-            ← {english?"Back to home":"होम पर लौटें"}
+            ← {english ? "Back to home" : "होम पर लौटें"}
           </Link>
           {related.length > 0 && (
             <section className="mt-12">

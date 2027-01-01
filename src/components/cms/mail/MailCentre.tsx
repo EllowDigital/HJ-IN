@@ -10,12 +10,13 @@ import { useWorkspacePreference } from "@/hooks/useWorkspacePreference";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   mailbox,
-  readMail,mailStories,
+  readMail,
+  mailStories,
   mailOperation,
   subscriberList,
   importSubscribers,
 } from "@/lib/cms/mail.functions";
-import { addresses, campaignKinds,confirmationText,renderMail, type Mail } from "@/lib/cms/mail";
+import { addresses, campaignKinds, confirmationText, renderMail, type Mail } from "@/lib/cms/mail";
 import { Composer } from "./Composer";
 const folders = [
   "all",
@@ -229,9 +230,17 @@ function Pager({
     </div>
   );
 }
-function Message({ id:initialId, edit, close }: { id: string; edit: (m: Mail) => void; close: () => void }) {
-  const [versions,browse]=useState([initialId]);
-  const id=versions.at(-1)??initialId;
+function Message({
+  id: initialId,
+  edit,
+  close,
+}: {
+  id: string;
+  edit: (m: Mail) => void;
+  close: () => void;
+}) {
+  const [versions, browse] = useState([initialId]);
+  const id = versions.at(-1) ?? initialId;
   const [page, setPage] = useState(0);
   const cache = useQueryClient();
   const item = useQuery({
@@ -248,8 +257,28 @@ function Message({ id:initialId, edit, close }: { id: string; edit: (m: Mail) =>
     },
     onError: (e) => toast.error(e.message),
   });
-  const back=versions.length>1&&<Button variant="outline" onClick={()=>{browse(versions.slice(0,-1));setPage(0)}}>Return to newer version</Button>;
-  if (!item.data) return item.error ? <div role="alert">Message unavailable. {back}<Button variant="outline" onClick={()=>item.refetch()}>Retry</Button></div> : <TableSkeleton />;
+  const back = versions.length > 1 && (
+    <Button
+      variant="outline"
+      onClick={() => {
+        browse(versions.slice(0, -1));
+        setPage(0);
+      }}
+    >
+      Return to newer version
+    </Button>
+  );
+  if (!item.data)
+    return item.error ? (
+      <div role="alert">
+        Message unavailable. {back}
+        <Button variant="outline" onClick={() => item.refetch()}>
+          Retry
+        </Button>
+      </div>
+    ) : (
+      <TableSkeleton />
+    );
   const { message: m, rows, events, total, stats } = item.data;
   return (
     <>
@@ -258,10 +287,20 @@ function Message({ id:initialId, edit, close }: { id: string; edit: (m: Mail) =>
         {m.kind} · {stamp(m.updated_at)} · {total} deliveries
       </small>
       <div className="flex flex-wrap items-center gap-2">
-       {back}
-       {m.content.template && !versions.includes(m.content.template) && <Button variant="outline" onClick={()=>{browse([...versions,m.content.template!]);setPage(0)}}>{m.kind==="template"?"Previous template version":"View source template"}</Button>}
+        {back}
+        {m.content.template && !versions.includes(m.content.template) && (
+          <Button
+            variant="outline"
+            onClick={() => {
+              browse([...versions, m.content.template!]);
+              setPage(0);
+            }}
+          >
+            {m.kind === "template" ? "Previous template version" : "View source template"}
+          </Button>
+        )}
       </div>
-      <MessagePreview key={id} message={m}/>
+      <MessagePreview key={id} message={m} />
       {total > 0 && (
         <section className="rounded-md bg-secondary p-3 text-sm space-y-1">
           <strong>Delivery report</strong>
@@ -341,32 +380,71 @@ function Message({ id:initialId, edit, close }: { id: string; edit: (m: Mail) =>
     </>
   );
 }
-function MessagePreview({message:m}:{message:Mail}){
- const [open,setOpen]=useState(false);
- const numbers=m.content.articles??[];
- const lookup=useQuery({
-  queryKey:["mail-stories","preview",m.lang,numbers],
-  queryFn:()=> mailStories({data:{q:"",lang:m.lang,numbers}}),
-  enabled:open&&numbers.length>0,retry:false
- });
- const confirm=m.kind==="confirmation";
- const alert=m.kind==="notification";
- function markup(){
-  try{
-    return renderMail({lang:m.lang,preview:true,subject:m.subject,recipient:m.content.to?.[0]??"reader@example.invalid",
-      body:m.content.body,signature:m.content.signature,
-      stories:lookup.data??[],text:confirm?confirmationText(m.lang):("text" in m.content && typeof m.content.text==="string"?m.content.text:""),
-      confirm,action:confirm||alert?"#preview":"",unsubscribe:campaignKinds.includes(m.kind)?"#preview":""});
-  }catch{return null}
- }
- const html=open?markup():null;
- return <details className="rounded border p-3" onToggle={e=>setOpen(e.currentTarget.open)}>
-  <summary className="cursor-pointer text-sm font-semibold">Preview message</summary>
-  {open&&<>
-   <p className="py-2 text-sm text-muted-foreground">{alert?"Staff alerts use the recipient’s language at send time.":"This preview uses current published headlines."} Account and subscription actions are disabled.</p>
-   {numbers.length>0 && lookup.isPending?<p role="status">Loading headlines…</p>:!html||(numbers.length>0 && lookup.error)?<p role="alert">Preview unavailable. Check the saved message and article publication status.</p>:<iframe title="Saved message preview" sandbox="" referrerPolicy="no-referrer" className="h-80 w-full rounded border" srcDoc={html}/>}
-  </>}
- </details>
+function MessagePreview({ message: m }: { message: Mail }) {
+  const [open, setOpen] = useState(false);
+  const numbers = m.content.articles ?? [];
+  const lookup = useQuery({
+    queryKey: ["mail-stories", "preview", m.lang, numbers],
+    queryFn: () => mailStories({ data: { q: "", lang: m.lang, numbers } }),
+    enabled: open && numbers.length > 0,
+    retry: false,
+  });
+  const confirm = m.kind === "confirmation";
+  const alert = m.kind === "notification";
+  function markup() {
+    try {
+      return renderMail({
+        lang: m.lang,
+        preview: true,
+        subject: m.subject,
+        recipient: m.content.to?.[0] ?? "reader@example.invalid",
+        body: m.content.body,
+        signature: m.content.signature,
+        stories: lookup.data ?? [],
+        text: confirm
+          ? confirmationText(m.lang)
+          : "text" in m.content && typeof m.content.text === "string"
+            ? m.content.text
+            : "",
+        confirm,
+        action: confirm || alert ? "#preview" : "",
+        unsubscribe: campaignKinds.includes(m.kind) ? "#preview" : "",
+      });
+    } catch {
+      return null;
+    }
+  }
+  const html = open ? markup() : null;
+  return (
+    <details className="rounded border p-3" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary className="cursor-pointer text-sm font-semibold">Preview message</summary>
+      {open && (
+        <>
+          <p className="py-2 text-sm text-muted-foreground">
+            {alert
+              ? "Staff alerts use the recipient’s language at send time."
+              : "This preview uses current published headlines."}{" "}
+            Account and subscription actions are disabled.
+          </p>
+          {numbers.length > 0 && lookup.isPending ? (
+            <p role="status">Loading headlines…</p>
+          ) : !html || (numbers.length > 0 && lookup.error) ? (
+            <p role="alert">
+              Preview unavailable. Check the saved message and article publication status.
+            </p>
+          ) : (
+            <iframe
+              title="Saved message preview"
+              sandbox=""
+              referrerPolicy="no-referrer"
+              className="h-80 w-full rounded border"
+              srcDoc={html}
+            />
+          )}
+        </>
+      )}
+    </details>
+  );
 }
 function Subscribers({ q, marketing }: { q: string; marketing: boolean }) {
   const [page, setPage] = useState(0),

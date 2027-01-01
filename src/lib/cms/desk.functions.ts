@@ -45,15 +45,19 @@ export const saveChoice = createServerFn({ method: "POST" })
   });
 export const notices = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ page: z.number().int().nonnegative().max(100000),unread:z.boolean().optional() }))
+  .validator(
+    z.object({ page: z.number().int().nonnegative().max(100000), unread: z.boolean().optional() }),
+  )
   .handler(async ({ context, data }) => {
     await check(context);
     let query = deskDb(context.supabase)
       .from("hj_notifications")
       .select("*")
       .eq("user_id", context.userId);
-    if(data.unread) query=query.is("read_at",null);
-    const result=await query.order("created_at", { ascending: false }).order("id",{ascending:false})
+    if (data.unread) query = query.is("read_at", null);
+    const result = await query
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .range(data.page * 20, data.page * 20 + 20);
     if (result.error) throw new Error("Notifications unavailable.");
     return { rows: result.data.slice(0, 20), more: result.data.length > 20 };
@@ -85,7 +89,7 @@ export const deskList = createServerFn({ method: "GET" })
   .validator(
     z.object({
       stage: z.enum(stages).optional(),
-      scope:z.enum(["all","writing","reviewing","approved","published"]).optional(),
+      scope: z.enum(["all", "writing", "reviewing", "approved", "published"]).optional(),
       page: z.number().int().min(0).max(100000),
       size: z.union([z.literal(10), z.literal(20), z.literal(50)]),
       order: z.enum(["deadline", "updated_at", "release_at"]),
@@ -101,9 +105,14 @@ export const deskList = createServerFn({ method: "GET" })
         count: "exact",
       })
       .is("articles.trashed_at", null);
-    if(data.scope && data.scope!=="all"){
-      const field={writing:"writer",reviewing:"reviewer",approved:"approved_by",published:"published_by"} as const;
-      query=query.eq(field[data.scope],context.userId);
+    if (data.scope && data.scope !== "all") {
+      const field = {
+        writing: "writer",
+        reviewing: "reviewer",
+        approved: "approved_by",
+        published: "published_by",
+      } as const;
+      query = query.eq(field[data.scope], context.userId);
     }
     if (data.stage) query = query.eq("stage", data.stage);
     if (data.q.trim()) {
@@ -152,27 +161,49 @@ function extract(body: Json) {
   }
   return parsed.success ? read(parsed.data.blocks) : "";
 }
-export const editorFeedback = createServerFn({method:"GET"})
- .middleware([requireSupabaseAuth])
- .validator(z.object({id:uuid,page:z.number().int().min(0).max(100000)}))
- .handler(async ({context,data})=>{
-   await check(context);
-   // Check the RLS-visible assignment before reading private event data.
-   const visible=await deskDb(context.supabase).from("hj_desk").select("article_id").eq("article_id",data.id).single();
-   if(visible.error||!visible.data) throw new Error("Check your assignment.");
-   const events=await deskDb(await service()).from("hj_events")
-     .select("id,kind,note,revision,created_at")
-     .eq("article_id",data.id)
-     .in("kind",["changes","reject","approve","comment","request","hold","published","withdraw","unpublish"])
-     .order("created_at",{ascending:false}).order("id")
-     .range(data.page*5,data.page*5+5);
-   if(events.error) throw new Error("Feedback unavailable.");
-   return {rows:events.data.slice(0,5),more:events.data.length>5};
- });
+export const editorFeedback = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ id: uuid, page: z.number().int().min(0).max(100000) }))
+  .handler(async ({ context, data }) => {
+    await check(context);
+    // Check the RLS-visible assignment before reading private event data.
+    const visible = await deskDb(context.supabase)
+      .from("hj_desk")
+      .select("article_id")
+      .eq("article_id", data.id)
+      .single();
+    if (visible.error || !visible.data) throw new Error("Check your assignment.");
+    const events = await deskDb(await service())
+      .from("hj_events")
+      .select("id,kind,note,revision,created_at")
+      .eq("article_id", data.id)
+      .in("kind", [
+        "changes",
+        "reject",
+        "approve",
+        "comment",
+        "request",
+        "hold",
+        "published",
+        "withdraw",
+        "unpublish",
+      ])
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(data.page * 5, data.page * 5 + 5);
+    if (events.error) throw new Error("Feedback unavailable.");
+    return { rows: events.data.slice(0, 5), more: events.data.length > 5 };
+  });
 
 export const deskStory = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ id: uuid, page: z.number().int().nonnegative(),historyPage:z.number().int().min(0).max(100000).optional() }))
+  .validator(
+    z.object({
+      id: uuid,
+      page: z.number().int().nonnegative(),
+      historyPage: z.number().int().min(0).max(100000).optional(),
+    }),
+  )
   .handler(async ({ context, data }) => {
     const role = await check(context);
     const { task, body, credits, lastEditor } = await workingCopy(context.supabase, data.id);
@@ -180,7 +211,7 @@ export const deskStory = createServerFn({ method: "GET" })
     const reviewer = manager || (task.reviewer === context.userId && isReviewer(role));
     const admin = await service();
     const db = deskDb(admin);
-    const start=(data.historyPage??0)*20;
+    const start = (data.historyPage ?? 0) * 20;
     let events = db.from("hj_events").select("*").eq("article_id", data.id);
     if (!reviewer) events = events.neq("kind", "note");
     const [article, history, versions, staff, authors] = await Promise.all([
@@ -190,7 +221,10 @@ export const deskStory = createServerFn({ method: "GET" })
         .eq("id", data.id)
         .is("trashed_at", null)
         .single(),
-      events.order("created_at", { ascending: false }).order("id").range(start,start+20),
+      events
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(start, start + 20),
       db
         .from("hj_versions")
         .select("body,revision,actor,saved_at")
@@ -243,9 +277,9 @@ export const deskStory = createServerFn({ method: "GET" })
         task.writer,
         ...authors.data.map((a) => a.profile_id),
       ].includes(context.userId),
-      history: history.data.slice(0,20),
-      olderEvents:history.data.length>20,
-      lastEditor:lastEditor??null,
+      history: history.data.slice(0, 20),
+      olderEvents: history.data.length > 20,
+      lastEditor: lastEditor ?? null,
       more: versions.data.length > 6,
       versions: versions.data.slice(0, 6).map((v) => ({
         revision: v.revision,
@@ -267,32 +301,51 @@ export const stageCounts = createServerFn({ method: "GET" })
     if (error) throw new Error("Cannot load stage counts.");
     return z.record(z.string(), z.number()).parse(data);
   });
-export const systemHealth=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).handler(async({context})=>{
- const role=await check(context);
- if(!hasRight(role,"system")) throw new Error("Developer access required.");
- const db=await service();
- const {developer}=await import("./desk.server");
- const {mailDb,mailReady,subscriptionsReady}=await import("./mail.server");
- const owner=await developer();
- const at=Date.now();
- const count={count:"exact",head:true} as const;
- const [profile,assignment,scheduled,failures,mail,media]=await Promise.all([
-  db.from("profiles").select("is_active").eq("id",owner).maybeSingle(),
-  db.from("user_roles").select("role").eq("user_id",owner).maybeSingle(),
-  deskDb(db).from("hj_desk").select("article_id",count).eq("stage","scheduled").lte("release_at",new Date(at-3600000).toISOString()),
-  deskDb(db).from("hj_events").select("id",count).eq("kind","schedule_failed").gte("created_at",new Date(at-86400000).toISOString()),
-  mailDb(db).from("hj_deliveries").select("id",count).eq("status","failed"),
-  db.from("media_assets").select("id",count).eq("status","deleting")
- ]);
- if(profile.error||assignment.error) throw new Error("Unable to verify owner access.");
- return {
-  checkedAt:new Date(at).toISOString(),
-  activeOwner:!!profile.data?.is_active && assignment.data?.role==="super_admin",
-  cloudinary:["CLOUDINARY_CLOUD_NAME","CLOUDINARY_API_KEY","CLOUDINARY_API_SECRET"].every(k=>!!process.env[k]),
-  mail:mailReady(),newsletters:subscriptionsReady(),setup:process.env["ENABLE_FIRST_ADMIN_SETUP"]==="true",
-  counts:[["Releases overdue by an hour",scheduled.count],["Scheduling errors in 24 hours",failures.count],["Failed mail deliveries",mail.count],["Pending media deletions",media.count]] as const
- };
-});
+export const systemHealth = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await check(context);
+    if (!hasRight(role, "system")) throw new Error("Developer access required.");
+    const db = await service();
+    const { developer } = await import("./desk.server");
+    const { mailDb, mailReady, subscriptionsReady } = await import("./mail.server");
+    const owner = await developer();
+    const at = Date.now();
+    const count = { count: "exact", head: true } as const;
+    const [profile, assignment, scheduled, failures, mail, media] = await Promise.all([
+      db.from("profiles").select("is_active").eq("id", owner).maybeSingle(),
+      db.from("user_roles").select("role").eq("user_id", owner).maybeSingle(),
+      deskDb(db)
+        .from("hj_desk")
+        .select("article_id", count)
+        .eq("stage", "scheduled")
+        .lte("release_at", new Date(at - 3600000).toISOString()),
+      deskDb(db)
+        .from("hj_events")
+        .select("id", count)
+        .eq("kind", "schedule_failed")
+        .gte("created_at", new Date(at - 86400000).toISOString()),
+      mailDb(db).from("hj_deliveries").select("id", count).eq("status", "failed"),
+      db.from("media_assets").select("id", count).eq("status", "deleting"),
+    ]);
+    if (profile.error || assignment.error) throw new Error("Unable to verify owner access.");
+    return {
+      checkedAt: new Date(at).toISOString(),
+      activeOwner: !!profile.data?.is_active && assignment.data?.role === "super_admin",
+      cloudinary: ["CLOUDINARY_CLOUD_NAME", "CLOUDINARY_API_KEY", "CLOUDINARY_API_SECRET"].every(
+        (k) => !!process.env[k],
+      ),
+      mail: mailReady(),
+      newsletters: subscriptionsReady(),
+      setup: process.env["ENABLE_FIRST_ADMIN_SETUP"] === "true",
+      counts: [
+        ["Releases overdue by an hour", scheduled.count],
+        ["Scheduling errors in 24 hours", failures.count],
+        ["Failed mail deliveries", mail.count],
+        ["Pending media deletions", media.count],
+      ] as const,
+    };
+  });
 export const diagnostics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator(z.object({ page: z.number().int().nonnegative().max(10000) }))

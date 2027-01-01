@@ -50,21 +50,27 @@ export const Route = createFileRoute("/search")({
         }),
       ),
     ]);
-    return {...results,english:deps.lang==="en"};
+    return { ...results, english: deps.lang === "en" };
   },
-  head:({loaderData})=>{
-    const en=loaderData?.english;
-    const title=en?"Search — Hindustan Janmat":"खोजें — हिन्दुस्तान जनमत";
-    const description=en?"Search news from Hindustan Janmat.":"हिन्दुस्तान जनमत की ख़बरें खोजें।";
-    const href=absoluteSiteUrl(en?"/search?lang=en":"/search");
-    return {meta:[
-      {name:"robots",content:"noindex,follow"},
-      {property:"og:type",content:"website"},
-      {property:"og:locale",content:en?"en_IN":"hi_IN"},
-      {name:"twitter:card",content:"summary_large_image"},
-      {title},{name:"description",content:description},{property:"og:title",content:title},
-      {property:"og:description",content:description},{property:"og:url",content:href}
-    ],links:[{rel:"canonical",href}]};
+  head: ({ loaderData }) => {
+    const en = loaderData?.english;
+    const title = en ? "Search — Hindustan Janmat" : "खोजें — हिन्दुस्तान जनमत";
+    const description = en ? "Search news from Hindustan Janmat." : "हिन्दुस्तान जनमत की ख़बरें खोजें।";
+    const href = absoluteSiteUrl(en ? "/search?lang=en" : "/search");
+    return {
+      meta: [
+        { name: "robots", content: "noindex,follow" },
+        { property: "og:type", content: "website" },
+        { property: "og:locale", content: en ? "en_IN" : "hi_IN" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:url", content: href },
+      ],
+      links: [{ rel: "canonical", href }],
+    };
   },
   component: SearchPage,
 });
@@ -91,7 +97,18 @@ function SearchPage() {
   const [value, setValue] = useState(q);
   useEffect(() => setValue(q), [q]);
   const results = result.articles;
-  const filtered=!!(q||state||city||district||country||coverage||category||author||from||until);
+  const filtered = !!(
+    q ||
+    state ||
+    city ||
+    district ||
+    country ||
+    coverage ||
+    category ||
+    author ||
+    from ||
+    until
+  );
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (value.trim()) {
@@ -138,7 +155,7 @@ function SearchPage() {
       {upgraded && (
         <div className="hj-tools mb-4 border rounded">
           <select
-            aria-label={english?"Edition":"भाषा"}
+            aria-label={english ? "Edition" : "भाषा"}
             value={lang ?? "hi"}
             onChange={(e) =>
               navigate({
@@ -152,7 +169,7 @@ function SearchPage() {
           </select>
           {q && (
             <select
-              aria-label={english?"Sort results":"क्रम बदलें"}
+              aria-label={english ? "Sort results" : "क्रम बदलें"}
               value={sort ?? "latest"}
               onChange={(e) =>
                 navigate({
@@ -171,11 +188,11 @@ function SearchPage() {
           )}
           {(["from", "until"] as const).map((key) => (
             <label key={key}>
-              {key === "from" ? (english?"From":"इस दिन से") : (english?"Through":"इस दिन तक")}{" "}
+              {key === "from" ? (english ? "From" : "इस दिन से") : english ? "Through" : "इस दिन तक"}{" "}
               <input
                 type="date"
-                min={key==="until"?from:undefined}
-                max={key==="from"?until:undefined}
+                min={key === "until" ? from : undefined}
+                max={key === "from" ? until : undefined}
                 value={current[key] ?? ""}
                 onChange={(e) =>
                   navigate({
@@ -193,13 +210,21 @@ function SearchPage() {
                 navigate({ to: "/search", search: { ...current, author: undefined, page: 1 } })
               }
             >
-              {english?"Remove author filter":"लेखक फ़िल्टर हटाएँ"}
+              {english ? "Remove author filter" : "लेखक फ़िल्टर हटाएँ"}
             </Button>
           )}
         </div>
       )}
-      {upgraded && <AuthorFilter key={lang??"hi"} selected={author} english={english}
-       onChange={id=>navigate({to:"/search",search:{...current,author:id,page:1}})}/>}
+      {upgraded && (
+        <AuthorFilter
+          key={lang ?? "hi"}
+          selected={author}
+          english={english}
+          onChange={(id) =>
+            navigate({ to: "/search", search: { ...current, author: id, page: 1 } })
+          }
+        />
+      )}
       <label className="mb-4 grid max-w-xl gap-2 text-sm font-semibold">
         {english ? "Category" : "श्रेणी"}
         <select
@@ -258,14 +283,13 @@ function SearchPage() {
           })
         }
       />
-      {filtered &&
-        results.length === 0 && (
-          <p className="text-muted-foreground">
-            {english
-              ? "No published stories match your search."
-              : "कोई परिणाम नहीं मिला। दूसरा शब्द आज़माएँ।"}
-          </p>
-        )}
+      {filtered && results.length === 0 && (
+        <p className="text-muted-foreground">
+          {english
+            ? "No published stories match your search."
+            : "कोई परिणाम नहीं मिला। दूसरा शब्द आज़माएँ।"}
+        </p>
+      )}
       {filtered && (
         <p className="mb-5 text-sm text-muted-foreground">
           {result.total} {english ? "stories" : "ख़बरें"}

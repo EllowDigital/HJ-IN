@@ -151,7 +151,8 @@ export const mailbox = createServerFn({ method: "GET" })
     if (data.q) query = query.ilike("subject", "%" + data.q.replace(/[%_]/g, "") + "%");
     const [messages, counts, categories] = await Promise.all([
       query
-        .order("updated_at", { ascending: false }).order("id")
+        .order("updated_at", { ascending: false })
+        .order("id")
         .range(data.page * 20, data.page * 20 + 19)
         .returns<
           Pick<Mail, "id" | "kind" | "subject" | "state" | "lang" | "updated_at" | "send_at">[]
@@ -186,7 +187,8 @@ export const readMail = createServerFn({ method: "GET" })
         .from("hj_deliveries")
         .select("*", { count: "exact" })
         .eq("message_id", data.id)
-        .order("updated_at", { ascending: false }).order("id")
+        .order("updated_at", { ascending: false })
+        .order("id")
         .range(25 * data.page, 25 * data.page + 24),
       client.rpc("hj_message_stats" as never, { _id: data.id } as never),
     ]);
@@ -244,7 +246,7 @@ export const mailStories = createServerFn({ method: "GET" })
       .eq("status", "published")
       .is("trashed_at", null)
       .eq("language", data.lang)
-      .or("scheduled_at.is.null,scheduled_at.lte."+new Date().toISOString())
+      .or("scheduled_at.is.null,scheduled_at.lte." + new Date().toISOString())
       .lte("published_at", new Date().toISOString());
     if (data.lang === "en") query = query.eq("edition_ready" as never, true);
     if (data.category) query = query.eq("article_categories.category_id", data.category);
@@ -279,9 +281,15 @@ export const writeMail = createServerFn({ method: "POST" })
     if (send && (!mailReady() || (!test && marketing && !subscriptionsReady())))
       throw new Error("Delivery is not configured.");
     const content = { ...data.content, layout: data.kind };
-    if(content.template){
-      const parent=await db.from("hj_mail").select("id").eq("id",content.template).eq("kind","template").maybeSingle();
-      if(parent.error||!parent.data) throw new Error("The selected template version is unavailable.");
+    if (content.template) {
+      const parent = await db
+        .from("hj_mail")
+        .select("id")
+        .eq("id", content.template)
+        .eq("kind", "template")
+        .maybeSingle();
+      if (parent.error || !parent.data)
+        throw new Error("The selected template version is unavailable.");
     }
     if (
       !richMail(content.body, "reader")

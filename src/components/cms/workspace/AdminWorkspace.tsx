@@ -59,7 +59,7 @@ type To =
   | "/admin/mail";
 type NavItem = { to: To; label: string; icon: LucideIcon };
 
-const PlatformHealth=lazy(()=>import("./PlatformHealth"));
+const PlatformHealth = lazy(() => import("./PlatformHealth"));
 const NewsroomDashboard = lazy(() => import("./NewsroomDashboard"));
 
 function SidebarHint({
@@ -433,7 +433,7 @@ export function AdminWorkspace({
           <WorkspaceScope.Provider value={{ staffId, page: workspacePage(pathname) }}>
             {showDashboard ? (
               <Suspense fallback={<DashboardSkeleton />}>
-                {newsroom && role==="super_admin" && <PlatformHealth/>}
+                {newsroom && role === "super_admin" && <PlatformHealth />}
                 {newsroom && <ReviewQueue compact />}
                 {(!newsroom || manager) && <NewsroomDashboard />}
               </Suspense>

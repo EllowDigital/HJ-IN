@@ -15,7 +15,7 @@ import {
   pendingMedia,
   updateMediaMetadata,
 } from "@/lib/cms/media.functions";
-import { mediaRightsLine,readMediaRights,mediaRightsFields } from "@/lib/cms/media";
+import { mediaRightsLine, readMediaRights, mediaRightsFields } from "@/lib/cms/media";
 import type { MediaChoice, UploadContext } from "@/lib/cms/media";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -78,7 +78,7 @@ export function MediaLibrary({
       active.current = false;
     };
   }, []);
-  const [rights,setRights]=useState(()=>readMediaRights(null));
+  const [rights, setRights] = useState(() => readMediaRights(null));
   const [editError, setEditError] = useState("");
   const pendingRequests = useRef(new Map<string, string>());
   const authorize = useServerFn(authorizeUpload),
@@ -271,8 +271,8 @@ export function MediaLibrary({
   }
   async function saveMetadata() {
     if (!editing || pending) return;
-    const credit=mediaRightsLine(rights);
-    if(credit.length>500){
+    const credit = mediaRightsLine(rights);
+    if (credit.length > 500) {
       setEditError("Shorten the combined credit, source and copyright to 500 characters.");
       return;
     }
@@ -950,11 +950,28 @@ export function MediaLibrary({
                 </Label>
               ))}
               <fieldset className="grid gap-3 rounded border p-3">
-               <legend className="px-1 font-semibold text-sm">Public attribution</legend>
-               {(Object.keys(mediaRightsFields) as (keyof typeof mediaRightsFields)[]).map(key=><Label className="grid gap-2" key={key}>{mediaRightsFields[key]}
-                 <Input maxLength={500} value={rights[key]} onChange={e=>setRights({...rights,[key]:e.target.value})}/>
-               </Label>)}
-               <small className={mediaRightsLine(rights).length>500?"text-destructive":"text-muted-foreground"}>Shown on published stories · {mediaRightsLine(rights).length}/500</small>
+                <legend className="px-1 font-semibold text-sm">Public attribution</legend>
+                {(Object.keys(mediaRightsFields) as (keyof typeof mediaRightsFields)[]).map(
+                  (key) => (
+                    <Label className="grid gap-2" key={key}>
+                      {mediaRightsFields[key]}
+                      <Input
+                        maxLength={500}
+                        value={rights[key]}
+                        onChange={(e) => setRights({ ...rights, [key]: e.target.value })}
+                      />
+                    </Label>
+                  ),
+                )}
+                <small
+                  className={
+                    mediaRightsLine(rights).length > 500
+                      ? "text-destructive"
+                      : "text-muted-foreground"
+                  }
+                >
+                  Shown on published stories · {mediaRightsLine(rights).length}/500
+                </small>
               </fieldset>
               <Button
                 variant="outline"

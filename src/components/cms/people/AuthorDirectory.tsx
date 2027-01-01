@@ -24,7 +24,7 @@ export function AuthorDirectory() {
     [term, setTerm] = useState(""),
     [q, setQ] = useState("");
   const [edit, setEdit] = useState<DirectoryEntry | AuthorForm | null>(null);
-  const [history, setHistory] = useState<DirectoryEntry|null>(null);
+  const [history, setHistory] = useState<DirectoryEntry | null>(null);
   const list = useQuery({
     queryKey: ["directory", q, page, filter],
     queryFn: () => directory({ data: { page, q, filter } }),
@@ -145,7 +145,9 @@ export function AuthorDirectory() {
                     Edit profile
                   </Button>
                 )}
-                <Button variant="outline" onClick={()=>setHistory(p)}>Credits ({p.total})</Button>
+                <Button variant="outline" onClick={() => setHistory(p)}>
+                  Credits ({p.total})
+                </Button>
                 {(p.is_active || p.total > 0) && (
                   <Button asChild variant="ghost">
                     <Link to="/author/$slug" params={{ slug: p.slug }}>
@@ -173,33 +175,84 @@ export function AuthorDirectory() {
           </Button>
         </div>
       )}
-      {history && <ContributionHistory person={history} close={()=>setHistory(null)}/>}
+      {history && <ContributionHistory person={history} close={() => setHistory(null)} />}
       {edit && list.data && (
         <AuthorEditor initial={edit} data={list.data} close={() => setEdit(null)} />
       )}
     </div>
   );
 }
-function ContributionHistory({person,close}:{person:DirectoryEntry;close:()=>void}){
- const [page,setPage]=useState(0);
- const query=useQuery({queryKey:["directory","history",person.id,page],queryFn:()=>authorContributions({data:{id:person.id,page}})});
- return <Dialog open onOpenChange={open=>{if(!open)close()}}>
-  <DialogContent className="max-w-2xl max-h-[85dvh] overflow-y-auto" aria-describedby={undefined}>
-   <DialogTitle>Published credits · {person.name_hi}</DialogTitle>
-   <p className="text-muted-foreground text-sm">Internal credits are visible here only to the credited staff member and administrators.</p>
-   {query.isPending?<TableSkeleton/>:query.error?<div role="alert">Could not load credits. <Button variant="outline" onClick={()=>query.refetch()}>Retry</Button></div>:!query.data.rows.length?<p>No published credits on this page.</p>:
-    <ol className="divide-y">{query.data.rows.map(row=><li key={row.id} className="py-3 space-y-1 break-words">
-     <p className="text-xs text-muted-foreground">#{row.article_number} · {row.language==="hi"?"Hindi":"English"} · {new Date(row.published_at).toLocaleDateString()}</p>
-     <Link className="font-semibold hover:underline" to="/news/$slug" params={{slug:canonicalSlug({articleNumber:row.article_number,slug:row.slug})}}>{row.title}</Link>
-     <p className="text-sm">{[...row.article_authors].sort((a,b)=>a.position-b.position).map(c=>c.credit+(c.visible?"":" (internal)")).join(" · ")}</p>
-    </li>)}</ol>}
-   <div className="flex justify-between items-center">
-    <Button variant="outline" disabled={!page} onClick={()=>setPage(page-1)}>Previous</Button>
-    <span aria-live="polite">Page {page+1}</span>
-    <Button variant="outline" disabled={!query.data?.more} onClick={()=>setPage(page+1)}>Next</Button>
-   </div>
-  </DialogContent>
- </Dialog>;
+function ContributionHistory({ person, close }: { person: DirectoryEntry; close: () => void }) {
+  const [page, setPage] = useState(0);
+  const query = useQuery({
+    queryKey: ["directory", "history", person.id, page],
+    queryFn: () => authorContributions({ data: { id: person.id, page } }),
+  });
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <DialogContent
+        className="max-w-2xl max-h-[85dvh] overflow-y-auto"
+        aria-describedby={undefined}
+      >
+        <DialogTitle>Published credits · {person.name_hi}</DialogTitle>
+        <p className="text-muted-foreground text-sm">
+          Internal credits are visible here only to the credited staff member and administrators.
+        </p>
+        {query.isPending ? (
+          <TableSkeleton />
+        ) : query.error ? (
+          <div role="alert">
+            Could not load credits.{" "}
+            <Button variant="outline" onClick={() => query.refetch()}>
+              Retry
+            </Button>
+          </div>
+        ) : !query.data.rows.length ? (
+          <p>No published credits on this page.</p>
+        ) : (
+          <ol className="divide-y">
+            {query.data.rows.map((row) => (
+              <li key={row.id} className="py-3 space-y-1 break-words">
+                <p className="text-xs text-muted-foreground">
+                  #{row.article_number} · {row.language === "hi" ? "Hindi" : "English"} ·{" "}
+                  {new Date(row.published_at).toLocaleDateString()}
+                </p>
+                <Link
+                  className="font-semibold hover:underline"
+                  to="/news/$slug"
+                  params={{
+                    slug: canonicalSlug({ articleNumber: row.article_number, slug: row.slug }),
+                  }}
+                >
+                  {row.title}
+                </Link>
+                <p className="text-sm">
+                  {[...row.article_authors]
+                    .sort((a, b) => a.position - b.position)
+                    .map((c) => c.credit + (c.visible ? "" : " (internal)"))
+                    .join(" · ")}
+                </p>
+              </li>
+            ))}
+          </ol>
+        )}
+        <div className="flex justify-between items-center">
+          <Button variant="outline" disabled={!page} onClick={() => setPage(page - 1)}>
+            Previous
+          </Button>
+          <span aria-live="polite">Page {page + 1}</span>
+          <Button variant="outline" disabled={!query.data?.more} onClick={() => setPage(page + 1)}>
+            Next
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
 }
 function AuthorEditor({
   initial,

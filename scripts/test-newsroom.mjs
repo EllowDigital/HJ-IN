@@ -48,8 +48,13 @@ for (const doc of ["supabase-newsroom-release", "newsroom-controls-release"]) {
   for (const [i, block] of blocks.entries()) await run(doc + i, block.split("```")[0]);
 }
 console.log("Baseline loaded");
-const releases = readdirSync("docs/releases").filter((f) => f.endsWith(".sql")).sort();
-if (releases.length < 10 || releases.some((name,i) => !name.startsWith(String(i+1).padStart(2,"0")+"_")))
+const releases = readdirSync("docs/releases")
+  .filter((f) => f.endsWith(".sql"))
+  .sort();
+if (
+  releases.length < 10 ||
+  releases.some((name, i) => !name.startsWith(String(i + 1).padStart(2, "0") + "_"))
+)
   throw new Error("Missing or out-of-order newsroom release file.");
 for (const file of releases) {
   await run(file, read("docs/releases/" + file));

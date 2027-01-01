@@ -94,30 +94,50 @@ export const saveAuthor = createServerFn({ method: "POST" })
 
 // Query the parent edition once. An alias and its successor can share a story.
 type Contribution = {
- id:string; title:string; slug:string; article_number:number; language:string; published_at:string;
- article_authors:{ credit:string; visible:boolean; position:number }[];
+  id: string;
+  title: string;
+  slug: string;
+  article_number: number;
+  language: string;
+  published_at: string;
+  article_authors: { credit: string; visible: boolean; position: number }[];
 };
-export const authorContributions=createServerFn({method:"GET"})
-.middleware([requireSupabaseAuth])
-.validator(z.object({id:z.string().uuid(),page:z.number().int().min(0).max(100000)}))
-.handler(async({context,data})=>{
- setResponseHeader("Cache-Control","private, no-store");
- const role=await requireStaff(context.supabase,context.userId);
- const db=await service();
- let profileQuery=db.from("authors").select("id").eq("id",data.id).is("merged_into" as never,null);
- if(!canAdminister(role)) profileQuery=profileQuery.eq("profile_id",context.userId);
- const person=await profileQuery.maybeSingle();
- if(person.error || !person.data) throw new Error("Author history unavailable.");
- const aliases=await db.from("authors").select("id").eq("merged_into" as never,data.id);
- if(aliases.error) throw new Error("Could not load author credits.");
- const now=new Date().toISOString();
- const result=await db.from("articles")
- .select("id,title,slug,article_number,language,published_at,article_authors!inner(credit,visible,position)")
- .in("article_authors.author_id",[data.id,...aliases.data.map(a=>a.id)])
- .eq("status","published").is("trashed_at",null).lte("published_at",now)
- .or("language.eq.hi,edition_ready.eq.true").or("scheduled_at.is.null,scheduled_at.lte."+now)
- .order("published_at",{ascending:false}).order("id")
- .range(data.page*12,data.page*12+12).returns<Contribution[]>();
- if(result.error) throw new Error("Could not load the contribution history.");
- return {rows:result.data.slice(0,12),more:result.data.length>12};
-});
+export const authorContributions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({ id: z.string().uuid(), page: z.number().int().min(0).max(100000) }))
+  .handler(async ({ context, data }) => {
+    setResponseHeader("Cache-Control", "private, no-store");
+    const role = await requireStaff(context.supabase, context.userId);
+    const db = await service();
+    let profileQuery = db
+      .from("authors")
+      .select("id")
+      .eq("id", data.id)
+      .is("merged_into" as never, null);
+    if (!canAdminister(role)) profileQuery = profileQuery.eq("profile_id", context.userId);
+    const person = await profileQuery.maybeSingle();
+    if (person.error || !person.data) throw new Error("Author history unavailable.");
+    const aliases = await db
+      .from("authors")
+      .select("id")
+      .eq("merged_into" as never, data.id);
+    if (aliases.error) throw new Error("Could not load author credits.");
+    const now = new Date().toISOString();
+    const result = await db
+      .from("articles")
+      .select(
+        "id,title,slug,article_number,language,published_at,article_authors!inner(credit,visible,position)",
+      )
+      .in("article_authors.author_id", [data.id, ...aliases.data.map((a) => a.id)])
+      .eq("status", "published")
+      .is("trashed_at", null)
+      .lte("published_at", now)
+      .or("language.eq.hi,edition_ready.eq.true")
+      .or("scheduled_at.is.null,scheduled_at.lte." + now)
+      .order("published_at", { ascending: false })
+      .order("id")
+      .range(data.page * 12, data.page * 12 + 12)
+      .returns<Contribution[]>();
+    if (result.error) throw new Error("Could not load the contribution history.");
+    return { rows: result.data.slice(0, 12), more: result.data.length > 12 };
+  });

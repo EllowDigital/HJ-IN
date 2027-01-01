@@ -3,7 +3,15 @@ import { canonicalSlug } from "@/lib/share";
 import { absoluteSiteUrl } from "@/lib/site-url";
 import { newsroomEnabled } from "@/lib/cms/desk.server";
 export function xml(text: string) {
-  return Array.from(text).filter(c=>c==="\t"||c==="\n"||c==="\r"|| (c.codePointAt(0)!>=32&&!/[\ud800-\udfff\ufffe\uffff]/u.test(c))).join("")
+  return Array.from(text)
+    .filter(
+      (c) =>
+        c === "\t" ||
+        c === "\n" ||
+        c === "\r" ||
+        (c.codePointAt(0)! >= 32 && !/[\ud800-\udfff\ufffe\uffff]/u.test(c)),
+    )
+    .join("")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
@@ -28,10 +36,10 @@ export async function feed(kind: "sitemap" | "news" | "rss", request: Request) {
       .range(i, Math.min(max, i + 500) - 1);
     if (rss) query = query.eq("language", lang);
     if (!newsroomEnabled()) query = query.eq("language", "hi");
-    else query=query.or("language.eq.hi,edition_ready.eq.true");
+    else query = query.or("language.eq.hi,edition_ready.eq.true");
     if (news) query = query.gte("published_at", new Date(Date.now() - 48 * 3600000).toISOString());
     const { data, error } = await query;
-    if(error?.code==="PGRST103" && i>0)break;
+    if (error?.code === "PGRST103" && i > 0) break;
     if (error) return new Response("Feed unavailable", { status: 503 });
     for (const item of data) {
       if (!item.published_at) continue;
@@ -76,7 +84,7 @@ export async function feed(kind: "sitemap" | "news" | "rss", request: Request) {
   }
   const body = rss
     ? '<rss version="2.0"><channel><title>Hindustan Janmat</title><link>' +
-      absoluteSiteUrl(lang==="en"?"/?lang=en":"/") +
+      absoluteSiteUrl(lang === "en" ? "/?lang=en" : "/") +
       "</link><description>Latest news</description><language>" +
       lang +
       "</language>" +

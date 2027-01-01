@@ -22,7 +22,7 @@ vi.mock("@/lib/cms/articles.functions", () => ({
   getEditorialArticle: calls.get,
   articleOptions: calls.options,
   articleHistory: vi.fn(),
-  findBylines: vi.fn(async () => ({ authors: [], more: false })),
+  findBylines: vi.fn(async () => ({ rows: [], more: false })),
   changeArticleTrash: calls.trash,
 }));
 vi.mock("@/lib/cms/access.functions", () => ({ getStaffAccess: calls.access }));
@@ -82,6 +82,14 @@ function openEditor(newStory = false) {
   );
 }
 describe("Published article update", () => {
+  it("directs scheduled editions to the review desk without accepting unsavable edits", async () => {
+    calls.access.mockResolvedValue({ role: "editor", newsroom: true, profile: { id: "user" } });
+    calls.get.mockResolvedValue({ article, stage: "scheduled", tags: [], credits: [] });
+    openEditor();
+    expect(await screen.findByText("Open review desk")).toBeVisible();
+    expect(screen.getByText("Preview story")).toBeVisible();
+    expect(screen.queryByLabelText("Save Draft")).toBeNull();
+  });
   it("keeps editorial approval separate from the public byline in the review desk", async () => {
     calls.access.mockResolvedValue({ role: "editor", newsroom: true, profile: { id: "user" } });
     const author = "9b56aa94-298c-45ed-a908-6376759b692d";

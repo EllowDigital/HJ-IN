@@ -87,7 +87,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     }
   }, [newsroom, articleId, access.data]);
   const [translation, setTranslation] = useState("");
-  const [picked,setPicked]=useState<AuthorOption[]>([]);
+  const [picked, setPicked] = useState<AuthorOption[]>([]);
   const [credits, setCredits] = useState<Credit[]>([]);
   const [stage, setStage] = useState<string>("draft");
   const [extra, setExtra] = useState<Editorial>(blankEditorial);
@@ -214,11 +214,11 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
   const saving = useRef(false);
   async function save(next: Status, automatic = false) {
     if (saving.current) return;
-    if (newsroom && stage==="scheduled"){
+    if (newsroom && stage === "scheduled") {
       setMessage("Withdraw the schedule in Review before editing.");
       return;
     }
-    if(newsroom && !assigns && !id && !own){
+    if (newsroom && !assigns && !id && !own) {
       setMessage("Ask an administrator to link an active byline before saving.");
       return;
     }
@@ -307,7 +307,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       setPublishedAt(result.published_at);
       if (newsroom) {
         // An administrator may still be rearranging credits while autosave resolves.
-        if (at===editCount.current || (!id && !assigns)) setCredits(bylines);
+        if (at === editCount.current || (!id && !assigns)) setCredits(bylines);
         setStage("stage" in result ? String(result.stage) : next);
       }
       setStatus(newsroom ? "draft" : next);
@@ -358,7 +358,17 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     saveCurrent.current = save;
   });
   useEffect(() => {
-    if ((newsroom && stage==="scheduled") || !dirty || status !== "draft" || pending || message || !category || !title || !slug) return;
+    if (
+      (newsroom && stage === "scheduled") ||
+      !dirty ||
+      status !== "draft" ||
+      pending ||
+      message ||
+      !category ||
+      !title ||
+      !slug
+    )
+      return;
     const timer = setTimeout(() => void saveCurrent.current("draft", true), 2500);
     return () => clearTimeout(timer);
   }, [change, dirty, status, pending, message, category, title, slug, newsroom, stage]);
@@ -397,17 +407,31 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         Open your assigned stories
       </Link>
     );
-  if(newsroom&&id&&stage==="scheduled")return <section className="cms-panel mx-auto max-w-2xl space-y-4 p-6">
-  <h1 className="text-xl font-bold">Scheduled for publication · #{number}</h1>
-  <p className="font-semibold">{title}</p>
-  <p>This revision is locked. To edit it, withdraw the schedule in the review desk or ask the assigned writer or a manager to do so.</p>
-  <div className="flex flex-wrap gap-2">
-   <Button asChild><Link to="/admin/desk" search={{story:id}}>Open review desk</Link></Button>
-   <Button asChild variant="outline"><Link to="/admin/articles/$id/preview" params={{id}}>Preview story</Link></Button>
-  </div>
-  </section>;
+  if (newsroom && id && stage === "scheduled")
+    return (
+      <section className="cms-panel mx-auto max-w-2xl space-y-4 p-6">
+        <h1 className="text-xl font-bold">Scheduled for publication · #{number}</h1>
+        <p className="font-semibold">{title}</p>
+        <p>
+          This revision is locked. To edit it, withdraw the schedule in the review desk or ask the
+          assigned writer or a manager to do so.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button asChild>
+            <Link to="/admin/desk" search={{ story: id }}>
+              Open review desk
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/admin/articles/$id/preview" params={{ id }}>
+              Preview story
+            </Link>
+          </Button>
+        </div>
+      </section>
+    );
   const data = options.data;
-  const authorOptions = [...picked,...(loaded.data?.credited??[]),...data.authors];
+  const authorOptions = [...picked, ...(loaded.data?.credited ?? []), ...data.authors];
   const context = { title, number };
   const suggestedTitle = title.slice(0, 60);
   const suggestedDescription = (excerpt || summary || plain).trim().slice(0, 155);
@@ -734,9 +758,10 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                           ? "Translation #" +
                             loaded.data.translation.article_number +
                             " · " +
-                            loaded.data.translation.status.replaceAll("_"," ")
-                          : translation ? "Translation of #"+translation
-                          : "No linked translation visible"}
+                            loaded.data.translation.status.replaceAll("_", " ")
+                          : translation
+                            ? "Translation of #" + translation
+                            : "No linked translation visible"}
                       </small>
                     )}
                   </div>
@@ -748,7 +773,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                       credits={bylines}
                       authors={authorOptions}
                       language={language}
-                      onPick={(a)=>setPicked(prev=>[a,...prev.filter(p=>p.id!==a.id)])}
+                      onPick={(a) => setPicked((prev) => [a, ...prev.filter((p) => p.id !== a.id)])}
                       editable={assigns}
                       onChange={(v) => {
                         setCredits(v);
@@ -953,7 +978,11 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                   }}
                 />
                 {featuredUrl && (
-                  <img src={featuredUrl} alt={extra.alt||title} className="max-h-72 w-full object-contain" />
+                  <img
+                    src={featuredUrl}
+                    alt={extra.alt || title}
+                    className="max-h-72 w-full object-contain"
+                  />
                 )}
                 <MediaPicker
                   label="Video · optional"
@@ -1093,15 +1122,23 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           <DialogTitle lang={language} className="pr-8 text-3xl">
             {title || "Preview"}
           </DialogTitle>
-          {newsroom && <div className="flex flex-wrap gap-3 text-sm">
-            {bylines.filter(c=>c.visible).map(c=>{
-              const a=authorOptions.find(row=>row.id===c.id);
-              return <span key={c.id} className="inline-flex gap-2 items-center">
-                {a?.photo&&<img src={a.photo} alt="" className="size-8 rounded-full object-cover"/>}
-                {language==="en"?a?.name_en||a?.name_hi:a?.name_hi} · {c.kind}
-              </span>
-            })}
-          </div>}
+          {newsroom && (
+            <div className="flex flex-wrap gap-3 text-sm">
+              {bylines
+                .filter((c) => c.visible)
+                .map((c) => {
+                  const a = authorOptions.find((row) => row.id === c.id);
+                  return (
+                    <span key={c.id} className="inline-flex gap-2 items-center">
+                      {a?.photo && (
+                        <img src={a.photo} alt="" className="size-8 rounded-full object-cover" />
+                      )}
+                      {language === "en" ? a?.name_en || a?.name_hi : a?.name_hi} · {c.kind}
+                    </span>
+                  );
+                })}
+            </div>
+          )}
           {subtitle && (
             <p lang={language} className="text-xl">
               {subtitle}

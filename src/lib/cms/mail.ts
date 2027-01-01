@@ -10,7 +10,10 @@ export const mailContent = z
     body: z.string().max(60000),
     signature: z.string().trim().max(1000),
     category: z.string().uuid().nullable(),
-    articles: z.array(z.number().int().positive()).max(16).refine(rows=>new Set(rows).size===rows.length,"Select each story only once."),
+    articles: z
+      .array(z.number().int().positive())
+      .max(16)
+      .refine((rows) => new Set(rows).size === rows.length, "Select each story only once."),
     template: z.string().uuid().nullable(),
     layout: z.enum(kinds).optional(),
   })
@@ -151,30 +154,51 @@ export function richMail(value: string, recipient: string) {
   }
   return walk(tree, 0);
 }
-const alertTitles:Record<string,[string,string]>={
- role:["Role changed","भूमिका बदली गई"], permission:["Permission changed","अनुमति बदली गई"],
- activation:["Staff access activated","स्टाफ खाता सक्रिय हुआ"],security:["New newsroom sign-in","न्यूज़रूम में नया साइन इन"],
- announcement:["Newsroom announcement","न्यूज़रूम की सूचना"], assign:["Assignment updated","ज़िम्मेदारी बदली गई"],
- request:["Collaboration requested","सहयोग का अनुरोध"],submit:["Story submitted","समीक्षा के लिए लेख जमा हुआ"],
- review:["Review started","समीक्षा शुरू हुई"],check:["Fact check updated","तथ्य जाँच का अपडेट"],
- changes:["Corrections requested","सुधार का अनुरोध"],reject:["Story rejected","लेख अस्वीकृत"],
- hold:["Story on hold","लेख रोका गया"],withdraw:["Story withdrawn","लेख वापस लिया गया"],
- approve:["Story approved","लेख स्वीकृत"],comment:["New editorial comment","नई संपादकीय टिप्पणी"],
- schedule:["Publication scheduled","प्रकाशन का समय तय हुआ"],published:["Article published","लेख प्रकाशित हुआ"],
- unpublish:["Publication removed","प्रकाशन हटाया गया"],archive:["Story archived","लेख संग्रहित हुआ"],
- restore:["Story restored","लेख बहाल हुआ"]
+const alertTitles: Record<string, [string, string]> = {
+  role: ["Role changed", "भूमिका बदली गई"],
+  permission: ["Permission changed", "अनुमति बदली गई"],
+  activation: ["Staff access activated", "स्टाफ खाता सक्रिय हुआ"],
+  security: ["New newsroom sign-in", "न्यूज़रूम में नया साइन इन"],
+  announcement: ["Newsroom announcement", "न्यूज़रूम की सूचना"],
+  assign: ["Assignment updated", "ज़िम्मेदारी बदली गई"],
+  request: ["Collaboration requested", "सहयोग का अनुरोध"],
+  submit: ["Story submitted", "समीक्षा के लिए लेख जमा हुआ"],
+  review: ["Review started", "समीक्षा शुरू हुई"],
+  check: ["Fact check updated", "तथ्य जाँच का अपडेट"],
+  changes: ["Corrections requested", "सुधार का अनुरोध"],
+  reject: ["Story rejected", "लेख अस्वीकृत"],
+  hold: ["Story on hold", "लेख रोका गया"],
+  withdraw: ["Story withdrawn", "लेख वापस लिया गया"],
+  approve: ["Story approved", "लेख स्वीकृत"],
+  comment: ["New editorial comment", "नई संपादकीय टिप्पणी"],
+  schedule: ["Publication scheduled", "प्रकाशन का समय तय हुआ"],
+  published: ["Article published", "लेख प्रकाशित हुआ"],
+  unpublish: ["Publication removed", "प्रकाशन हटाया गया"],
+  archive: ["Story archived", "लेख संग्रहित हुआ"],
+  restore: ["Story restored", "लेख बहाल हुआ"],
 };
-export function localizedNotice(kind:string,body:string,lang:"hi"|"en"){
- const title=Object.prototype.hasOwnProperty.call(alertTitles,kind)?alertTitles[kind]?.[lang==="hi"?1:0]:null;
- const subject="Hindustan Janmat · "+(title??kind);
- // Preserve all free-form text, including announcements. Translate only system messages.
- if(!title || kind==="announcement")return {subject,text:body};
- if(kind==="security")return {subject,text:lang==="hi"?"न्यूज़रूम में नया साइन इन हुआ। यदि आपने साइन इन नहीं किया है, तो अपना पासवर्ड बदलें और प्रशासक को सूचित करें।":body};
- const detail=body.match(/ · (#\d+|[a-z_]+)$/)?.[1];
- return {subject,text:title+(detail?" · "+detail:"")};
+export function localizedNotice(kind: string, body: string, lang: "hi" | "en") {
+  const title = Object.prototype.hasOwnProperty.call(alertTitles, kind)
+    ? alertTitles[kind]?.[lang === "hi" ? 1 : 0]
+    : null;
+  const subject = "Hindustan Janmat · " + (title ?? kind);
+  // Preserve all free-form text, including announcements. Translate only system messages.
+  if (!title || kind === "announcement") return { subject, text: body };
+  if (kind === "security")
+    return {
+      subject,
+      text:
+        lang === "hi"
+          ? "न्यूज़रूम में नया साइन इन हुआ। यदि आपने साइन इन नहीं किया है, तो अपना पासवर्ड बदलें और प्रशासक को सूचित करें।"
+          : body,
+    };
+  const detail = body.match(/ · (#\d+|[a-z_]+)$/)?.[1];
+  return { subject, text: title + (detail ? " · " + detail : "") };
 }
-export function confirmationText(lang:"hi"|"en"){
- return lang==="hi"?"यदि आपने अनुरोध नहीं किया है तो इस ईमेल को अनदेखा करें।":"If you did not request this subscription, ignore this email.";
+export function confirmationText(lang: "hi" | "en") {
+  return lang === "hi"
+    ? "यदि आपने अनुरोध नहीं किया है तो इस ईमेल को अनदेखा करें।"
+    : "If you did not request this subscription, ignore this email.";
 }
 export function renderMail(input: {
   lang: "hi" | "en";
@@ -187,7 +211,7 @@ export function renderMail(input: {
   unsubscribe?: string;
   text?: string;
   confirm?: boolean;
-  preview?:boolean;
+  preview?: boolean;
 }) {
   const hi = input.lang === "hi",
     title = escapeText(variable(input.subject, input.recipient));
@@ -208,8 +232,10 @@ export function renderMail(input: {
     '"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="background:#f2f4f7;margin:0;padding:14px;font-family:Arial,sans-serif;line-height:1.65;color:#162436"><div style="margin:auto;max-width:620px;border-top:4px solid #bb182d;background:white;padding:24px;overflow-wrap:anywhere"><a href="' +
     absoluteSiteUrl("/") +
     '" style="color:#b6152a;text-decoration:none;font-size:24px;font-weight:bold"><img src="' +
-    (input.preview?"/apple-touch-icon.png":absoluteSiteUrl("/apple-touch-icon.png")) +
-    '" alt="" width="40" height="40" style="vertical-align:middle"> ' + (hi?"हिन्दुस्तान जनमत":"Hindustan Janmat") + '</a><h1 style="font-size:23px;line-height:1.4">' +
+    (input.preview ? "/apple-touch-icon.png" : absoluteSiteUrl("/apple-touch-icon.png")) +
+    '" alt="" width="40" height="40" style="vertical-align:middle"> ' +
+    (hi ? "हिन्दुस्तान जनमत" : "Hindustan Janmat") +
+    '</a><h1 style="font-size:23px;line-height:1.4">' +
     title +
     "</h1>" +
     (input.body

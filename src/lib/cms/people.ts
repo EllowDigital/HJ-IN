@@ -62,7 +62,7 @@ export const initialAuthor: AuthorForm = {
   public_profile: details.parse({}),
 };
 export type DirectoryEntry = AuthorForm & {
-  id:string;
+  id: string;
   photo: string | null;
   created_at: string;
   total: number;
