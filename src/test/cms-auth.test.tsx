@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
-import { AuthForm } from "@/components/cms/AuthForm";
+import { AuthForm } from "@/components/cms/auth/AuthForm";
 import {
   authFailureMessage,
   forgetPasswordEmail,
@@ -21,18 +21,30 @@ const calls = vi.hoisted(() => ({
   navigate: vi.fn(),
   verify: vi.fn(),
   exchange: vi.fn(),
+  assurance: vi.fn(),
+  challenge: vi.fn(),
+  list: vi.fn(),
+  claims: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   useNavigate: () => calls.navigate,
 }));
-vi.mock("@/lib/cms/access.functions", () => ({ getStaffAccess: calls.access }));
+vi.mock("@/lib/cms/access.functions", () => ({
+  getStaffAccess: calls.access,
+  requestStaffRecovery: calls.reset,
+}));
 vi.mock("@/integrations/supabase/public-client", () => ({
   supabase: {
     auth: {
       getUser: calls.getUser,
-      resetPasswordForEmail: calls.reset,
+      getClaims: calls.claims,
+      mfa: {
+        getAuthenticatorAssuranceLevel: calls.assurance,
+        listFactors: calls.list,
+        challengeAndVerify: calls.challenge,
+      },
       updateUser: calls.update,
       signInWithPassword: calls.signIn,
       signOut: calls.signOut,
@@ -49,6 +61,10 @@ describe("Supabase staff password flows", () => {
     window.history.replaceState({}, "", "/admin/reset-password");
     window.sessionStorage.clear();
     calls.getUser.mockResolvedValue({ data: { user: null }, error: null });
+    calls.assurance.mockResolvedValue({ data: { currentLevel: "aal1", nextLevel: "aal1" } });
+    calls.claims.mockResolvedValue({
+      data: { claims: { sub: "staff-id", amr: [{ method: "otp" }] } },
+    });
     calls.reset.mockResolvedValue({ error: null });
     calls.update.mockResolvedValue({ error: null });
     calls.access.mockResolvedValue({ role: "editor" });
@@ -60,18 +76,30 @@ describe("Supabase staff password flows", () => {
     vi.useRealTimers();
   });
 
+  it("keeps first administrator setup off the sign-in screen", async () => {
+    render(<AuthForm mode="login" />);
+    await screen.findByText("Forgot password?");
+    expect(screen.queryByText(/first administrator/i)).toBeNull();
+  });
+
   it("Super Admins can invite every supported role", () => {
     expect(staffRoles.filter((role) => canAssignRole("super_admin", null, role, false))).toEqual([
-      "journalist",
-      "editor",
-      "admin",
       "super_admin",
+      "admin",
+      "managing_editor",
+      "editor",
+      "senior_journalist",
+      "journalist",
+      "contributor",
     ]);
   });
   it("Admins cannot use invitations to grant administrator privileges", () => {
     expect(staffRoles.filter((role) => canAssignRole("admin", null, role, false))).toEqual([
-      "journalist",
+      "managing_editor",
       "editor",
+      "senior_journalist",
+      "journalist",
+      "contributor",
     ]);
   });
   it("requires matching passwords of at least twelve characters", () => {
@@ -118,6 +146,45 @@ describe("Supabase staff password flows", () => {
       expect(calls.navigate).toHaveBeenCalledWith({ to: "/admin", replace: true }),
     );
     expect(hasPasswordEmail()).toBe(false);
+  });
+  it("does not treat a forged recovery type as a verified callback", async () => {
+    window.history.replaceState({}, "", "/admin/reset-password?type=recovery");
+    calls.getUser.mockResolvedValue({ data: { user: { id: "staff-id" } }, error: null });
+    render(<AuthForm mode="reset" />);
+    await screen.findByLabelText("Current password");
+  });
+  it("rejects an invalid token and removes credentials from the address bar", async () => {
+    window.history.replaceState({}, "", "/admin/reset-password?token_hash=expired&type=recovery");
+    calls.verify.mockResolvedValueOnce({ error: { code: "otp_expired" } });
+    calls.getUser.mockResolvedValue({ data: { user: { id: "staff-id" } }, error: null });
+    render(<AuthForm mode="reset" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/expired/);
+    expect(window.location.search).toBe("");
+    expect(screen.getByRole("button", { name: "Update password" })).toBeDisabled();
+  });
+  it("requires a fresh authenticator challenge when resetting an enrolled staff account", async () => {
+    rememberPasswordEmail();
+    calls.getUser.mockResolvedValue({ data: { user: { id: "staff-id" } }, error: null });
+    calls.assurance.mockResolvedValue({ data: { currentLevel: "aal1", nextLevel: "aal2" } });
+    calls.list.mockResolvedValue({ data: { totp: [{ id: "factor1", status: "verified" }] } });
+    calls.challenge.mockResolvedValue({ error: null });
+    render(<AuthForm mode="reset" />);
+    fireEvent.change(await screen.findByLabelText("Authenticator code"), {
+      target: { value: "012345" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Verify code" }));
+    await screen.findByLabelText("New password");
+    expect(calls.challenge).toHaveBeenCalledWith({ factorId: "factor1", code: "012345" });
+    expect(calls.update).not.toHaveBeenCalled();
+  });
+  it("rejects a stale recovery marker for a password session", async () => {
+    rememberPasswordEmail();
+    calls.claims.mockResolvedValue({
+      data: { claims: { sub: "staff-id", amr: [{ method: "password" }] } },
+    });
+    calls.getUser.mockResolvedValue({ data: { user: { id: "staff-id" } }, error: null });
+    render(<AuthForm mode="reset" />);
+    await screen.findByLabelText("Current password");
   });
   it("requires current password for an ordinary signed-in password change", async () => {
     calls.getUser.mockResolvedValue({ data: { user: { id: "staff-id" } }, error: null });
@@ -177,9 +244,7 @@ describe("Supabase staff password flows", () => {
       );
     });
     expect(calls.reset).toHaveBeenCalledTimes(1);
-    expect(calls.reset).toHaveBeenCalledWith("staff@example.com", {
-      redirectTo: "http://localhost:3000/admin/reset-password",
-    });
+    expect(calls.reset).toHaveBeenCalledWith({ data: { email: "staff@example.com" } });
     expect(screen.getByRole("button", { name: "Resend in 60s" })).toBeDisabled();
     await act(async () => {
       vi.advanceTimersByTime(60000);

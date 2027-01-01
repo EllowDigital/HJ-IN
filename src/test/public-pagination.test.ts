@@ -27,6 +27,7 @@ vi.mock("@supabase/supabase-js", () => ({
     from: (table: string) => {
       const chain = {
         select: () => chain,
+        returns: () => chain,
         eq: () => chain,
         lte: () => chain,
         order: () => chain,

@@ -1,3 +1,4 @@
+import { PublicationImage } from "@/components/news/PublicationImage";
 import { Fragment, type ReactNode } from "react";
 import type { ArticleNode } from "@/lib/cms/content";
 type Node = {
@@ -86,7 +87,7 @@ export function ArticleBody({ blocks }: { blocks: ArticleNode[] }) {
         if (typeof src !== "string" || !src.startsWith("https://res.cloudinary.com/")) return null;
         return (
           <figure key={key} className="my-7">
-            <img
+            <PublicationImage
               src={src}
               alt={String(node.attrs?.["alt"] ?? "")}
               loading="lazy"

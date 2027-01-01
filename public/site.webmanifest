@@ -1,6 +1,8 @@
 {
-  "name": "Hindustan Janmat | हिन्दुस्तान जनमत",
-  "short_name": "Hindustan Janmat",
+  "name": "हिन्दुस्तान जनमत",
+  "short_name": "हिन्दुस्तान जनमत",
+  "description": "आपकी खबर। आपकी आवाज़। आपका देश।",
+  "lang": "hi",
   "id": "/",
   "start_url": "/",
   "scope": "/",

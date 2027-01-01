@@ -1,49 +1,15 @@
-import { useEffect, useState } from "react";
 import { useHydrated, useRouterState } from "@tanstack/react-router";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
-
-/** Brand splash shown on the first full page load; hidden after hydration, with a CSS fallback. */
-export function SplashScreen() {
-  const [phase, setPhase] = useState<"show" | "fade" | "gone">("show");
-  useEffect(() => {
-    const fade = window.setTimeout(() => setPhase("fade"), 450);
-    const gone = window.setTimeout(() => setPhase("gone"), 800);
-    return () => {
-      window.clearTimeout(fade);
-      window.clearTimeout(gone);
-    };
-  }, []);
-  if (phase === "gone") return null;
-  return (
-    <div
-      role="status"
-      aria-label="Loading Hindustan Janmat"
-      className={cn(
-        "splash-fallback fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background transition-opacity duration-300 motion-reduce:transition-none",
-        phase === "fade" && "pointer-events-none opacity-0",
-      )}
-    >
-      <div className="h-1 w-16 bg-primary" />
-      <p className="mt-5 font-display text-4xl font-bold text-primary sm:text-5xl">हिन्दुस्तान जनमत</p>
-      <p className="mt-2 text-sm font-semibold tracking-[0.35em] text-navy">HINDUSTAN JANMAT</p>
-      <p className="mt-4 text-xs text-muted-foreground">Your News. Your Voice. Your Nation.</p>
-      <div className="mt-8 h-0.5 w-40 overflow-hidden bg-border">
-        <div className="loading-bar h-full w-1/3 bg-primary" />
-      </div>
-    </div>
-  );
-}
 
 /** Thin top bar while a page is loading during navigation. */
-export function RouteProgress() {
+export function RouteProgress({ admin = false }: { admin?: boolean }) {
   const hydrated = useHydrated();
   const loading = useRouterState({ select: (s) => s.isLoading });
   if (!hydrated || !loading) return null;
   return (
     <div
       role="progressbar"
-      aria-label="Page loading"
+      aria-label={admin ? "Page loading" : "पन्ना लोड हो रहा है"}
       className="fixed inset-x-0 top-0 z-[90] h-0.5 overflow-hidden bg-primary/15"
     >
       <div className="loading-bar h-full w-1/3 bg-primary" />
@@ -65,7 +31,7 @@ export function NewsCardSkeleton() {
 /** Public page placeholder used while news pages load. */
 export function NewsPageSkeleton() {
   return (
-    <div className="container-news py-8" aria-busy="true" aria-label="Loading news">
+    <div className="container-news py-8" aria-busy="true" aria-label="समाचार लोड हो रहे हैं">
       <Skeleton className="mb-6 h-8 w-48" />
       <div className="grid gap-8 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8">
@@ -130,13 +96,9 @@ export function FormSkeleton({ fields = 5 }: { fields?: number }) {
 
 export function GridSkeleton({ items = 6 }: { items?: number }) {
   return (
-    <div
-      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
-      aria-busy="true"
-      aria-label="Loading media"
-    >
+    <div className="asset-grid" aria-busy="true" aria-label="Loading media">
       {Array.from({ length: items }, (_, i) => (
-        <div key={i} className="border border-border bg-background">
+        <div key={i} className="overflow-hidden rounded-xl border border-border bg-background">
           <Skeleton className="aspect-video w-full rounded-none" />
           <div className="space-y-2 p-3">
             <Skeleton className="h-4 w-3/4" />
@@ -151,30 +113,88 @@ export function GridSkeleton({ items = 6 }: { items?: number }) {
 /** Staff workspace placeholder that mirrors the sidebar and header layout. */
 export function WorkspaceSkeleton() {
   return (
-    <div
-      className="min-h-dvh bg-secondary lg:grid lg:grid-cols-[232px_minmax(0,1fr)] xl:grid-cols-[248px_minmax(0,1fr)]"
-      aria-busy="true"
-      aria-label="Loading newsroom"
-    >
-      <aside className="hidden space-y-3 border-r border-border bg-background p-5 lg:block">
+    <div className="cms-workspace desk-shell" aria-busy="true" aria-label="Loading newsroom">
+      <aside className="desk-sidebar space-y-3 bg-white p-5">
         <Skeleton className="mb-6 h-8 w-36" />
         {Array.from({ length: 9 }, (_, i) => (
           <Skeleton key={i} className="h-8 w-full" />
         ))}
       </aside>
       <div className="min-w-0">
-        <div className="flex h-16 items-center justify-between border-b border-border bg-background px-4 md:px-8">
+        <div className="desk-toolbar">
           <Skeleton className="h-5 w-32" />
           <Skeleton className="h-8 w-24" />
         </div>
-        <div className="p-4 md:p-8">
+        <div className="desk-main">
           <Skeleton className="mb-6 h-8 w-56" />
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            {Array.from({ length: 5 }, (_, i) => (
+          <div className="dashboard-counts">
+            {Array.from({ length: 4 }, (_, i) => (
               <Skeleton key={i} className="h-24" />
             ))}
           </div>
           <Skeleton className="mt-6 h-64 w-full" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function DashboardSkeleton() {
+  return (
+    <div aria-label="Loading dashboard" aria-busy="true" className="space-y-6">
+      <div className="dashboard-counts">
+        {[0, 1, 2, 3].map((i) => (
+          <Skeleton key={i} className="h-24 rounded-xl" />
+        ))}
+      </div>
+      <div className="dashboard-lists">
+        <Skeleton className="h-96 rounded-xl" />
+        <Skeleton className="h-60 rounded-xl" />
+      </div>
+    </div>
+  );
+}
+export function ArticleSkeleton() {
+  return (
+    <div
+      aria-label="ख़बर लोड हो रही है"
+      aria-busy="true"
+      className="container-news py-8 grid gap-8 lg:grid-cols-3"
+    >
+      <div className="space-y-5 lg:col-span-2">
+        <Skeleton className="h-6 w-24" />
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-10 w-3/4" />
+        <Skeleton className="h-5 w-1/2" />
+        <Skeleton className="aspect-video" />
+      </div>
+      <Skeleton className="hidden lg:block h-96" />
+    </div>
+  );
+}
+
+export function ComposerSkeleton() {
+  return (
+    <div
+      className="story-editor"
+      data-writing="true"
+      aria-label="Loading article editor"
+      aria-busy="true"
+    >
+      <div className="composer-bar">
+        <Skeleton className="h-6 w-32" />
+        <Skeleton className="h-10 w-1/2" />
+      </div>
+      <Skeleton className="composer-switch h-11" />
+      <div className="composer-grid">
+        <div className="cms-panel writer p-4 gap-4">
+          <Skeleton className="h-8 w-3/4" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-4 w-11/12" />
+          <Skeleton className="h-4 w-2/3" />
+        </div>
+        <div className="cms-panel composer-settings p-4">
+          <FormSkeleton fields={3} />
         </div>
       </div>
     </div>

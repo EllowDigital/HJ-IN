@@ -1,16 +1,24 @@
 /*
- * Tailwind v4 entry. Keep every @import at the top. Web fonts load via <link> in __root.tsx.
+ * Tailwind v4 entry. Keep every @import at the top. Fonts are bundled, not fetched from a third party.
  */
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+@import "@fontsource/martel/700.css";
+@import "@fontsource/martel/800.css";
+@import "@fontsource/mukta/400.css";
+@import "@fontsource/mukta/600.css";
+@import "./styles/newsroom.css";
+@import "./styles/management.css";
+@import "./styles/composer.css";
+@import "./styles/publication.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --font-sans: "Mukta", "Noto Sans Devanagari", system-ui, sans-serif;
-  --font-serif: "Source Serif 4", "Tiro Devanagari Hindi", Georgia, serif;
-  --font-display: "Tiro Devanagari Hindi", "Source Serif 4", Georgia, serif;
+  --font-serif: "Martel", "Noto Serif Devanagari", Georgia, serif;
+  --font-display: "Martel", "Noto Serif Devanagari", Georgia, serif;
 
   --radius-sm: calc(var(--radius) - 1px);
   --radius-md: var(--radius);
@@ -61,18 +69,18 @@
 }
 
 :root {
-  --radius: 0.125rem;
+  --radius: 0.5rem;
   --background: oklch(1 0 0);
-  --foreground: oklch(0.22 0.012 260);
+  --foreground: #142237;
   --paper: oklch(0.975 0.006 80);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.22 0.012 260);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.22 0.012 260);
-  --primary: oklch(0.5 0.19 27);
-  --primary-deep: oklch(0.4 0.16 26);
+  --primary: #bb182d;
+  --primary-deep: #971024;
   --primary-foreground: oklch(0.99 0 0);
-  --navy: oklch(0.25 0.05 262);
+  --navy: #102138;
   --navy-foreground: oklch(0.97 0.005 260);
   --secondary: oklch(0.965 0.004 260);
   --secondary-foreground: oklch(0.25 0.05 262);
@@ -80,7 +88,7 @@
   --muted-foreground: oklch(0.48 0.015 260);
   --accent: oklch(0.96 0.02 27);
   --accent-foreground: oklch(0.4 0.16 26);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: #b4182b;
   --destructive-foreground: oklch(0.99 0 0);
   --border: oklch(0.9 0.005 260);
   --rule: oklch(0.22 0.012 260);
@@ -125,18 +133,192 @@
   }
 }
 
+.desk-shell[data-theme="navy"] .desk-nav {
+  background: #102039;
+  color: white;
+  border-color: #213554;
+}
+.desk-shell[data-theme="navy"]
+  .desk-nav
+  :is(.desk-account, .desk-profile, .desk-brand, .desk-nav-link, .desk-nav-link svg) {
+  color: #f7fafc;
+}
+.desk-shell[data-theme="navy"] .desk-nav :is(.desk-group p, .desk-brand small, .text-slate-500) {
+  color: #bdcce1;
+}
+.desk-shell[data-theme="navy"]
+  .desk-nav
+  :is(.desk-profile, .desk-nav-link):is(:hover, [aria-current="page"]) {
+  background: #283c58;
+  box-shadow: inset 3px 0 #ff5d74;
+}
+@media (max-width: 43rem) {
+  .desk-shell .desk-toolbar .desk-website {
+    display: none;
+  }
+  .desk-shell .desk-toolbar button {
+    padding-inline: 0.5rem;
+  }
+}
+@media (max-width: 24rem) {
+  .desk-toolbar .desk-search {
+    display: none;
+  }
+  .desk-toolbar .desk-mail-count {
+    font-size: 0.7rem;
+  }
+}
+
+/* Editorial desk, people and correspondence */
+.hj-split {
+  display: grid;
+  gap: 1.15rem;
+  align-items: start;
+  overflow-wrap: anywhere;
+  grid-template-columns: minmax(0, 1fr);
+}
+.hj-tools {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 1rem;
+  border-block-end: 1px solid var(--border);
+  font-size: 0.875rem;
+}
+.hj-tools input[type="search"] {
+  flex: 1 1 12rem;
+}
+.hj-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  padding: 1rem 1.2rem;
+  border-block-end: 1px solid var(--border);
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+.hj-task strong {
+  grid-column: 1/-1;
+  grid-row: 1;
+  line-height: 1.6;
+}
+.hj-task small {
+  color: var(--muted-foreground);
+}
+.hj-task:is(:hover, :focus-visible) {
+  background: var(--secondary);
+}
+.hj-form {
+  display: grid;
+  gap: 0.85rem;
+  min-width: 0;
+  font-size: 0.9rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.hj-form label:has(> :is(input:not([type="checkbox"]), textarea, select)) {
+  display: grid;
+  min-width: 0;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.hj-form :is(input:not([type="checkbox"]), select, textarea),
+.hj-tools :is(input:not([type="checkbox"]), select),
+.hj-prose {
+  color: var(--foreground);
+  background: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 0.45rem;
+  padding: 0.55rem 0.75rem;
+  max-width: 100%;
+  min-width: 0;
+  font-weight: 400;
+  font-size: 0.925rem;
+  min-height: 2.6rem;
+}
+.hj-form :is(input:not([type="checkbox"]), select, textarea) {
+  width: 100%;
+}
+.hj-form input[type="checkbox"],
+.hj-tools input[type="checkbox"] {
+  accent-color: var(--primary);
+  width: 1rem;
+  height: 1rem;
+  vertical-align: middle;
+}
+.hj-prose {
+  min-height: 14rem;
+  max-height: 50vh;
+  overflow: auto;
+  line-height: 1.7;
+}
+.hj-form legend,
+.hj-form summary {
+  font-weight: 600;
+}
+.hj-form p,
+.hj-form h2,
+.hj-form pre {
+  overflow-wrap: anywhere;
+}
+.hj-form details[open] summary {
+  margin-bottom: 0.8rem;
+}
+@media (min-width: 64rem) {
+  .hj-split {
+    grid-template-columns: minmax(0, 1fr) clamp(19rem, 28vw, 24rem);
+  }
+  .hj-task {
+    grid-template-columns: 7rem minmax(0, 1fr) 9rem auto;
+  }
+  .hj-task strong {
+    grid-column: auto;
+    grid-row: auto;
+  }
+  .story-editor[data-focus="true"] .composer-grid {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 960px;
+    margin-inline: auto;
+  }
+  .story-editor[data-focus="true"] .composer-settings {
+    display: none;
+  }
+}
+@media (max-width: 40rem) {
+  .hj-tools > :is(input, select) {
+    flex: 1 1 8rem;
+  }
+  .hj-form :is(input, select, textarea),
+  .hj-tools :is(input, select) {
+    font-size: 16px;
+  }
+}
+
 /* Layout */
 .publication-header a:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
 }
+.skip-to-news {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 100;
+  padding: 0.6rem 1rem;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 600;
+  transform: translateY(-200%);
+  &:focus {
+    transform: none;
+  }
+}
+/* Martel sits high in its line box; this optically centres the nameplate. */
 .publication-brand {
   overflow-wrap: anywhere;
-}
-@media (width < 360px) {
-  .publication-brand {
-    font-size: 1.5rem;
-  }
+  padding-top: 0.14em;
 }
 
 @utility container-news {
@@ -149,19 +331,43 @@
   }
 }
 
-/* Editorial section heading: thick rule + red marker */
+/* Editorial section heading: hairline with a heavy red start */
 @utility section-rule {
-  border-top: 3px solid var(--rule);
-  padding-top: 0.75rem;
+  position: relative;
+  border-top: 1px solid var(--rule);
+  padding-top: 0.9rem;
+  &::before {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: 0;
+    width: 4.5rem;
+    height: 4px;
+    background: var(--primary);
+  }
+}
+
+/* Headlines need extra leading so Devanagari vowel signs never collide. */
+@utility headline {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 @utility kicker {
   display: inline-block;
   font-family: var(--font-sans);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5;
   color: var(--primary);
 }
 
@@ -189,30 +395,6 @@
   }
 }
 
-@utility ticker-track {
-  display: flex;
-  width: max-content;
-  animation: ticker 60s linear infinite;
-  &:hover {
-    animation-play-state: paused;
-  }
-}
-
-@keyframes ticker {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ticker-track {
-    animation: none;
-  }
-}
-
 @keyframes loading-slide {
   0% {
     transform: translateX(-100%);
@@ -226,95 +408,5 @@
   @media (prefers-reduced-motion: reduce) {
     animation: none;
     width: 100%;
-  }
-}
-/* Splash hides itself even if scripts never run. */
-@keyframes splash-out {
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-@utility splash-fallback {
-  animation: splash-out 0.3s ease 2.5s forwards;
-}
-
-/* Scoped newsroom ergonomics; publication styling stays unchanged. */
-.cms-workspace,
-.cms-controls {
-  overflow-wrap: anywhere;
-  & input:not([type="checkbox"]):not([type="file"]),
-  & select,
-  & textarea {
-    min-width: 0;
-    max-width: 100%;
-    min-height: 2.75rem;
-    font-size: 1rem;
-  }
-  & button,
-  & a.inline-flex {
-    min-height: 2.75rem;
-    white-space: normal;
-  }
-  & button.w-9,
-  & a.w-9 {
-    min-width: 2.75rem;
-  }
-  & h1,
-  & h2,
-  & h3 {
-    letter-spacing: 0;
-  }
-  & button,
-  & input,
-  & select,
-  & textarea {
-    touch-action: manipulation;
-  }
-}
-.cms-workspace a:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-.cms-drawer {
-  max-height: 100dvh;
-  animation: none;
-}
-.cms-savebar {
-  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
-  & button {
-    white-space: normal;
-    height: auto;
-  }
-}
-.cms-prose {
-  overflow-wrap: anywhere;
-  line-height: 1.8;
-  & > * + * {
-    margin-top: 0.85rem;
-  }
-  & h2 {
-    font-size: 1.5rem;
-  }
-  & ul {
-    list-style: disc;
-    padding-left: 1.5rem;
-  }
-  & ol {
-    list-style: decimal;
-    padding-left: 1.5rem;
-  }
-  & blockquote {
-    border-left: 3px solid var(--primary);
-    padding-left: 1rem;
-    color: var(--muted-foreground);
-  }
-  & a {
-    color: var(--primary);
-    text-decoration: underline;
-  }
-  & img {
-    max-width: 100%;
-    height: auto;
   }
 }

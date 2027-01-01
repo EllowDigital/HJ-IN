@@ -1,14 +1,25 @@
+import { subscriptionsReady } from "@/lib/cms/mail.server";
+import { newsroomEnabled } from "@/lib/cms/desk.server";
+import type { Editorial } from "@/lib/cms/desk";
+import { withPhotos } from "@/lib/cms/profiles.server";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
+import { placeLabel, placeKey } from "./locations";
+import { isArticleNumber } from "@/lib/share";
 import type { Article } from "./news";
-import { publicationSchema } from "@/lib/publication-settings";
+import { hindiPublicationFields, publicationSchema } from "@/lib/publication-settings";
 import { mediaDeliveryUrl } from "@/lib/cms/cloudinary.server";
+import {
+  categoryDescendants,
+  categoryAncestorIds,
+  coverageSummary,
+} from "@/lib/cms/classification";
 import type { ArticleNode } from "@/lib/cms/content";
 /** Anonymous, session-less client: public reads only see what row-level security allows. */
-function publicDb() {
+export function publicDb() {
   const url = process.env["SUPABASE_URL"];
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
-  if (!url || !key) throw new Error("Publication connection is unavailable.");
+  if (!url || !key) throw new Error("समाचार सेवा से संपर्क नहीं हो सका।");
   return createClient<Database>(url, key, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: {
@@ -23,29 +34,47 @@ function publicDb() {
   });
 }
 /** Resolves a permanent story id to its current public address, or null when it is not published. */
-export async function resolvePublishedId(id: string) {
-  const found = await publicDb()
-    .from("articles")
-    .select("slug,language")
-    .eq("id", id)
-    .eq("status", "published")
-    .lte("published_at", new Date().toISOString())
+export async function resolvePublishedId(id: string, legacy = false) {
+  const db = publicDb();
+  async function by(field: "id" | "article_number", value: string) {
+    const select = db.from("articles").select("slug,article_number");
+    const { data, error } = await (newsroomEnabled() ? select : select.eq("language", "hi"))
+      .eq("status", "published")
+      .lte("published_at", new Date().toISOString())
+      .eq(field, value)
+      .maybeSingle();
+    if (error) throw new Error("ख़बर का पता नहीं मिला।");
+    return data ? { slug: data.slug, articleNumber: data.article_number } : null;
+  }
+  if (!legacy) {
+    if (isArticleNumber(id)) return by("article_number", id);
+    const direct = await by("id", id);
+    if (direct) return direct;
+  }
+  const { data, error } = await db
+    .from("article_aliases")
+    .select("article_id")
+    .eq("kind", legacy ? "slug" : "uuid")
+    .eq("alias", legacy ? id : id.toLowerCase())
     .maybeSingle();
-  if (found.error) throw new Error("Published news could not be loaded.");
-  return found.data
-    ? {
-        slug: found.data.slug,
-        lang: found.data.language === "en" ? ("en" as const) : ("hi" as const),
-      }
-    : null;
+  if (error) throw new Error("ख़बर का पता नहीं मिला।");
+  return data ? by("id", data.article_id) : null;
 }
 export async function readPublication(
   filter: {
-    slug?: string;
-    lang?: "hi" | "en";
-    group?: string;
+    number?: number;
+    numbers?: number[];
+    lang?: "hi" | "en" | undefined;
+    author?: string | undefined;
+    authorIds?: string[];
+    from?: string | undefined;
+    until?: string | undefined;
+    sort?: "latest" | "relevance" | undefined;
     state?: string;
     city?: string;
+    country?: string;
+    district?: string;
+    coverage?: string;
     q?: string;
     category?: string;
     page?: number;
@@ -53,87 +82,210 @@ export async function readPublication(
   } = {},
 ) {
   const db = publicDb();
-  const pageSize = filter.pageSize ?? 100;
+  const upgraded = newsroomEnabled();
+  const english = filter.lang === "en";
+  const home = !filter.pageSize && !filter.number;
+  const pageSize = filter.pageSize ?? 60;
   const from = ((filter.page ?? 1) - 1) * pageSize;
-  let categoryId: string | null = null;
-  if (filter.category && filter.category !== "latest") {
-    const found = await db
-      .from("categories")
-      .select("id")
-      .eq("slug", filter.category)
-      .eq("is_active", true)
-      .maybeSingle();
-    if (found.error) throw new Error("Published news could not be loaded.");
-    if (!found.data)
-      return {
-        articles: [],
-        categories: [],
-        settings: null,
-        breaking: [],
-        truncated: false,
-        total: 0,
-      };
-    categoryId = found.data.id;
-  }
+  const byCategory = Boolean(filter.category && filter.category !== "latest");
+  const categoryQuery = db
+    .from("categories")
+    .select("id,slug,name_hi,name_en,parent_id")
+    .eq("is_active", true)
+    .order("display_order")
+    .limit(1000);
+  // Only a section filter needs the category tree before the story query can be written.
+  const tree = byCategory ? await categoryQuery : null;
+  if (tree?.error) throw new Error("श्रेणियाँ उपलब्ध नहीं हैं।");
+  const category = tree?.data?.find((c) => c.slug === filter.category);
+  if (tree?.data && !category)
+    return {
+      articles: [] as Article[],
+      upgraded,
+      acceptingSubscriptions: subscriptionsReady(),
+      categories: tree.data,
+      settings: null,
+      breaking: [],
+      truncated: false,
+      total: 0,
+    };
+  const geo = Boolean(filter.country || filter.state || filter.district || filter.city);
+  const multi = upgraded && !!filter.number;
+  const byAuthor = upgraded && !!(filter.author || filter.authorIds?.length);
+  const columns =
+    "section:categories!articles_category_id_fkey!inner(is_active),id,language,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,location_scope,location_state,location_city,coverage_level,published_at,updated_at,is_featured,is_breaking,article_popularity(views),article_categories(category_id),article_locations(country,state,district,city),article_media(media_asset_id,purpose)" +
+    (multi ? ",translation_group_id,editorial,article_authors(author_id,position,credit)" : "") +
+    (byAuthor ? ",matches_author:article_authors!inner(author_id)" : "") +
+    (filter.number ? ",content,social_media_id,seo_title,seo_description" : "") +
+    (category ? ",matches_categories:article_categories!inner(category_id)" : "") +
+    (geo ? ",matches_locations:article_locations!inner(country,state,district,city)" : "");
+  type PublicationRow = Database["public"]["Tables"]["articles"]["Row"] & {
+    editorial?: Partial<Editorial>;
+    article_authors?: { author_id: string; position: number; credit: string }[];
+    article_popularity?: { views: number } | null;
+    article_categories?: { category_id: string }[];
+    article_media?: { media_asset_id: string; purpose: string }[];
+    article_locations?: {
+      country: string;
+      state: string | null;
+      district: string | null;
+      city: string | null;
+    }[];
+  };
   let articleQuery = db
     .from("articles")
-    .select(
-      "id,slug,language,title,subtitle,excerpt,content,category_id,author_id,featured_media_id,social_media_id,translation_group_id,location_state,location_city,published_at,is_featured,is_breaking,seo_title,seo_description",
-      { count: "exact" },
-    )
+    .select(columns, { count: "exact" })
+    .eq("section.is_active", true)
     .eq("status", "published")
     .lte("published_at", new Date().toISOString())
     .order("published_at", { ascending: false })
     .order("id", { ascending: false })
     .range(from, from + pageSize - 1);
-  if (filter.slug) articleQuery = articleQuery.eq("slug", filter.slug);
-  if (filter.lang) articleQuery = articleQuery.eq("language", filter.lang);
-  if (filter.group) articleQuery = articleQuery.eq("translation_group_id", filter.group);
-  if (filter.state) articleQuery = articleQuery.eq("location_state", filter.state);
-  if (filter.city) articleQuery = articleQuery.eq("location_city", filter.city);
-  if (categoryId) articleQuery = articleQuery.eq("category_id", categoryId);
-  if (filter.q?.trim())
+  if (upgraded) articleQuery = articleQuery.or("language.eq.hi,edition_ready.eq.true");
+  if (!filter.number || !upgraded)
+    articleQuery = articleQuery.eq("language", english && upgraded ? "en" : "hi");
+  if (!upgraded && english) articleQuery = articleQuery.eq("article_number", -1);
+  if (!upgraded && (filter.author || filter.authorIds?.length))
+    articleQuery = articleQuery.in("author_id", filter.authorIds ?? [filter.author!]);
+  if (byAuthor)
+    articleQuery = articleQuery.in(
+      "matches_author.author_id",
+      filter.authorIds ?? [filter.author!],
+    );
+  if (filter.from) articleQuery = articleQuery.gte("published_at", filter.from + "T00:00:00+05:30");
+  if (filter.until)
+    articleQuery = articleQuery.lt(
+      "published_at",
+      new Date(Date.parse(filter.until + "T00:00:00+05:30") + 86400000).toISOString(),
+    );
+  if (filter.numbers?.length) articleQuery = articleQuery.in("article_number", filter.numbers);
+  if (filter.number) articleQuery = articleQuery.eq("article_number", filter.number);
+  for (const field of ["country", "state", "district", "city"] as const)
+    if (filter[field])
+      articleQuery = articleQuery.eq(`matches_locations.${field}`, placeKey(filter[field]));
+  if (filter.coverage === "local" || filter.coverage === "state")
+    articleQuery = articleQuery.or(
+      `coverage_level.eq.${filter.coverage},and(coverage_level.eq.none,location_scope.eq.${filter.coverage === "local" ? "city" : "state"})`,
+    );
+  else if (filter.coverage) {
+    articleQuery = articleQuery.eq("coverage_level", filter.coverage);
+    if (filter.coverage === "none") articleQuery = articleQuery.eq("location_scope", "none");
+  }
+  if (category && tree?.data)
+    articleQuery = articleQuery.in(
+      "matches_categories.category_id",
+      categoryDescendants(tree.data, category.id),
+    );
+  if (filter.q && isArticleNumber(filter.q.trim()))
+    articleQuery = articleQuery.eq("article_number", Number(filter.q.trim()));
+  else if (filter.q?.trim())
     articleQuery = articleQuery.textSearch("search_vector", filter.q.trim(), {
       config: "simple",
       type: "plain",
     });
-  const [initialArticles, categories, authors, breaking, settings] = await Promise.all([
-    articleQuery,
-    db.from("categories").select("id,slug,name_hi,name_en").eq("is_active", true).limit(200),
-    db.from("authors").select("id,name_hi,name_en").eq("is_active", true).limit(200),
-    db
-      .from("breaking_news")
-      .select("id,text_hi,text_en,link,starts_at,expires_at,display_order")
-      .eq("is_active", true)
-      .lte("starts_at", new Date().toISOString())
-      .order("display_order")
-      .limit(20),
-    db
-      .from("site_settings")
-      .select("setting_value,logo_media_id,favicon_media_id")
-      .eq("setting_key", "publication")
-      .maybeSingle(),
+  let ranked: { total: number; ids: string[] } | null = null;
+  if (
+    upgraded &&
+    filter.sort === "relevance" &&
+    filter.q?.trim() &&
+    !isArticleNumber(filter.q.trim())
+  ) {
+    const location: Record<string, string> = {};
+    for (const key of ["country", "state", "district", "city"] as const)
+      if (filter[key]) location[key] = placeKey(filter[key]);
+    if (filter.coverage) location["coverage"] = filter.coverage;
+    const order: { data: unknown; error: unknown } = await db.rpc(
+      "hj_rank" as never,
+      {
+        _q: filter.q.trim(),
+        _lang: english ? "en" : "hi",
+        _author: filter.author ?? null,
+        _geo: location,
+        _categories: category && tree?.data ? categoryDescendants(tree.data, category.id) : null,
+        _offset: from,
+        _limit: pageSize,
+        _from: filter.from ? filter.from + "T00:00:00+05:30" : null,
+        _until: filter.until
+          ? new Date(Date.parse(filter.until + "T00:00:00+05:30") + 86400000).toISOString()
+          : null,
+      } as never,
+    );
+    if (order.error || !order.data) throw new Error("Search unavailable.");
+    ranked = order.data as { total: number; ids: string[] };
+    articleQuery = articleQuery.in("id", ranked.ids).range(0, pageSize - 1);
+  }
+  const [initialArticles, breaking, settings, categories] = await Promise.all([
+    articleQuery.returns<PublicationRow[]>(),
+    home && !english
+      ? db
+          .from("breaking_news")
+          .select("id,text_hi,link,starts_at,expires_at,display_order")
+          .eq("is_active", true)
+          .lte("starts_at", new Date().toISOString())
+          .order("display_order")
+          .limit(20)
+      : { data: [], error: null },
+    home
+      ? db
+          .from("site_settings")
+          .select("setting_value,logo_media_id,favicon_media_id")
+          .eq("setting_key", "publication")
+          .maybeSingle()
+      : { data: null, error: null },
+    tree ?? categoryQuery,
   ]);
   let articles = initialArticles;
   if (initialArticles.error?.code === "PGRST103") {
-    const first = await articleQuery.range(0, 0);
-    if (first.error) throw new Error("Published news could not be loaded.");
+    const first = await articleQuery.range(0, 0).returns<PublicationRow[]>();
+    if (first.error) throw new Error("ख़बरें लोड नहीं हो सकीं।");
     articles = { ...first, data: [] };
   }
-  if (articles.error || categories.error || authors.error || breaking.error || settings.error)
-    throw new Error("Published news could not be loaded.");
-  const articleIds = articles.data.map((a) => a.id);
-  const references = articleIds.length
-    ? await db
-        .from("article_media")
-        .select("article_id,media_asset_id,purpose")
-        .in("article_id", articleIds)
-        .limit(1000)
-    : { data: [], error: null };
-  if (references.error) throw new Error("Article media unavailable.");
+  if (categories.error) throw new Error("श्रेणियाँ उपलब्ध नहीं हैं।");
+  if (articles.error || breaking.error || settings.error) throw new Error("ख़बरें लोड नहीं हो सकीं।");
+  if (ranked) {
+    const order = ranked.ids;
+    articles.count = ranked.total;
+    articles.data.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  }
+  const authorIds = [
+    ...new Set(
+      articles.data.flatMap((a) => [
+        ...(a.author_id ? [a.author_id] : []),
+        ...(a.article_authors ?? []).map((c) => c.author_id),
+      ]),
+    ),
+  ];
+  const first = articles.data[0];
+  const [authors, other] = await Promise.all([
+    authorIds.length
+      ? db.from("authors").select("id,name_hi,name_en,slug,avatar_media_id").in("id", authorIds)
+      : { data: [], error: null },
+    multi && first
+      ? db
+          .from("articles")
+          .select(
+            "language,slug,article_number,section:categories!articles_category_id_fkey!inner(is_active)",
+          )
+          .eq("section.is_active", true)
+          .or("language.eq.hi,edition_ready.eq.true")
+          .eq("translation_group_id", first.translation_group_id)
+          .neq("id", first.id)
+          .eq("status", "published")
+          .lte("published_at", new Date().toISOString())
+          .maybeSingle()
+      : { data: null, error: null },
+  ]);
+  if (authors.error || other.error) throw new Error("Cannot load public credits.");
+  const references = articles.data.flatMap((a) =>
+    (a.article_media ?? [])
+      .filter(
+        (m) => m.purpose === "video" || (filter.number && ["body", "gallery"].includes(m.purpose)),
+      )
+      .map((m) => ({ ...m, article_id: a.id })),
+  );
   const configuration = settings.data
     ? publicationSchema.safeParse({
-        ...((settings.data.setting_value ?? {}) as Record<string, unknown>),
+        ...hindiPublicationFields(settings.data.setting_value),
         logo_media_id: settings.data.logo_media_id,
         favicon_media_id: settings.data.favicon_media_id,
       })
@@ -142,9 +294,11 @@ export async function readPublication(
   const ids = [
     ...new Set([
       ...articles.data.flatMap((a) =>
-        [a.featured_media_id, a.social_media_id].filter((id): id is string => Boolean(id)),
+        [a.featured_media_id, filter.number ? a.social_media_id : null].filter((id): id is string =>
+          Boolean(id),
+        ),
       ),
-      ...(references.data ?? []).map((a) => a.media_asset_id),
+      ...references.map((a) => a.media_asset_id),
       ...[branding?.logo_media_id, branding?.favicon_media_id].filter((id): id is string =>
         Boolean(id),
       ),
@@ -153,17 +307,48 @@ export async function readPublication(
   const media = ids.length
     ? await db
         .from("media_assets")
-        .select(
-          "id,secure_url,alt_text_hi,alt_text_en,caption_hi,caption_en,credit,resource_type,duration",
-        )
+        .select("id,secure_url,alt_text_hi,caption_hi,credit,resource_type,duration")
         .in("id", ids)
         .limit(1000)
     : { data: [], error: null };
-  if (media.error) throw new Error("Publication media unavailable.");
-  const delivery = new Map(
-    await Promise.all(
-      (media.data ?? []).map(async (a) => [a.id, await mediaDeliveryUrl(a)] as const),
-    ),
+  if (media.error) throw new Error("समाचार का मीडिया उपलब्ध नहीं है।");
+  const categoriesById = new Map(categories.data.map((c) => [c.id, c]));
+  const authorsById = new Map(
+    (filter.number
+      ? await withPhotos(db, authors.data)
+      : authors.data.map((x) => ({ ...x, photo: null }))
+    ).map((p) => [p.id, p]),
+  );
+  const assets = new Map(media.data.map((a) => [a.id, a]));
+  const videos = new Map(
+    references.filter((v) => v.purpose === "video").map((v) => [v.article_id, v.media_asset_id]),
+  );
+  const featured = new Set(articles.data.map((a) => a.featured_media_id));
+  const delivery = new Map<string, string>();
+  const imageSets = new Map<string, string>();
+  const lead = articles.data.find((a) => a.is_featured) ?? articles.data[0];
+  await Promise.all(
+    media.data.map(async (asset) => {
+      const identity = [branding?.logo_media_id, branding?.favicon_media_id].includes(asset.id);
+      const isFeatured = featured.has(asset.id);
+      const main = filter.number ? 1200 : identity && !isFeatured ? 240 : 780;
+      const mainUrl = await mediaDeliveryUrl(asset, main).catch(() => {
+        console.warn("Unavailable public media identity", asset.id);
+        return "";
+      });
+      if (!mainUrl) return;
+      delivery.set(asset.id, mainUrl);
+      if (!isFeatured || asset.resource_type !== "image") return;
+      const widths =
+        filter.number || asset.id === lead?.featured_media_id ? [400, 780, 1200] : [400, 780];
+      const set = await Promise.all(
+        widths.map(
+          async (width) =>
+            `${width === main ? mainUrl : await mediaDeliveryUrl(asset, width)} ${width}w`,
+        ),
+      );
+      imageSets.set(asset.id, set.join(", "));
+    }),
   );
   function normalized(node: unknown): ArticleNode {
     if (!node || typeof node !== "object") return { type: "paragraph" };
@@ -201,60 +386,151 @@ export async function readPublication(
         : "";
   }
   const rows: Article[] = articles.data.flatMap((a) => {
-    const category = categories.data.find((c) => c.id === a.category_id);
+    const category = categoriesById.get(a.category_id ?? "");
     if (!category || !a.published_at) return [];
-    const author = authors.data.find((x) => x.id === a.author_id);
-    const image = media.data?.find((x) => x.id === a.featured_media_id);
-    const content = a.content as { blocks?: unknown[] };
-    const body = (content.blocks ?? []).map(text).filter(Boolean);
+    const author = authorsById.get(a.author_id ?? "");
+    const image = assets.get(a.featured_media_id ?? "");
+    const content = a.content as { blocks?: unknown[]; summary?: unknown };
+    const linked = assets.get(videos.get(a.id) ?? "");
+    const video = linked?.resource_type === "video" ? linked : undefined;
+    const body = (content?.blocks ?? []).map(text).filter(Boolean);
+    const localName = (p: typeof author) =>
+      a.language === "en" ? p?.name_en || p?.name_hi : p?.name_hi;
     const row: Article = {
+      language: a.language === "en" ? "en" : "hi",
+      ...(!multi && filter.number && author?.slug
+        ? {
+            credits: [
+              {
+                slug: author.slug,
+                name: localName(author) ?? "",
+                photo: author.photo ?? "",
+                kind: "primary",
+              },
+            ],
+          }
+        : {}),
+      ...(multi
+        ? {
+            credits: (a.article_authors ?? [])
+              .sort((x, y) => x.position - y.position)
+              .flatMap((c) => {
+                const p = authorsById.get(c.author_id);
+                return p
+                  ? [
+                      {
+                        slug: p.slug,
+                        name: localName(p) ?? "",
+                        photo: p.photo ?? "",
+                        kind: c.credit,
+                      },
+                    ]
+                  : [];
+              }),
+            ...(other.data
+              ? {
+                  translation: {
+                    language: other.data.language,
+                    slug: other.data.slug,
+                    articleNumber: other.data.article_number,
+                  },
+                }
+              : {}),
+            gallery: (a.editorial?.gallery ?? []).flatMap((id) => {
+              const m = assets.get(id);
+              const src = delivery.get(id);
+              return src && m
+                ? [
+                    {
+                      src,
+                      alt: a.language === "en" ? a.title : m.alt_text_hi || a.title,
+                      caption: a.language === "en" ? "" : (m.caption_hi ?? ""),
+                      credit: m.credit ?? "",
+                    },
+                  ]
+                : [];
+            }),
+            source: a.editorial?.source ?? "",
+            canonical: a.editorial?.canonical ?? "",
+            labels: a.editorial?.labels ?? [],
+            related: a.editorial?.related ?? [],
+            correction: a.editorial?.correction ?? "",
+          }
+        : {}),
       id: a.id,
       slug: a.slug,
-      lang: a.language === "en" ? "en" : "hi",
+      articleNumber: a.article_number,
+      ...(video
+        ? {
+            isVideo: true,
+            videoUrl: delivery.get(video.id) ?? "",
+            videoDuration: `${Math.floor((video.duration ?? 0) / 60)}:${String(Math.floor((video.duration ?? 0) % 60)).padStart(2, "0")}`,
+          }
+        : {}),
       title: a.title,
+      subtitle: a.subtitle ?? "",
       excerpt: a.excerpt ?? "",
       body,
       category: category.slug,
-      tags: [category.slug],
+      categories: [
+        ...new Set([
+          category.slug,
+          ...(a.article_categories ?? [])
+            .map((link) => categoriesById.get(link.category_id)?.slug)
+            .filter((slug): slug is string => Boolean(slug)),
+        ]),
+      ],
+      categoryAncestors: categoryAncestorIds(
+        categories.data,
+        (a.article_categories ?? [{ category_id: a.category_id }]).map((link) => link.category_id),
+      )
+        .map((id) => categoriesById.get(id)?.slug)
+        .filter((slug): slug is string => Boolean(slug)),
+      tags: [],
       image: image ? (delivery.get(image.id) ?? "") : "",
-      structuredBody: (content.blocks ?? []).map(normalized),
-      imageCaption: (a.language === "hi" ? image?.caption_hi : image?.caption_en) ?? "",
+      ...(image && imageSets.has(image.id) ? { imageSet: imageSets.get(image.id)! } : {}),
+      imageCaption: a.editorial?.caption || (a.language === "hi" && image?.caption_hi) || "",
       imageCredit: image?.credit ?? "",
-      imageAlt: (a.language === "hi" ? image?.alt_text_hi : image?.alt_text_en) ?? "",
-      author: (a.language === "hi" ? author?.name_hi : author?.name_en) ?? "",
-      location: [a.location_city, a.location_state].filter(Boolean).join(", "),
+      imageAlt: a.editorial?.alt || (a.language === "hi" && image?.alt_text_hi) || a.title,
+      author: localName(author) ?? "",
+      ...(author?.photo ? { authorPhoto: author.photo } : {}),
+      location: a.article_locations?.length
+        ? coverageSummary(
+            a.article_locations.map((l) => ({
+              country: l.country,
+              state: l.state ?? "",
+              district: l.district ?? "",
+              city: l.city ?? "",
+            })),
+            a.language === "en",
+          )
+        : [a.location_city, a.location_state]
+            .filter(Boolean)
+            .map((v) => (a.language === "en" ? placeKey(v ?? "") : placeLabel(v)))
+            .join(", "),
       publishedAt: a.published_at,
       readMins: Math.max(1, Math.ceil(body.join(" ").length / 1000)),
       isFeatured: a.is_featured,
       isBreaking: a.is_breaking,
-      views: 0,
-      translationGroup: a.translation_group_id,
-      seoTitle: a.seo_title ?? a.title,
-      seoDescription: a.seo_description ?? a.excerpt ?? "",
+      views: a.article_popularity?.views ?? 0,
+      // Lists stay small; only the story page needs the full record.
+      ...(filter.number
+        ? {
+            updatedAt: a.updated_at,
+            summary: typeof content?.summary === "string" ? content.summary : "",
+            socialImage: delivery.get(a.social_media_id ?? "") ?? "",
+            structuredBody: (content?.blocks ?? []).map(normalized),
+            seoTitle: a.seo_title || a.title,
+            seoDescription: a.seo_description || a.excerpt || a.title,
+          }
+        : {}),
     };
     return [row];
   });
-  for (const a of rows) {
-    const opposite = rows.find(
-      (b) =>
-        b.id !== a.id &&
-        b.translationGroup &&
-        b.translationGroup === a.translationGroup &&
-        b.lang !== a.lang,
-    );
-    if (opposite)
-      a.translations = {
-        [opposite.lang]: {
-          slug: opposite.slug,
-          title: opposite.title,
-          excerpt: opposite.excerpt,
-          body: opposite.body,
-          structuredBody: opposite.structuredBody ?? [],
-        },
-      };
-  }
   return {
     articles: rows,
+    upgraded,
+    acceptingSubscriptions: subscriptionsReady(),
     categories: categories.data,
     settings: branding
       ? {

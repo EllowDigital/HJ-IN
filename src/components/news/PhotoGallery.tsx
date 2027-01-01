@@ -1,14 +1,20 @@
+import { PublicationImage } from "@/components/news/PublicationImage";
 import { useState } from "react";
 import { Camera, ChevronLeft, ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { usePublication } from "@/data/publication";
-import { useLang } from "@/lib/use-lang";
 import { cn } from "@/lib/utils";
 import { SectionHeader } from "./SectionHeader";
 import { ShareButton } from "./ShareButton";
 import { articleSharePath } from "@/lib/share";
 
-type Photo = { id: string; image: string; caption: { hi: string; en: string } };
+type Photo = {
+  articleNumber: number;
+  slug: string;
+  image: string;
+  imageSet?: string | undefined;
+  caption: string;
+};
 
 export function PhotoCard({
   photo,
@@ -19,41 +25,41 @@ export function PhotoCard({
   onOpen: () => void;
   className?: string;
 }) {
-  const { lang } = useLang();
   return (
     <button
       type="button"
       onClick={onOpen}
       className={cn("img-zoom group relative block w-full bg-navy text-left", className)}
     >
-      <img
+      <PublicationImage
         src={photo.image}
-        alt={photo.caption[lang]}
+        srcSet={photo.imageSet}
+        sizes="(min-width: 768px) 36vw, 96vw"
+        decoding="async"
+        alt={photo.caption}
         loading="lazy"
         width={800}
         height={600}
         className="h-full w-full object-cover"
       />
-      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-navy/90 to-transparent p-3 pt-10 text-sm font-semibold text-navy-foreground">
+      <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-navy/90 to-transparent p-3 pt-10 line-clamp-2 text-sm font-semibold text-navy-foreground">
         <Camera className="mr-1.5 inline h-4 w-4" />
-        {photo.caption[lang]}
+        {photo.caption}
       </span>
     </button>
   );
 }
 
-export function PhotoGallery() {
-  const { t, lang } = useLang();
-  const photoGallery: Photo[] = usePublication()
+export function PhotoGallery({ english = false }: { english?: boolean } = {}) {
+  const photoGallery: Photo[] = usePublication(english)
     .articles.filter((article) => Boolean(article.image) && !article.isVideo)
     .slice(0, 5)
     .map((article) => ({
-      id: article.id,
+      articleNumber: article.articleNumber,
+      slug: article.slug,
       image: article.image,
-      caption: {
-        hi: article.imageCaption || article.title,
-        en: article.imageCaption || article.title,
-      },
+      imageSet: article.imageSet,
+      caption: article.imageCaption || article.title,
     }));
   const [open, setOpen] = useState<number | null>(null);
   const cur = open !== null ? photoGallery[open] : null;
@@ -63,11 +69,16 @@ export function PhotoGallery() {
   if (!photoGallery.length) return null;
   return (
     <section>
-      <SectionHeader title={t("photoGallery")} />
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4 md:grid-rows-2">
+      <SectionHeader title={english ? "Photo gallery" : "फ़ोटो गैलरी"} />
+      <div
+        className={cn(
+          "grid grid-cols-2 gap-3",
+          photoGallery.length > 2 && "md:grid-cols-4 md:grid-rows-2",
+        )}
+      >
         {photoGallery.map((p, i) => (
           <PhotoCard
-            key={p.id}
+            key={p.articleNumber}
             photo={p}
             onOpen={() => setOpen(i)}
             className={
@@ -77,26 +88,33 @@ export function PhotoGallery() {
         ))}
       </div>
       <Dialog open={open !== null} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-w-4xl border-0 bg-navy p-0 text-navy-foreground">
+        <DialogContent
+          closeLabel={english ? "Close" : "बंद करें"}
+          aria-describedby={undefined}
+          className="max-w-4xl border-0 bg-navy p-0 text-navy-foreground"
+        >
           {cur && (
             <figure>
-              <img
+              <PublicationImage
                 src={cur.image}
-                alt={cur.caption[lang]}
+                srcSet={cur.imageSet}
+                sizes="(min-width: 900px) 860px, 95vw"
+                alt={cur.caption}
                 className="max-h-[75vh] w-full object-contain"
               />
-              <figcaption className="flex items-center justify-between gap-4 p-4">
-                <DialogTitle className="text-base font-semibold">{cur.caption[lang]}</DialogTitle>
+              <figcaption className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 p-4">
+                <DialogTitle className="text-base font-semibold">{cur.caption}</DialogTitle>
                 <div className="flex shrink-0 gap-2">
                   <ShareButton
-                    path={articleSharePath(cur.id)}
-                    title={cur.caption[lang]}
+                    path={articleSharePath(cur)}
+                    english={english}
+                    title={cur.caption}
                     className="text-navy-foreground hover:bg-primary hover:text-primary-foreground"
                   />
                   <button
                     type="button"
                     onClick={() => step(-1)}
-                    aria-label="Previous"
+                    aria-label={english ? "Previous" : "पिछला"}
                     className="border border-navy-foreground/30 p-2 hover:bg-primary"
                   >
                     <ChevronLeft className="h-4 w-4" />
@@ -104,7 +122,7 @@ export function PhotoGallery() {
                   <button
                     type="button"
                     onClick={() => step(1)}
-                    aria-label="Next"
+                    aria-label={english ? "Next" : "अगला"}
                     className="border border-navy-foreground/30 p-2 hover:bg-primary"
                   >
                     <ChevronRight className="h-4 w-4" />

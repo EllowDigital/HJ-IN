@@ -1,0 +1,229 @@
+// Exercise the local production handler without contacting Supabase or a provider.
+import { JSDOM } from "jsdom";
+import { exportSitemaps } from "./generate-sitemaps.mjs";
+import assert from "node:assert/strict";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { readFileSync, readdirSync } from "node:fs";
+
+const output = resolve(process.argv[2] ?? ".");
+const functions = resolve(output, ".netlify/functions-internal");
+const manifest = JSON.parse(readFileSync(resolve(functions, "nitro.json"), "utf8"));
+assert.equal(manifest.preset, "netlify");
+const api = "http://127.0.0.1:59987";
+Object.assign(process.env, {
+  SUPABASE_URL: api,
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_local_test",
+  SERVICE_ROLE_KEY: "",
+  CLOUDINARY_CLOUD_NAME: "fixture",
+  CLOUDINARY_API_KEY: "local",
+  CLOUDINARY_API_SECRET: "test-signatures-only",
+  NEWSROOM_V2: "true",
+  MAIL_ENABLED: "false",
+  NEWSLETTERS_ENABLED: "false",
+  RESEND_API_KEY: "",
+  MAIL_LINK_SECRET: "",
+  MAIL_JOB_TOKEN: "",
+  RESEND_WEBHOOK_SECRET: "",
+});
+const now = new Date(Date.now() - 60000).toISOString();
+const rows = ["hi", "en"].map((language, i) => ({
+  id: "00000000-0000-4000-8000-00000000000" + (i + 1),
+  article_number: 1007 + i,
+  slug: i ? "english" : "fixture",
+  title: i ? "English news & updates" : "समाचार & News",
+  language,
+  seo_title: i ? "News today" : "आज की खबर",
+  seo_description: i ? "Edition summary" : "आज का समाचार",
+  updated_at: now,
+  published_at: now,
+  category_id: "cat",
+  translation_group_id: "group",
+  article_categories: [{ category_id: "cat" }],
+  article_locations: [],
+  article_media: [],
+  article_authors: [],
+  content: { blocks: [{ type: "paragraph", content: [{ text: "News", type: "text" }] }] },
+  featured_media_id: i ? null : "cover",
+}));
+const rendition = (id) => ({
+  resource_type: "image",
+  secure_url:
+    "https://res.cloudinary.com/fixture/image/authenticated/v42/HindustanJanmat/2027/January/" +
+    id +
+    ".jpg",
+});
+rows[0].social = rendition("missing");
+rows[0].cover = rendition("cover");
+const sample = readFileSync("src/assets/press-card.jpg");
+const requested = [];
+let inventory = rows;
+const calls = [];
+const unexpected = [];
+globalThis.fetch = async (input, init) => {
+  const request = new Request(input, init);
+  const url = new URL(request.url);
+  const p = url.searchParams;
+  if (request.method === "GET" && url.origin === "https://res.cloudinary.com") {
+    requested.push(url.pathname);
+    if (
+      request.redirect !== "error" ||
+      !url.pathname.includes("c_fill,g_auto,h_630,w_1200,f_jpg,q_82") ||
+      !url.pathname.includes("/s--")
+    )
+      unexpected.push(url.pathname);
+    if (url.pathname.endsWith("/missing.jpg")) return new Response(null, { status: 404 });
+    return new Response(sample, { headers: { "Content-Type": "image/jpeg" } });
+  }
+  if (request.method === "GET" && url.origin === api) {
+    const table = url.pathname.replace("/rest/v1/", "");
+    if (table === "categories")
+      return Response.json([
+        { id: "cat", name_en: "Local", name_hi: "स्थानीय", slug: "local", is_active: true },
+      ]);
+    if (["breaking_news", "site_settings", "media_assets"].includes(table))
+      return Response.json([]);
+    if (table === "articles") {
+      calls.push(p);
+      const filtered = inventory.filter(
+        (a) =>
+          (!p.has("language") || p.get("language") === "eq." + a.language) &&
+          (!p.has("article_number") || p.get("article_number") === "eq." + a.article_number) &&
+          p.get("id") !== "neq." + a.id,
+      );
+      const from = Number(p.get("offset") ?? 0),
+        to = from + Number(p.get("limit") ?? 500);
+      const page = filtered.slice(from, to);
+      return Response.json(page, {
+        headers: {
+          "content-range": from + "-" + Math.max(0, from + page.length - 1) + "/" + filtered.length,
+        },
+      });
+    }
+  }
+  unexpected.push(url.pathname);
+  throw new Error("Outside the local fixture");
+};
+const { default: handler } = await import(
+  pathToFileURL(resolve(functions, manifest.serverEntry)).href
+);
+async function route(path, status, method = "GET", agent = "local") {
+  const result = await handler(
+    new Request("https://example.invalid" + path, {
+      method,
+      headers: { "user-agent": agent, accept: "*/*" },
+    }),
+  );
+  assert.equal(result.status, status, path + " returned HTTP " + result.status);
+  console.log(method, path, status);
+  return result;
+}
+for (const path of [
+  "/sitemap.xml",
+  "/news-sitemap.xml",
+  "/image-sitemap.xml",
+  "/rss.xml",
+  "/rss.xml?lang=en",
+]) {
+  const res = await route(path, 200);
+  assert.match(res.headers.get("content-type") ?? "", /xml/);
+  const body = await res.text();
+  assert.match(body, /^<\?xml /);
+  assert.match(body, path.endsWith("en") ? /\/news\/english-1008/ : /\/news\/fixture-1007/);
+  if (path.includes("image-sitemap")) assert.match(body, /\/share\/1007\.jpg\?v=/);
+  assert.ok(!body.includes("<html"));
+  if (path.includes("rss")) {
+    const language = path.endsWith("en") ? "en" : "hi";
+    assert.ok(body.includes("<language>" + language + "</language>"));
+    assert.equal(calls.at(-1).get("language"), "eq." + language);
+  }
+}
+assert.equal(calls.length, 5);
+for (const query of calls) {
+  assert.equal(query.get("status"), "eq.published");
+  assert.ok(query.get("published_at")?.startsWith("lte."));
+  assert.ok(query.get("or")?.includes("edition_ready.eq.true"));
+}
+// Crawler-visible HTML from the actual production server. No client JS is executed.
+for (const agent of [
+  "WhatsApp/2.24",
+  "facebookexternalhit/1.1",
+  "Twitterbot/1.0",
+  "TelegramBot",
+  "LinkedInBot",
+]) {
+  for (const article of rows) {
+    const path = "/news/" + article.slug + "-" + article.article_number;
+    const res = await route(path, 200, "GET", agent);
+    const dom = new JSDOM(await res.text());
+    const doc = dom.window.document;
+    const tag = (name) => {
+      const tags = doc.head.querySelectorAll(
+        'meta[property="' + name + '"],meta[name="' + name + '"]',
+      );
+      assert.equal(tags.length, 1, agent + " " + name);
+      return tags[0].content;
+    };
+    assert.equal(doc.documentElement.lang, article.language);
+    assert.equal(tag("og:title"), article.seo_title);
+    assert.equal(tag("og:description"), article.seo_description);
+    assert.equal(tag("og:type"), "article");
+    assert.equal(tag("twitter:card"), "summary_large_image");
+    assert.equal(tag("og:url"), "https://hindustanjanmat.com" + path);
+    assert.equal(doc.querySelector('link[rel="canonical"]').href, tag("og:url"));
+    assert.equal(doc.querySelectorAll("link[hreflang]").length, 2);
+    const image = new URL(tag("og:image"));
+    assert.equal(image.origin, "https://hindustanjanmat.com");
+    assert.equal(tag("twitter:image"), image.href);
+    const schemas = [...doc.querySelectorAll('script[type="application/ld+json"]')].map(
+      (node) => JSON.parse(node.textContent)["@type"],
+    );
+    assert.ok(schemas.includes("NewsArticle") && schemas.includes("BreadcrumbList"));
+    const jpeg = await route(image.pathname + image.search, 200, "GET", agent);
+    assert.equal(jpeg.headers.get("content-type"), "image/jpeg");
+    const bytes = Buffer.from(await jpeg.arrayBuffer());
+    assert.ok(bytes.length > 1000 && bytes[0] === 255 && bytes[1] === 216);
+    dom.window.close();
+  }
+}
+assert.equal(requested.filter((path) => path.endsWith("missing.jpg")).length, 5);
+assert.equal(requested.filter((path) => path.endsWith("cover.jpg")).length, 5);
+assert.deepEqual(requested[0].endsWith("missing.jpg"), true);
+assert.deepEqual(requested[1].endsWith("cover.jpg"), true);
+const mainPage = new JSDOM(await (await route("/", 200)).text());
+const structured = [
+  ...mainPage.window.document.querySelectorAll('script[type="application/ld+json"]'),
+].flatMap((s) => JSON.parse(s.textContent)["@type"]);
+assert.ok(["WebSite", "Organization"].every((schema) => structured.includes(schema)));
+mainPage.window.close();
+await route("/share/8888.jpg", 404);
+await route("/share/invalid.jpg", 404);
+await route("/share/1007.jpg", 200, "HEAD");
+await route("/api/mail-worker", 401, "POST");
+await route("/api/resend", 503, "POST");
+await route("/api/subscription", 400);
+await route("/api/subscription", 400, "POST");
+const snapshots = resolve(output, ".output", "sitemap-test");
+inventory = Array.from({ length: 505 }, (_, i) => ({ ...rows[0], article_number: 2000 + i }));
+await exportSitemaps(snapshots);
+const readMap = (name) => readFileSync(resolve(snapshots, name), "utf8");
+assert.match(readMap("sitemap.xml"), /part=2/);
+assert.match(readMap("sitemap-2.xml"), /fixture-2504/);
+inventory = rows;
+await exportSitemaps(snapshots);
+assert.doesNotMatch(readMap("sitemap.xml"), /fixture-2504/);
+assert.ok(!readdirSync(snapshots).includes("sitemap-2.xml"));
+assert.equal(unexpected.length, 0);
+const dist = resolve(output, "dist");
+const scripts = readdirSync(dist, { recursive: true }).filter((f) => f.endsWith(".js"));
+assert.ok(scripts.length > 0);
+for (const file of scripts) {
+  const code = readFileSync(resolve(dist, file), "utf8");
+  assert.ok(
+    !/RESEND_API_KEY|RESEND_WEBHOOK_SECRET|MAIL_JOB_TOKEN|SERVICE_ROLE_KEY|CLOUDINARY_API_SECRET|LOVABLE_API_KEY|MAIL_LINK_SECRET/.test(
+      code,
+    ),
+    "Server setting in " + file,
+  );
+}
+console.log(scripts.length, "client scripts checked for server setting names");

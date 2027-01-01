@@ -1,1 +1,6 @@
 project_id = "bxnjrmpqvzokphdolcjk"
+
+# This hook authenticates the raw POST with Supabase Auth's Standard Webhooks signature.
+# Auth hook requests do not carry a user's access token.
+[functions.auth-email]
+verify_jwt = false

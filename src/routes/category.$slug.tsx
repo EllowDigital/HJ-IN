@@ -1,139 +1,181 @@
+import { publicFilters } from "@/data/public-filters";
+import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { NewsCard } from "@/components/news/NewsCard";
-import { SectionHeader } from "@/components/news/SectionHeader";
+import { ShareButton } from "@/components/news/ShareButton";
+import { editionLinks, editionPath, regionTitle } from "@/data/edition-links";
 import { TrendingList } from "@/components/news/TrendingList";
 import { getTrending } from "@/data/news";
-import { useLang } from "@/lib/use-lang";
-import { storedLang } from "@/lib/i18n-storage";
-import { publicationOptions, usePublication, usePublishedList } from "@/data/publication";
+import { publicationOptions, usePublication } from "@/data/publication";
 import { LocationFilter } from "@/components/news/LocationFilter";
 
-import { listPublished } from "@/data/search.functions";
+import { publishedListOptions } from "@/data/publication";
+import { publicPageHeaders } from "@/lib/public-cache";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { absoluteSiteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/category/$slug")({
-  validateSearch: (
-    s: Record<string, unknown>,
-  ): { page?: number; state?: string | undefined; city?: string | undefined } => ({
-    ...(typeof s["state"] === "string" && s["state"] ? { state: s["state"].slice(0, 80) } : {}),
-    ...(typeof s["city"] === "string" && s["city"] ? { city: s["city"].slice(0, 80) } : {}),
-    page: Number(s["page"]) || 1,
+  validateSearch: publicFilters,
+  loaderDeps: ({ search }) => ({
+    lang: search.lang,
+    page: search.page ?? 1,
+    ...cleanGeographicFilter(search),
   }),
-  loaderDeps: ({ search }) => ({ page: search.page ?? 1, state: search.state, city: search.city }),
   loader: async ({ params, context, deps }) => {
-    const publication = await context.queryClient.ensureQueryData(publicationOptions(storedLang()));
+    if (params.slug.length > 300) throw notFound();
+    const [publication, result] = await Promise.all([
+      context.queryClient.fetchQuery(publicationOptions(deps.lang === "en")),
+      context.queryClient.fetchQuery(
+        publishedListOptions({
+          lang: deps.lang,
+          category: params.slug,
+          page: Math.max(1, Math.floor(deps.page)),
+          ...cleanGeographicFilter(deps),
+        }),
+      ),
+    ]);
     const category = publication.categories.find((c) => c.slug === params.slug);
     if (params.slug !== "latest" && !category) throw notFound();
-    const result = await listPublished({
-      data: {
-        category: params.slug,
-        page: Math.max(1, Math.floor(deps.page)),
-        lang: storedLang(),
-        ...(deps.state ? { state: deps.state } : {}),
-        ...(deps.state && deps.city ? { city: deps.city } : {}),
-      },
-    });
-    return { slug: params.slug, category, ...result };
+    return {
+      selection: { ...cleanGeographicFilter(deps), page: deps.page },
+      upgraded: publication.upgraded,
+      english: deps.lang === "en",
+      slug: params.slug,
+      category,
+      ...result,
+    };
   },
+  headers: () => publicPageHeaders,
   head: ({ params, loaderData }) => {
-    const label =
-      params.slug === "latest"
-        ? "ताज़ा ख़बरें | Latest"
+    const path = "/category/" + encodeURIComponent(params.slug);
+    const english = !!loaderData?.english;
+    const location = regionTitle(loaderData?.selection ?? {}, english);
+    const categoryTitle = loaderData?.english
+      ? loaderData.category?.name_en || loaderData.category?.name_hi || "Latest English news"
+      : params.slug === "latest"
+        ? "ताज़ा ख़बरें"
         : loaderData?.category
-          ? `${loaderData.category.name_hi} | ${loaderData.category.name_en}`
-          : "Section";
+          ? loaderData.category.name_hi
+          : "समाचार खंड";
+    const label = location ? location + " · " + categoryTitle : categoryTitle;
     return {
       meta: [
         { property: "og:type", content: "website" },
+        { property: "og:locale", content: english ? "en_IN" : "hi_IN" },
         { name: "twitter:card", content: "summary_large_image" },
-        { title: `${label} — हिन्दुस्तान जनमत` },
-        { name: "description", content: `${label} — Hindustan Janmat news section.` },
-        { property: "og:title", content: `${label} — Hindustan Janmat` },
-        { property: "og:description", content: `${label} news from Hindustan Janmat.` },
+        { title: loaderData?.english ? label + " — Hindustan Janmat" : label + " — हिन्दुस्तान जनमत" },
+        {
+          name: "description",
+          content: loaderData?.english
+            ? "Read " + label + " from Hindustan Janmat."
+            : `${label} — हिन्दुस्तान जनमत का समाचार खंड।`,
+        },
+        {
+          property: "og:title",
+          content: loaderData?.english ? label + " — Hindustan Janmat" : label + " — हिन्दुस्तान जनमत",
+        },
+        {
+          property: "og:description",
+          content: loaderData?.english
+            ? "Read " + label + " from Hindustan Janmat."
+            : `${label} की ख़बरें पढ़ें।`,
+        },
         {
           property: "og:url",
-          content: absoluteSiteUrl(`/category/${encodeURIComponent(params.slug)}`),
+          content: absoluteSiteUrl(editionPath(path, english, loaderData?.selection)),
         },
       ],
-      links: [
-        { rel: "canonical", href: absoluteSiteUrl(`/category/${encodeURIComponent(params.slug)}`) },
-      ],
+      links: editionLinks(path, english, !!loaderData?.upgraded, loaderData?.selection),
     };
   },
   component: CategoryPage,
 });
 
 function CategoryPage() {
-  const { slug, category, ...initial } = Route.useLoaderData();
-  const { page = 1, state = "", city = "" } = Route.useSearch();
+  const { slug, category, english, ...initial } = Route.useLoaderData();
   const {
-    articles: list,
-    total,
-    pageSize,
-  } = usePublishedList(
-    {
-      category: slug,
-      page: Math.max(1, Math.floor(page)),
-      ...(state ? { state } : {}),
-      ...(state && city ? { city } : {}),
-    },
-    initial,
-  );
+    page = 1,
+    state = "",
+    city = "",
+    country = "",
+    district = "",
+    coverage = "",
+  } = Route.useSearch();
+  const { articles: list, total, pageSize } = initial;
   const navigate = useNavigate();
-  const { t, lang } = useLang();
-  const { articles } = usePublication();
+  const { articles } = usePublication(english);
 
-  const title =
-    slug === "latest"
-      ? t("latest")
+  const categoryTitle = english
+    ? category?.name_en || category?.name_hi || "Latest English news"
+    : slug === "latest"
+      ? "ताज़ा ख़बरें"
       : category
-        ? lang === "hi"
-          ? category.name_hi
-          : category.name_en
+        ? category.name_hi
         : slug;
+  const location = regionTitle(initial.selection, english);
+  const title = location ? location + " · " + categoryTitle : categoryTitle;
   const [lead, ...rest] = list;
 
   return (
-    <div className="container-news py-8">
-      <SectionHeader title={title} slug={slug} share viewAll={false} />
+    <div lang={english ? "en" : "hi"} className="container-news py-8">
+      <div className="section-rule mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <h1 className="text-2xl font-extrabold leading-relaxed sm:text-3xl">{title}</h1>
+        <ShareButton
+          path={editionPath("/category/" + encodeURIComponent(slug), english, initial.selection)}
+          title={title}
+        />
+      </div>
       <p className="-mt-3 mb-6 text-sm text-muted-foreground">
-        {total} {t("stories")}
+        {total} {english ? "stories" : "ख़बरें"}
       </p>
       <LocationFilter
+        english={english}
         state={state}
         city={city}
+        country={country}
+        district={district}
+        coverage={coverage}
         onChange={(next) =>
           navigate({
             to: "/category/$slug",
             params: { slug },
-            search: {
-              page: 1,
-              ...(next.state ? { state: next.state } : {}),
-              ...(next.city ? { city: next.city } : {}),
-            },
+            search: { lang: english ? "en" : undefined, page: 1, ...cleanGeographicFilter(next) },
           })
         }
       />
       {!lead ? (
-        <p className="py-16 text-center text-muted-foreground">{t("categoryEmpty")}</p>
+        <p className="py-16 text-center text-muted-foreground">
+          {english
+            ? "There are no published English stories in this section yet."
+            : "इस खंड में अभी कोई ख़बर नहीं है।"}
+        </p>
       ) : (
         <div className="grid gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-8">
-            <NewsCard article={lead} showExcerpt />
+          <div className={english ? "lg:col-span-12" : "lg:col-span-8"}>
+            <NewsCard article={lead} showExcerpt priority />
             <div className="mt-10 grid gap-x-6 gap-y-8 sm:grid-cols-2">
               {rest.map((a) => (
                 <NewsCard key={a.id} article={a} variant="compact" showExcerpt />
               ))}
             </div>
           </div>
-          <div className="lg:col-span-4">
-            <TrendingList articles={getTrending(6, articles)} />
-          </div>
+          {!english && (
+            <div className="lg:col-span-4 lg:border-l lg:border-border lg:pl-8">
+              <TrendingList
+                articles={getTrending(
+                  6,
+                  articles.filter((a) => !list.some((story) => story.id === a.id)),
+                )}
+              />
+            </div>
+          )}
         </div>
       )}
-      <nav aria-label="News pages" className="mt-8 flex items-center justify-between gap-4">
+      <nav
+        aria-label={english ? "Story pages" : "समाचार के पन्ने"}
+        className="mt-8 flex items-center justify-between gap-4"
+      >
         <Button
           variant="outline"
           disabled={page <= 1}
@@ -142,6 +184,10 @@ function CategoryPage() {
               to: "/category/$slug",
               params: { slug },
               search: {
+                lang: english ? "en" : undefined,
+                country: country || undefined,
+                district: district || undefined,
+                coverage: coverage || undefined,
                 state: state || undefined,
                 city: city || undefined,
                 page: Math.max(1, Math.floor(page)) - 1,
@@ -150,7 +196,7 @@ function CategoryPage() {
           }
         >
           <ChevronLeft />
-          {lang === "hi" ? "पिछला" : "Previous"}
+          {english ? "Previous" : "पिछला"}
         </Button>
         <span className="text-sm">
           {Math.max(1, Math.floor(page))} / {Math.max(1, Math.ceil(total / pageSize))}
@@ -163,6 +209,10 @@ function CategoryPage() {
               to: "/category/$slug",
               params: { slug },
               search: {
+                lang: english ? "en" : undefined,
+                country: country || undefined,
+                district: district || undefined,
+                coverage: coverage || undefined,
                 state: state || undefined,
                 city: city || undefined,
                 page: Math.max(1, Math.floor(page)) + 1,
@@ -170,7 +220,7 @@ function CategoryPage() {
             })
           }
         >
-          {lang === "hi" ? "अगला" : "Next"}
+          {english ? "Next" : "अगला"}
           <ChevronRight />
         </Button>
       </nav>

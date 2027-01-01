@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { canPublish, canAssignRole, validateMedia, mediaLimits } from "@/lib/cms/permissions";
 describe("Editorial access and media rules", () => {
   it("journalists cannot publish", () => expect(canPublish("journalist")).toBe(false));
-  it("editors can publish", () => expect(canPublish("editor")).toBe(true));
+  it("editors need a publishing grant", () => expect(canPublish("editor")).toBe(false));
   it("admins cannot assign super admins", () =>
     expect(canAssignRole("admin", "editor", "super_admin", false)).toBe(false));
   it("no staff member can promote themselves", () =>

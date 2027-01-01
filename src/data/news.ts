@@ -1,33 +1,48 @@
 /** Published-news models and query helpers. No sample reporting is bundled. */
-import type { Lang } from "@/lib/translations";
+import type { CoverageLocation } from "@/lib/cms/classification";
 import type { ArticleNode } from "@/lib/cms/content";
 
-/**
- * Article content language is independent of interface language.
- * `translations` is reserved for future bilingual records.
- */
 export type ArticleContent = {
   slug?: string;
   title: string;
+  subtitle?: string;
+  summary?: string;
+  updatedAt?: string;
   excerpt: string;
   body: string[];
   structuredBody?: ArticleNode[];
 };
 export type Article = ArticleContent & {
-  translationGroup?: string;
   seoTitle?: string;
   seoDescription?: string;
   id: string;
+  articleNumber: number;
+  videoUrl?: string;
+  socialImage?: string;
   slug: string;
-  lang: Lang;
-  translations?: Partial<Record<Lang, ArticleContent>>;
   category: string;
+  categories?: string[];
+  categoryAncestors?: string[];
+  coverageLevel?: string;
+  coverageLocations?: CoverageLocation[];
   tags: string[];
   image: string;
+  /** Ready-made srcset; `image` stays the default size. */
+  imageSet?: string;
   imageAlt: string;
   imageCaption?: string;
   imageCredit?: string;
   author: string;
+  authorPhoto?: string;
+  language?: "hi" | "en";
+  credits?: { name: string; slug: string; photo: string; kind: string }[];
+  translation?: { slug: string; articleNumber: number; language: string };
+  gallery?: { src: string; alt: string; caption: string; credit: string }[];
+  correction?: string;
+  source?: string;
+  canonical?: string;
+  labels?: string[];
+  related?: number[];
   location: string;
   publishedAt: string; // ISO
   readMins: number;
@@ -37,21 +52,6 @@ export type Article = ArticleContent & {
   videoDuration?: string;
   views: number;
 };
-
-/** Return content in the preferred language when a translation exists, else the original. */
-export function getContent(a: Article, preferred: Lang): ArticleContent & { lang: Lang } {
-  if (a.lang === preferred) return { ...a, lang: a.lang };
-  const tr = a.translations?.[preferred];
-  return tr
-    ? { ...tr, lang: preferred }
-    : {
-        title: a.title,
-        excerpt: a.excerpt,
-        body: a.body,
-        ...(a.structuredBody ? { structuredBody: a.structuredBody } : {}),
-        lang: a.lang,
-      };
-}
 
 /** Helpers only use records supplied by the publication queries. */
 const sorted = (source: Article[] = []) =>
@@ -69,11 +69,15 @@ export const getTrending = (limit = 6, source?: Article[]) =>
     .sort((x, y) => y.views - x.views)
     .slice(0, limit);
 export const getByCategory = (slug: string, limit?: number, source?: Article[]) => {
-  const list = sorted(source).filter((x) => !x.isVideo && x.category === slug);
+  const list = sorted(source).filter(
+    (x) =>
+      !x.isVideo &&
+      (x.category === slug || x.categories?.includes(slug) || x.categoryAncestors?.includes(slug)),
+  );
   return limit ? list.slice(0, limit) : list;
 };
-export const getBySlug = (slug: string, source?: Article[], language?: Lang) =>
-  sorted(source).find((x) => x.slug === slug && (!language || x.lang === language));
+export const getBySlug = (slug: string, source?: Article[]) =>
+  sorted(source).find((x) => x.slug === slug);
 export const searchArticles = (q: string, source?: Article[]) => {
   const term = q.trim().toLowerCase();
   if (!term) return [];
@@ -84,13 +88,47 @@ export const searchArticles = (q: string, source?: Article[]) => {
   );
 };
 
-export function formatDate(iso: string, lang: Lang) {
-  return new Intl.DateTimeFormat(lang === "hi" ? "hi-IN" : "en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "Asia/Kolkata",
-  }).format(new Date(iso));
+const publicationDate = new Intl.DateTimeFormat("hi-IN", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  hourCycle: "h23",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+export function formatDate(iso: string) {
+  return publicationDate.format(new Date(iso));
+}
+const shortDate = new Intl.DateTimeFormat("hi-IN", {
+  day: "numeric",
+  month: "long",
+  hour: "2-digit",
+  hourCycle: "h23",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+/** Card timestamp without the year, for tight columns. */
+const shortEnglishDate = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Kolkata",
+});
+export function formatShortDate(iso: string, language = "hi") {
+  return (language === "en" ? shortEnglishDate : shortDate).format(new Date(iso));
+}
+/** Card-sized place: drops repeated names and the country when a closer place is known. */
+export function shortPlace(location: string) {
+  const places = location
+    .split(" · ")
+    .map((place) => {
+      const parts = [...new Set(place.split(", ").filter(Boolean))];
+      const near = parts.filter((part) => part !== "भारत");
+      return (near.length ? near : parts).slice(0, 2).join(", ");
+    })
+    .filter(Boolean);
+  const unique = [...new Set(places)];
+  return unique.length > 1 ? `${unique[0]} +${unique.length - 1}` : (unique[0] ?? "");
 }

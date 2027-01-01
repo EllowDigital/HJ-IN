@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArticleEditor } from "@/components/cms/ArticleEditor";
+import { ArticleEditor } from "@/components/cms/articles/ArticleEditor";
 import { adminHead } from "@/lib/cms/metadata";
 export const Route = createFileRoute("/_authenticated/admin/articles/$id/edit")({
   head: () => adminHead("Edit article"),
@@ -7,5 +7,5 @@ export const Route = createFileRoute("/_authenticated/admin/articles/$id/edit")(
 });
 function Edit() {
   const { id } = Route.useParams();
-  return <ArticleEditor articleId={id} />;
+  return <ArticleEditor key={id} articleId={id} />;
 }

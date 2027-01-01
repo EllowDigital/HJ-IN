@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { cleanGeographicFilter, type GeographicFilter } from "./classification";
 
 export const articleStatusLabels: Record<string, string> = {
   draft: "Draft",
@@ -6,6 +6,7 @@ export const articleStatusLabels: Record<string, string> = {
   scheduled: "Scheduled",
   published: "Published",
   archived: "Archived",
+  trash: "Trash",
 };
 export const articleStatuses = [
   "draft",
@@ -13,32 +14,48 @@ export const articleStatuses = [
   "scheduled",
   "published",
   "archived",
+  "trash",
 ] as const;
 
-export const articleListSearchSchema = z.object({
-  q: z.string().default("").catch(""),
-  status: z.string().default("").catch(""),
-  language: z.string().default("").catch(""),
-  page: z.number().default(1).catch(1),
-});
-export type ArticleListFilters = z.infer<typeof articleListSearchSchema>;
-export function normalizeArticleFilters(filters: ArticleListFilters): ArticleListFilters {
+const sortOptions = ["updated", "published", "oldest", "number"] as const;
+export type ArticleListFilters = GeographicFilter & {
+  q: string;
+  status: string;
+  page: number;
+  category?: string | undefined;
+  author?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  sort?: (typeof sortOptions)[number] | undefined;
+};
+
+/** Eager route parsing stays small. The authenticated list handler validates its own input. */
+export function normalizeArticleFilters(input: Record<string, unknown>): ArticleListFilters {
+  const { q, page, status, category, author, from, to, sort } = input;
+  const order = sortOptions.find((option) => option === sort);
   return {
-    q: filters.q.slice(0, 120),
-    status: articleStatuses.some((s) => s === filters.status) ? filters.status : "",
-    language: filters.language === "hi" || filters.language === "en" ? filters.language : "",
-    page: Number.isFinite(filters.page)
-      ? Math.min(10001, Math.max(1, Math.floor(filters.page)))
-      : 1,
+    ...cleanGeographicFilter(input),
+    q: typeof q === "string" ? q.slice(0, 120) : Number.isSafeInteger(q) ? String(q) : "",
+    status: articleStatuses.find((item) => item === status) ?? "",
+    page:
+      typeof page === "number" && Number.isFinite(page)
+        ? Math.min(10001, Math.max(1, Math.floor(page)))
+        : 1,
+    ...(typeof category === "string" && category ? { category } : {}),
+    ...(typeof author === "string" && author ? { author } : {}),
+    ...(typeof from === "string" && from ? { from } : {}),
+    ...(typeof to === "string" && to ? { to } : {}),
+    ...(order ? { sort: order } : {}),
   };
 }
 
 export function applyArticleFilters<T extends { eq: (column: string, value: string) => T }>(
   query: T,
-  filters: { status?: string; language?: string },
+  filters: { status?: string },
+  allEditions = false,
 ): T {
-  if (filters.status) query = query.eq("status", filters.status);
-  if (filters.language) query = query.eq("language", filters.language);
+  if (filters.status && filters.status !== "trash") query = query.eq("status", filters.status);
+  if (!allEditions) query = query.eq("language", "hi");
   return query;
 }
 

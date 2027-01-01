@@ -31,7 +31,14 @@ export const getRouter = () => {
     // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
     defaultPreloadStaleTime: 0,
     dehydrate: () => ({
-      queryState: JSON.stringify(dehydrate(queryClient, { shouldDehydrateMutation: () => false })),
+      queryState: JSON.stringify(
+        dehydrate(queryClient, {
+          // The router already serializes its story and listing loaders.
+          shouldDehydrateQuery: (query) =>
+            query.state.status === "success" && query.queryKey[0] === "published-news",
+          shouldDehydrateMutation: () => false,
+        }),
+      ),
     }),
     hydrate: (state) => {
       hydrate(queryClient, JSON.parse(state.queryState));

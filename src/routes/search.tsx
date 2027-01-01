@@ -1,78 +1,114 @@
+import { publicPageHeaders } from "@/lib/public-cache";
+import { searchFilters } from "@/data/public-filters";
+import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { useEffect, useState, type FormEvent } from "react";
-import { createFileRoute, useNavigate, redirect } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
+import { AuthorFilter } from "@/components/news/AuthorFilter";
 import { NewsCard } from "@/components/news/NewsCard";
-import { SectionHeader } from "@/components/news/SectionHeader";
-import { listPublished } from "@/data/search.functions";
+import { publishedListOptions } from "@/data/publication";
 import { useServerFn } from "@tanstack/react-start";
 import { recordSearch } from "@/lib/public-submissions.functions";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useLang } from "@/lib/use-lang";
-import { storedLang } from "@/lib/i18n-storage";
-import { publicationOptions, usePublishedList } from "@/data/publication";
+import { publicationOptions, usePublication } from "@/data/publication";
 import { LocationFilter } from "@/components/news/LocationFilter";
 import { Button } from "@/components/ui/button";
 import { absoluteSiteUrl } from "@/lib/site-url";
 
 export const Route = createFileRoute("/search")({
-  validateSearch: (
-    s: Record<string, unknown>,
-  ): { q?: string; page?: number; state?: string | undefined; city?: string | undefined } => ({
-    ...(typeof s["state"] === "string" && s["state"] ? { state: s["state"].slice(0, 80) } : {}),
-    ...(typeof s["city"] === "string" && s["city"] ? { city: s["city"].slice(0, 80) } : {}),
-    q: typeof s["q"] === "string" ? s["q"] : "",
-    page: Number(s["page"]) || 1,
-  }),
+  headers: () => publicPageHeaders,
+  validateSearch: searchFilters,
   loaderDeps: ({ search }) => ({
-    q: search.q ?? "",
+    lang: search.lang,
+    from: search.from,
+    until: search.until,
+    author: search.author,
+    sort: search.sort,
+    q: String(search.q ?? ""),
     page: search.page ?? 1,
+    country: search.country,
+    district: search.district,
+    coverage: search.coverage,
+    category: search.category,
     state: search.state,
     city: search.city,
   }),
   loader: async ({ context, deps }) => {
-    await context.queryClient.ensureQueryData(publicationOptions(storedLang()));
-    return listPublished({
-      data: {
-        q: deps.q.slice(0, 120),
-        page: Math.max(1, Math.floor(deps.page)),
-        lang: storedLang(),
-        ...(deps.state ? { state: deps.state } : {}),
-        ...(deps.state && deps.city ? { city: deps.city } : {}),
-      },
-    });
+    const [, results] = await Promise.all([
+      context.queryClient.fetchQuery(publicationOptions(deps.lang === "en")),
+      context.queryClient.fetchQuery(
+        publishedListOptions({
+          lang: deps.lang,
+          from: deps.from,
+          until: deps.until,
+          author: deps.author,
+          sort: deps.sort,
+          q: deps.q.trim().slice(0, 120),
+          page: Math.max(1, Math.floor(deps.page)),
+          ...cleanGeographicFilter(deps),
+          ...(deps.category ? { category: deps.category } : {}),
+        }),
+      ),
+    ]);
+    return { ...results, english: deps.lang === "en" };
   },
-  head: () => ({
-    meta: [
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-      { title: "खोजें | Search — हिन्दुस्तान जनमत" },
-      { name: "description", content: "Search Hindustan Janmat news stories." },
-      { property: "og:title", content: "Search — Hindustan Janmat" },
-      { property: "og:description", content: "Search Hindustan Janmat news stories." },
-      { property: "og:url", content: absoluteSiteUrl("/search") },
-    ],
-    links: [{ rel: "canonical", href: absoluteSiteUrl("/search") }],
-  }),
+  head: ({ loaderData }) => {
+    const en = loaderData?.english;
+    const title = en ? "Search — Hindustan Janmat" : "खोजें — हिन्दुस्तान जनमत";
+    const description = en ? "Search news from Hindustan Janmat." : "हिन्दुस्तान जनमत की ख़बरें खोजें।";
+    const href = absoluteSiteUrl(en ? "/search?lang=en" : "/search");
+    return {
+      meta: [
+        { name: "robots", content: "noindex,follow" },
+        { property: "og:type", content: "website" },
+        { property: "og:locale", content: en ? "en_IN" : "hi_IN" },
+        { name: "twitter:card", content: "summary_large_image" },
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:url", content: href },
+      ],
+      links: [{ rel: "canonical", href }],
+    };
+  },
   component: SearchPage,
 });
 
 function SearchPage() {
-  const { q = "", page = 1, state = "", city = "" } = Route.useSearch();
-  const { t, lang } = useLang();
-  const result = usePublishedList(
-    {
-      q: q.slice(0, 120),
-      page: Math.max(1, Math.floor(page)),
-      ...(state ? { state } : {}),
-      ...(state && city ? { city } : {}),
-    },
-    Route.useLoaderData(),
-  );
+  const {
+    q: rawTerm = "",
+    page = 1,
+    state = "",
+    city = "",
+    country = "",
+    district = "",
+    coverage = "",
+    category = "",
+  } = Route.useSearch();
+  const current = Route.useSearch();
+  const { lang, from, until, author, sort } = current;
+  const english = lang === "en";
+  const q = String(rawTerm);
+  const { categories, upgraded } = usePublication(english);
+  const result = Route.useLoaderData();
   const record = useServerFn(recordSearch);
   const navigate = useNavigate();
   const [value, setValue] = useState(q);
   useEffect(() => setValue(q), [q]);
   const results = result.articles;
+  const filtered = !!(
+    q ||
+    state ||
+    city ||
+    district ||
+    country ||
+    coverage ||
+    category ||
+    author ||
+    from ||
+    until
+  );
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (value.trim()) {
@@ -81,8 +117,17 @@ function SearchPage() {
     navigate({
       to: "/search",
       search: {
+        lang,
+        from,
+        until,
+        author,
+        sort,
         q: value.trim().slice(0, 120),
         page: 1,
+        country: country || undefined,
+        district: district || undefined,
+        coverage: coverage || undefined,
+        category: category || undefined,
         state: state || undefined,
         city: city || undefined,
       },
@@ -90,45 +135,173 @@ function SearchPage() {
   };
   return (
     <div className="container-news py-8">
-      <SectionHeader title={t("searchResultsFor")} />
-      <form onSubmit={submit} className="mb-8 flex max-w-2xl border-2 border-rule">
+      <h1 className="section-rule mb-6 text-2xl font-extrabold leading-relaxed sm:text-3xl">
+        {english ? "Search results" : "खोज परिणाम"}
+      </h1>
+      <form onSubmit={submit} className="reader-search">
         <input
+          maxLength={120}
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder={t("searchPlaceholder")}
-          aria-label={t("search")}
-          className="min-w-0 flex-1 bg-transparent px-4 py-3 outline-none"
+          placeholder={english ? "Search news, cities or topics…" : "ख़बरें, शहर या विषय खोजें…"}
+          aria-label={english ? "Search" : "खोजें"}
+          className="min-w-0 flex-1 bg-transparent px-4 py-3 outline-hidden"
         />
         <Button type="submit" className="h-auto shrink-0 px-4">
           <Search className="h-4 w-4" />
-          {t("search")}
+          {english ? "Search" : "खोजें"}
         </Button>
       </form>
+      {upgraded && (
+        <div className="hj-tools mb-4 border rounded">
+          <select
+            aria-label={english ? "Edition" : "भाषा"}
+            value={lang ?? "hi"}
+            onChange={(e) =>
+              navigate({
+                to: "/search",
+                search: { ...current, lang: e.target.value === "en" ? "en" : undefined, page: 1 },
+              })
+            }
+          >
+            <option value="hi">हिन्दी</option>
+            <option value="en">English</option>
+          </select>
+          {q && (
+            <select
+              aria-label={english ? "Sort results" : "क्रम बदलें"}
+              value={sort ?? "latest"}
+              onChange={(e) =>
+                navigate({
+                  to: "/search",
+                  search: {
+                    ...current,
+                    sort: e.target.value === "relevance" ? "relevance" : undefined,
+                    page: 1,
+                  },
+                })
+              }
+            >
+              <option value="latest">{english ? "Latest" : "नवीनतम"}</option>
+              <option value="relevance">{english ? "Relevance" : "प्रासंगिकता"}</option>
+            </select>
+          )}
+          {(["from", "until"] as const).map((key) => (
+            <label key={key}>
+              {key === "from" ? (english ? "From" : "इस दिन से") : english ? "Through" : "इस दिन तक"}{" "}
+              <input
+                type="date"
+                min={key === "until" ? from : undefined}
+                max={key === "from" ? until : undefined}
+                value={current[key] ?? ""}
+                onChange={(e) =>
+                  navigate({
+                    to: "/search",
+                    search: { ...current, [key]: e.target.value || undefined, page: 1 },
+                  })
+                }
+              />
+            </label>
+          ))}
+          {author && (
+            <Button
+              variant="outline"
+              onClick={() =>
+                navigate({ to: "/search", search: { ...current, author: undefined, page: 1 } })
+              }
+            >
+              {english ? "Remove author filter" : "लेखक फ़िल्टर हटाएँ"}
+            </Button>
+          )}
+        </div>
+      )}
+      {upgraded && (
+        <AuthorFilter
+          key={lang ?? "hi"}
+          selected={author}
+          english={english}
+          onChange={(id) =>
+            navigate({ to: "/search", search: { ...current, author: id, page: 1 } })
+          }
+        />
+      )}
+      <label className="mb-4 grid max-w-xl gap-2 text-sm font-semibold">
+        {english ? "Category" : "श्रेणी"}
+        <select
+          className="min-w-0 border border-input bg-background p-2"
+          value={category}
+          onChange={(e) =>
+            navigate({
+              to: "/search",
+              search: {
+                lang,
+                from,
+                until,
+                author,
+                sort,
+                q,
+                page: 1,
+                ...cleanGeographicFilter({ state, city, country, district, coverage }),
+                category: e.target.value || undefined,
+              },
+            })
+          }
+        >
+          <option value="">{english ? "All categories" : "सभी श्रेणियाँ"}</option>
+          {categories.map((c) => (
+            <option key={c.id} value={c.slug}>
+              {english ? c.name_en || c.name_hi : c.name_hi}
+            </option>
+          ))}
+        </select>
+      </label>
       <LocationFilter
+        english={english}
         state={state}
         city={city}
+        country={country}
+        district={district}
+        coverage={coverage}
         onChange={(next) =>
           navigate({
             to: "/search",
-            search: { q, page: 1, state: next.state || undefined, city: next.city || undefined },
+            search: {
+              lang,
+              from,
+              until,
+              author,
+              sort,
+              q,
+              page: 1,
+              category: category || undefined,
+              state: next.state || undefined,
+              city: next.city || undefined,
+              country: next.country || undefined,
+              district: next.district || undefined,
+              coverage: next.coverage || undefined,
+            },
           })
         }
       />
-      {(q || state) && results.length === 0 && (
-        <p className="text-muted-foreground">{t("noResults")}</p>
+      {filtered && results.length === 0 && (
+        <p className="text-muted-foreground">
+          {english
+            ? "No published stories match your search."
+            : "कोई परिणाम नहीं मिला। दूसरा शब्द आज़माएँ।"}
+        </p>
       )}
-      {(q || state) && (
+      {filtered && (
         <p className="mb-5 text-sm text-muted-foreground">
-          {result.total} {t("stories")}
+          {result.total} {english ? "stories" : "ख़बरें"}
         </p>
       )}
       <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-        {results.map((a) => (
-          <NewsCard key={a.id} article={a} variant="compact" showExcerpt />
+        {results.map((a, i) => (
+          <NewsCard key={a.id} article={a} priority={i === 0} variant="compact" showExcerpt />
         ))}
       </div>
       <nav
-        aria-label="Search result pages"
+        aria-label={english ? "Search pages" : "खोज परिणाम के पन्ने"}
         className="mt-8 flex items-center justify-between gap-4"
       >
         <Button
@@ -138,7 +311,16 @@ function SearchPage() {
             navigate({
               to: "/search",
               search: {
+                lang,
+                from,
+                until,
+                author,
+                sort,
                 q,
+                country: country || undefined,
+                district: district || undefined,
+                coverage: coverage || undefined,
+                category: category || undefined,
                 state: state || undefined,
                 city: city || undefined,
                 page: Math.max(1, Math.floor(page)) - 1,
@@ -147,7 +329,7 @@ function SearchPage() {
           }
         >
           <ChevronLeft />
-          {lang === "hi" ? "पिछला" : "Previous"}
+          {english ? "Previous" : "पिछला"}
         </Button>
         <span className="text-sm">
           {Math.max(1, Math.floor(page))} / {Math.max(1, Math.ceil(result.total / result.pageSize))}
@@ -159,7 +341,16 @@ function SearchPage() {
             navigate({
               to: "/search",
               search: {
+                lang,
+                from,
+                until,
+                author,
+                sort,
                 q,
+                country: country || undefined,
+                district: district || undefined,
+                coverage: coverage || undefined,
+                category: category || undefined,
                 state: state || undefined,
                 city: city || undefined,
                 page: Math.max(1, Math.floor(page)) + 1,
@@ -167,7 +358,7 @@ function SearchPage() {
             })
           }
         >
-          {lang === "hi" ? "अगला" : "Next"}
+          {english ? "Next" : "अगला"}
           <ChevronRight />
         </Button>
       </nav>

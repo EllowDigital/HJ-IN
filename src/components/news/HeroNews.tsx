@@ -1,12 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { formatDate, getContent, type Article } from "@/data/news";
-import { useLang } from "@/lib/use-lang";
-import { articleSharePath } from "@/lib/share";
+import { formatShortDate, shortPlace, type Article } from "@/data/news";
+import { articleSharePath, canonicalSlug } from "@/lib/share";
 import { cn } from "@/lib/utils";
 import { CategoryLabel } from "./CategoryLabel";
 import { ShareButton } from "./ShareButton";
 
-/** Lead story. `wide` lays the picture beside the text when the lead has the row to itself. */
+/** The newspaper's lead, never an image with unreadable text over it. */
 export function HeroNews({
   lead,
   wide = false,
@@ -16,57 +15,64 @@ export function HeroNews({
   wide?: boolean;
   className?: string;
 }) {
-  const { lang, t } = useLang();
-  const c = getContent(lead, lang);
-  const link = {
-    to: "/article/$slug" as const,
-    params: { slug: lead.slug },
-    search: { lang: lead.lang },
-  };
+  const link = { to: "/news/$slug" as const, params: { slug: canonicalSlug(lead) } };
   const split = wide && Boolean(lead.image);
   return (
-    <article className={cn(split && "grid gap-6 md:grid-cols-2 md:items-center", className)}>
+    <article
+      lang={lead.language ?? "hi"}
+      className={cn("min-w-0", split && "grid gap-6 md:grid-cols-2 md:items-center", className)}
+    >
       {lead.image && (
-        <Link {...link} className="img-zoom block aspect-[16/9] bg-muted">
+        <Link {...link} className="img-zoom block aspect-[16/10] bg-muted">
           <img
             src={lead.image}
-            alt={lead.imageAlt}
-            width={1600}
-            height={900}
+            srcSet={lead.imageSet}
+            sizes={
+              wide
+                ? "(min-width: 1024px) 620px, (min-width: 768px) 46vw, 100vw"
+                : "(min-width: 1024px) 650px, 100vw"
+            }
+            alt={lead.imageAlt || lead.title}
+            width={1200}
+            height={750}
             fetchPriority="high"
+            decoding="async"
             className="h-full w-full object-cover"
           />
         </Link>
       )}
-      <div className={cn(lead.image && !split && "mt-4")}>
-        <CategoryLabel slug={lead.category} variant="solid" />
+      <div className={cn(lead.image && !split && "mt-5")}>
+        <CategoryLabel language={lead.language} slug={lead.category} />
         <h1
-          lang={c.lang}
           className={cn(
-            "mt-3 font-display font-bold leading-tight",
-            lead.image ? "text-2xl sm:text-3xl lg:text-4xl" : "text-3xl sm:text-4xl lg:text-5xl",
+            "headline mt-2 font-extrabold",
+            lead.image
+              ? "text-[1.55rem] sm:text-[1.85rem] xl:text-[2rem]"
+              : "text-[1.7rem] sm:text-4xl",
           )}
         >
           <Link {...link} className="headline-link">
-            {c.title}
+            {lead.title}
           </Link>
         </h1>
-        {c.excerpt && (
-          <p lang={c.lang} className="mt-3 line-clamp-3 text-base text-muted-foreground sm:text-lg">
-            {c.excerpt}
+        {lead.excerpt && (
+          <p className="mt-3 line-clamp-3 text-[1.05rem] leading-relaxed text-muted-foreground sm:text-lg">
+            {lead.excerpt}
           </p>
         )}
-        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-          <p className="min-w-0 text-sm text-muted-foreground">
-            {[lead.author, lead.location].filter(Boolean).map((part) => (
-              <span key={part}>
-                <span className="font-semibold text-foreground">{part}</span> ·{" "}
-              </span>
-            ))}
-            <time dateTime={lead.publishedAt}>{formatDate(lead.publishedAt, lang)}</time> ·{" "}
-            {lead.readMins} {t("minRead")}
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-t border-border pt-3">
+          <p className="min-w-0 text-[13px] leading-relaxed text-muted-foreground">
+            {lead.author && <span className="font-semibold text-foreground">{lead.author} · </span>}
+            {shortPlace(lead.location) && <>{shortPlace(lead.location)} · </>}
+            <time dateTime={lead.publishedAt}>
+              {formatShortDate(lead.publishedAt, lead.language)}
+            </time>
           </p>
-          <ShareButton path={articleSharePath(lead.id)} title={c.title} />
+          <ShareButton
+            path={articleSharePath(lead)}
+            english={lead.language === "en"}
+            title={lead.title}
+          />
         </div>
       </div>
     </article>

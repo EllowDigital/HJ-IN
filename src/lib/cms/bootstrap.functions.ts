@@ -1,10 +1,24 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { isBootstrapEmail, privatePasswordDestination } from "./bootstrap";
+import { bootstrapEnabled, isBootstrapEmail, privatePasswordDestination } from "./bootstrap";
+
+function enabled() {
+  return bootstrapEnabled(
+    process.env["ENABLE_FIRST_ADMIN_SETUP"],
+    process.env["FIRST_ADMIN_EMAIL"],
+  );
+}
+
+export const canStartSetup = createServerFn({ method: "GET" }).handler(async () => {
+  const { setResponseHeader } = await import("@tanstack/react-start/server");
+  setResponseHeader("Cache-Control", "no-store");
+  return enabled();
+});
 
 export const inviteFirstAdmin = createServerFn({ method: "POST" })
   .validator(z.object({ email: z.string().trim().email().max(254) }))
   .handler(async ({ data }) => {
+    if (!enabled()) throw new Error("Administrator setup is disabled.");
     // Deployment configuration identifies the owner. No visitor can choose an admin identity.
     if (!isBootstrapEmail(data.email, process.env["FIRST_ADMIN_EMAIL"])) {
       throw new Error(

@@ -25,16 +25,30 @@ afterEach(() => {
 });
 
 describe("Public article id resolution", () => {
-  it("opens the current slug and original language after an editor renames a story", async () => {
+  it("opens the current slug and permanent number after an editor renames a story", async () => {
     state.end.mockResolvedValue({
-      data: { slug: "updated-headline", language: "en" },
+      data: { slug: "updated-headline", article_number: 1011 },
       error: null,
     });
     expect(await resolvePublishedId("article-id")).toEqual({
       slug: "updated-headline",
-      lang: "en",
+      articleNumber: 1011,
     });
     expect(state.query.eq).toHaveBeenCalledWith("id", "article-id");
+  });
+  it("resolves a permanent number to the current Hindi story", async () => {
+    state.end.mockResolvedValue({ data: { slug: "badla-hua", article_number: 1001 }, error: null });
+    expect(await resolvePublishedId("1001")).toEqual({ slug: "badla-hua", articleNumber: 1001 });
+    expect(state.query.eq).toHaveBeenCalledWith("article_number", "1001");
+    expect(state.query.eq).toHaveBeenCalledWith("language", "hi");
+  });
+  it("rechecks publication before accepting a historical slug", async () => {
+    state.end
+      .mockResolvedValueOnce({ data: { article_id: "mapped" }, error: null })
+      .mockResolvedValueOnce({ data: null, error: null });
+    expect(await resolvePublishedId("purani-khabar", true)).toBeNull();
+    expect(state.query.eq).toHaveBeenCalledWith("alias", "purani-khabar");
+    expect(state.query.eq).toHaveBeenCalledWith("id", "mapped");
   });
   it("only resolves stories whose publication time has arrived", async () => {
     state.end.mockResolvedValue({ data: null, error: null });
@@ -44,8 +58,6 @@ describe("Public article id resolution", () => {
   });
   it("does not disguise a service failure as an available story", async () => {
     state.end.mockResolvedValue({ data: null, error: { message: "failure" } });
-    await expect(resolvePublishedId("article-id")).rejects.toThrow(
-      "Published news could not be loaded.",
-    );
+    await expect(resolvePublishedId("article-id")).rejects.toThrow("ख़बर का पता नहीं मिला।");
   });
 });

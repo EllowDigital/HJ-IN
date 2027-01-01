@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { isBootstrapEmail, privatePasswordDestination } from "../lib/cms/bootstrap";
+import {
+  bootstrapEnabled,
+  isBootstrapEmail,
+  privatePasswordDestination,
+} from "../lib/cms/bootstrap";
 describe("Explicit first administrator identity", () => {
+  it("requires a server opt-in and configured owner, even on a direct visit", () => {
+    for (const flag of [undefined, "", "false", "1", "TRUE"]) {
+      expect(bootstrapEnabled(flag, "owner@example.com")).toBe(false);
+    }
+    expect(bootstrapEnabled("true", " ")).toBe(false);
+    expect(bootstrapEnabled("true", "owner@example.com")).toBe(true);
+  });
   it("rejects setup until the owner configures an email", () =>
     expect(isBootstrapEmail("owner@example.com", undefined)).toBe(false));
   it("rejects a different identity", () =>

@@ -12,15 +12,25 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as ImageSitemapDotxmlRouteImport } from './routes/image-sitemap[.]xml'
+import { Route as NewsSitemapDotxmlRouteImport } from './routes/news-sitemap[.]xml'
+import { Route as RssDotxmlRouteImport } from './routes/rss[.]xml'
 import { Route as SearchRouteImport } from './routes/search'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated.admin'
 import { Route as AdminForgotPasswordRouteImport } from './routes/admin.forgot-password'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminResetPasswordRouteImport } from './routes/admin.reset-password'
 import { Route as AdminSetupRouteImport } from './routes/admin.setup'
+import { Route as ApiMailWorkerRouteImport } from './routes/api.mail-worker'
+import { Route as ApiResendRouteImport } from './routes/api.resend'
+import { Route as ApiSubscriptionRouteImport } from './routes/api.subscription'
 import { Route as ArticleSlugRouteImport } from './routes/article.$slug'
+import { Route as AuthorSlugRouteImport } from './routes/author.$slug'
 import { Route as CategorySlugRouteImport } from './routes/category.$slug'
 import { Route as NIdRouteImport } from './routes/n.$id'
+import { Route as NewsSlugRouteImport } from './routes/news.$slug'
+import { Route as ShareImageRouteImport } from './routes/share.$image'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated.admin.index'
 import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authenticated.admin.analytics'
 import { Route as AuthenticatedAdminArticlesRouteImport } from './routes/_authenticated.admin.articles'
@@ -28,6 +38,8 @@ import { Route as AuthenticatedAdminAuthorsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAdminBreakingNewsRouteImport } from './routes/_authenticated.admin.breaking-news'
 import { Route as AuthenticatedAdminCategoriesRouteImport } from './routes/_authenticated.admin.categories'
 import { Route as AuthenticatedAdminContactsRouteImport } from './routes/_authenticated.admin.contacts'
+import { Route as AuthenticatedAdminDeskRouteImport } from './routes/_authenticated.admin.desk'
+import { Route as AuthenticatedAdminMailRouteImport } from './routes/_authenticated.admin.mail'
 import { Route as AuthenticatedAdminMediaRouteImport } from './routes/_authenticated.admin.media'
 import { Route as AuthenticatedAdminProfileRouteImport } from './routes/_authenticated.admin.profile'
 import { Route as AuthenticatedAdminSettingsRouteImport } from './routes/_authenticated.admin.settings'
@@ -52,9 +64,29 @@ const ContactRoute = ContactRouteImport.update({
   path: '/contact',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImageSitemapDotxmlRoute = ImageSitemapDotxmlRouteImport.update({
+  id: '/image-sitemap.xml',
+  path: '/image-sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewsSitemapDotxmlRoute = NewsSitemapDotxmlRouteImport.update({
+  id: '/news-sitemap.xml',
+  path: '/news-sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RssDotxmlRoute = RssDotxmlRouteImport.update({
+  id: '/rss.xml',
+  path: '/rss.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SearchRoute = SearchRouteImport.update({
   id: '/search',
   path: '/search',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
@@ -82,9 +114,29 @@ const AdminSetupRoute = AdminSetupRouteImport.update({
   path: '/admin/setup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMailWorkerRoute = ApiMailWorkerRouteImport.update({
+  id: '/api/mail-worker',
+  path: '/api/mail-worker',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiResendRoute = ApiResendRouteImport.update({
+  id: '/api/resend',
+  path: '/api/resend',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSubscriptionRoute = ApiSubscriptionRouteImport.update({
+  id: '/api/subscription',
+  path: '/api/subscription',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ArticleSlugRoute = ArticleSlugRouteImport.update({
   id: '/article/$slug',
   path: '/article/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthorSlugRoute = AuthorSlugRouteImport.update({
+  id: '/author/$slug',
+  path: '/author/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CategorySlugRoute = CategorySlugRouteImport.update({
@@ -95,6 +147,16 @@ const CategorySlugRoute = CategorySlugRouteImport.update({
 const NIdRoute = NIdRouteImport.update({
   id: '/n/$id',
   path: '/n/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewsSlugRoute = NewsSlugRouteImport.update({
+  id: '/news/$slug',
+  path: '/news/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShareImageRoute = ShareImageRouteImport.update({
+  id: '/share/$image',
+  path: '/share/$image',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
@@ -138,6 +200,16 @@ const AuthenticatedAdminContactsRoute =
     path: '/contacts',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminDeskRoute = AuthenticatedAdminDeskRouteImport.update({
+  id: '/desk',
+  path: '/desk',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
+const AuthenticatedAdminMailRoute = AuthenticatedAdminMailRouteImport.update({
+  id: '/mail',
+  path: '/mail',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
 const AuthenticatedAdminMediaRoute = AuthenticatedAdminMediaRouteImport.update({
   id: '/media',
   path: '/media',
@@ -193,21 +265,33 @@ const AuthenticatedAdminArticlesIdPreviewRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/contact': typeof ContactRoute
+  '/image-sitemap.xml': typeof ImageSitemapDotxmlRoute
+  '/news-sitemap.xml': typeof NewsSitemapDotxmlRoute
+  '/rss.xml': typeof RssDotxmlRoute
   '/search': typeof SearchRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/admin/forgot-password': typeof AdminForgotPasswordRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/setup': typeof AdminSetupRoute
+  '/api/mail-worker': typeof ApiMailWorkerRoute
+  '/api/resend': typeof ApiResendRoute
+  '/api/subscription': typeof ApiSubscriptionRoute
   '/article/$slug': typeof ArticleSlugRoute
+  '/author/$slug': typeof AuthorSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/n/$id': typeof NIdRoute
+  '/news/$slug': typeof NewsSlugRoute
+  '/share/$image': typeof ShareImageRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/articles': typeof AuthenticatedAdminArticlesRouteWithChildren
   '/admin/authors': typeof AuthenticatedAdminAuthorsRoute
   '/admin/breaking-news': typeof AuthenticatedAdminBreakingNewsRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/admin/contacts': typeof AuthenticatedAdminContactsRoute
+  '/admin/desk': typeof AuthenticatedAdminDeskRoute
+  '/admin/mail': typeof AuthenticatedAdminMailRoute
   '/admin/media': typeof AuthenticatedAdminMediaRoute
   '/admin/profile': typeof AuthenticatedAdminProfileRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -222,19 +306,31 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/contact': typeof ContactRoute
+  '/image-sitemap.xml': typeof ImageSitemapDotxmlRoute
+  '/news-sitemap.xml': typeof NewsSitemapDotxmlRoute
+  '/rss.xml': typeof RssDotxmlRoute
   '/search': typeof SearchRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/forgot-password': typeof AdminForgotPasswordRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/setup': typeof AdminSetupRoute
+  '/api/mail-worker': typeof ApiMailWorkerRoute
+  '/api/resend': typeof ApiResendRoute
+  '/api/subscription': typeof ApiSubscriptionRoute
   '/article/$slug': typeof ArticleSlugRoute
+  '/author/$slug': typeof AuthorSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/n/$id': typeof NIdRoute
+  '/news/$slug': typeof NewsSlugRoute
+  '/share/$image': typeof ShareImageRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/authors': typeof AuthenticatedAdminAuthorsRoute
   '/admin/breaking-news': typeof AuthenticatedAdminBreakingNewsRoute
   '/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/admin/contacts': typeof AuthenticatedAdminContactsRoute
+  '/admin/desk': typeof AuthenticatedAdminDeskRoute
+  '/admin/mail': typeof AuthenticatedAdminMailRoute
   '/admin/media': typeof AuthenticatedAdminMediaRoute
   '/admin/profile': typeof AuthenticatedAdminProfileRoute
   '/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -251,21 +347,33 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/contact': typeof ContactRoute
+  '/image-sitemap.xml': typeof ImageSitemapDotxmlRoute
+  '/news-sitemap.xml': typeof NewsSitemapDotxmlRoute
+  '/rss.xml': typeof RssDotxmlRoute
   '/search': typeof SearchRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/admin/forgot-password': typeof AdminForgotPasswordRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/setup': typeof AdminSetupRoute
+  '/api/mail-worker': typeof ApiMailWorkerRoute
+  '/api/resend': typeof ApiResendRoute
+  '/api/subscription': typeof ApiSubscriptionRoute
   '/article/$slug': typeof ArticleSlugRoute
+  '/author/$slug': typeof AuthorSlugRoute
   '/category/$slug': typeof CategorySlugRoute
   '/n/$id': typeof NIdRoute
+  '/news/$slug': typeof NewsSlugRoute
+  '/share/$image': typeof ShareImageRoute
   '/_authenticated/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/_authenticated/admin/articles': typeof AuthenticatedAdminArticlesRouteWithChildren
   '/_authenticated/admin/authors': typeof AuthenticatedAdminAuthorsRoute
   '/_authenticated/admin/breaking-news': typeof AuthenticatedAdminBreakingNewsRoute
   '/_authenticated/admin/categories': typeof AuthenticatedAdminCategoriesRoute
   '/_authenticated/admin/contacts': typeof AuthenticatedAdminContactsRoute
+  '/_authenticated/admin/desk': typeof AuthenticatedAdminDeskRoute
+  '/_authenticated/admin/mail': typeof AuthenticatedAdminMailRoute
   '/_authenticated/admin/media': typeof AuthenticatedAdminMediaRoute
   '/_authenticated/admin/profile': typeof AuthenticatedAdminProfileRoute
   '/_authenticated/admin/settings': typeof AuthenticatedAdminSettingsRoute
@@ -282,21 +390,33 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/contact'
+    | '/image-sitemap.xml'
+    | '/news-sitemap.xml'
+    | '/rss.xml'
     | '/search'
+    | '/sitemap.xml'
     | '/admin'
     | '/admin/forgot-password'
     | '/admin/login'
     | '/admin/reset-password'
     | '/admin/setup'
+    | '/api/mail-worker'
+    | '/api/resend'
+    | '/api/subscription'
     | '/article/$slug'
+    | '/author/$slug'
     | '/category/$slug'
     | '/n/$id'
+    | '/news/$slug'
+    | '/share/$image'
     | '/admin/analytics'
     | '/admin/articles'
     | '/admin/authors'
     | '/admin/breaking-news'
     | '/admin/categories'
     | '/admin/contacts'
+    | '/admin/desk'
+    | '/admin/mail'
     | '/admin/media'
     | '/admin/profile'
     | '/admin/settings'
@@ -311,19 +431,31 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/contact'
+    | '/image-sitemap.xml'
+    | '/news-sitemap.xml'
+    | '/rss.xml'
     | '/search'
+    | '/sitemap.xml'
     | '/admin/forgot-password'
     | '/admin/login'
     | '/admin/reset-password'
     | '/admin/setup'
+    | '/api/mail-worker'
+    | '/api/resend'
+    | '/api/subscription'
     | '/article/$slug'
+    | '/author/$slug'
     | '/category/$slug'
     | '/n/$id'
+    | '/news/$slug'
+    | '/share/$image'
     | '/admin/analytics'
     | '/admin/authors'
     | '/admin/breaking-news'
     | '/admin/categories'
     | '/admin/contacts'
+    | '/admin/desk'
+    | '/admin/mail'
     | '/admin/media'
     | '/admin/profile'
     | '/admin/settings'
@@ -339,21 +471,33 @@ export interface FileRouteTypes {
     | '/'
     | '/_authenticated'
     | '/contact'
+    | '/image-sitemap.xml'
+    | '/news-sitemap.xml'
+    | '/rss.xml'
     | '/search'
+    | '/sitemap.xml'
     | '/_authenticated/admin'
     | '/admin/forgot-password'
     | '/admin/login'
     | '/admin/reset-password'
     | '/admin/setup'
+    | '/api/mail-worker'
+    | '/api/resend'
+    | '/api/subscription'
     | '/article/$slug'
+    | '/author/$slug'
     | '/category/$slug'
     | '/n/$id'
+    | '/news/$slug'
+    | '/share/$image'
     | '/_authenticated/admin/analytics'
     | '/_authenticated/admin/articles'
     | '/_authenticated/admin/authors'
     | '/_authenticated/admin/breaking-news'
     | '/_authenticated/admin/categories'
     | '/_authenticated/admin/contacts'
+    | '/_authenticated/admin/desk'
+    | '/_authenticated/admin/mail'
     | '/_authenticated/admin/media'
     | '/_authenticated/admin/profile'
     | '/_authenticated/admin/settings'
@@ -370,14 +514,24 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   ContactRoute: typeof ContactRoute
+  ImageSitemapDotxmlRoute: typeof ImageSitemapDotxmlRoute
+  NewsSitemapDotxmlRoute: typeof NewsSitemapDotxmlRoute
+  RssDotxmlRoute: typeof RssDotxmlRoute
   SearchRoute: typeof SearchRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AdminForgotPasswordRoute: typeof AdminForgotPasswordRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminResetPasswordRoute: typeof AdminResetPasswordRoute
   AdminSetupRoute: typeof AdminSetupRoute
+  ApiMailWorkerRoute: typeof ApiMailWorkerRoute
+  ApiResendRoute: typeof ApiResendRoute
+  ApiSubscriptionRoute: typeof ApiSubscriptionRoute
   ArticleSlugRoute: typeof ArticleSlugRoute
+  AuthorSlugRoute: typeof AuthorSlugRoute
   CategorySlugRoute: typeof CategorySlugRoute
   NIdRoute: typeof NIdRoute
+  NewsSlugRoute: typeof NewsSlugRoute
+  ShareImageRoute: typeof ShareImageRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -403,11 +557,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ContactRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/image-sitemap.xml': {
+      id: '/image-sitemap.xml'
+      path: '/image-sitemap.xml'
+      fullPath: '/image-sitemap.xml'
+      preLoaderRoute: typeof ImageSitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/news-sitemap.xml': {
+      id: '/news-sitemap.xml'
+      path: '/news-sitemap.xml'
+      fullPath: '/news-sitemap.xml'
+      preLoaderRoute: typeof NewsSitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/rss.xml': {
+      id: '/rss.xml'
+      path: '/rss.xml'
+      fullPath: '/rss.xml'
+      preLoaderRoute: typeof RssDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/search': {
       id: '/search'
       path: '/search'
       fullPath: '/search'
       preLoaderRoute: typeof SearchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin': {
@@ -445,11 +627,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminSetupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/mail-worker': {
+      id: '/api/mail-worker'
+      path: '/api/mail-worker'
+      fullPath: '/api/mail-worker'
+      preLoaderRoute: typeof ApiMailWorkerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/resend': {
+      id: '/api/resend'
+      path: '/api/resend'
+      fullPath: '/api/resend'
+      preLoaderRoute: typeof ApiResendRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/subscription': {
+      id: '/api/subscription'
+      path: '/api/subscription'
+      fullPath: '/api/subscription'
+      preLoaderRoute: typeof ApiSubscriptionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/article/$slug': {
       id: '/article/$slug'
       path: '/article/$slug'
       fullPath: '/article/$slug'
       preLoaderRoute: typeof ArticleSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/author/$slug': {
+      id: '/author/$slug'
+      path: '/author/$slug'
+      fullPath: '/author/$slug'
+      preLoaderRoute: typeof AuthorSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/category/$slug': {
@@ -464,6 +674,20 @@ declare module '@tanstack/react-router' {
       path: '/n/$id'
       fullPath: '/n/$id'
       preLoaderRoute: typeof NIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/news/$slug': {
+      id: '/news/$slug'
+      path: '/news/$slug'
+      fullPath: '/news/$slug'
+      preLoaderRoute: typeof NewsSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share/$image': {
+      id: '/share/$image'
+      path: '/share/$image'
+      fullPath: '/share/$image'
+      preLoaderRoute: typeof ShareImageRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
@@ -513,6 +737,20 @@ declare module '@tanstack/react-router' {
       path: '/contacts'
       fullPath: '/admin/contacts'
       preLoaderRoute: typeof AuthenticatedAdminContactsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/desk': {
+      id: '/_authenticated/admin/desk'
+      path: '/desk'
+      fullPath: '/admin/desk'
+      preLoaderRoute: typeof AuthenticatedAdminDeskRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
+    '/_authenticated/admin/mail': {
+      id: '/_authenticated/admin/mail'
+      path: '/mail'
+      fullPath: '/admin/mail'
+      preLoaderRoute: typeof AuthenticatedAdminMailRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
     '/_authenticated/admin/media': {
@@ -610,6 +848,8 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminBreakingNewsRoute: typeof AuthenticatedAdminBreakingNewsRoute
   AuthenticatedAdminCategoriesRoute: typeof AuthenticatedAdminCategoriesRoute
   AuthenticatedAdminContactsRoute: typeof AuthenticatedAdminContactsRoute
+  AuthenticatedAdminDeskRoute: typeof AuthenticatedAdminDeskRoute
+  AuthenticatedAdminMailRoute: typeof AuthenticatedAdminMailRoute
   AuthenticatedAdminMediaRoute: typeof AuthenticatedAdminMediaRoute
   AuthenticatedAdminProfileRoute: typeof AuthenticatedAdminProfileRoute
   AuthenticatedAdminSettingsRoute: typeof AuthenticatedAdminSettingsRoute
@@ -625,6 +865,8 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminBreakingNewsRoute: AuthenticatedAdminBreakingNewsRoute,
   AuthenticatedAdminCategoriesRoute: AuthenticatedAdminCategoriesRoute,
   AuthenticatedAdminContactsRoute: AuthenticatedAdminContactsRoute,
+  AuthenticatedAdminDeskRoute: AuthenticatedAdminDeskRoute,
+  AuthenticatedAdminMailRoute: AuthenticatedAdminMailRoute,
   AuthenticatedAdminMediaRoute: AuthenticatedAdminMediaRoute,
   AuthenticatedAdminProfileRoute: AuthenticatedAdminProfileRoute,
   AuthenticatedAdminSettingsRoute: AuthenticatedAdminSettingsRoute,
@@ -651,14 +893,24 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   ContactRoute: ContactRoute,
+  ImageSitemapDotxmlRoute: ImageSitemapDotxmlRoute,
+  NewsSitemapDotxmlRoute: NewsSitemapDotxmlRoute,
+  RssDotxmlRoute: RssDotxmlRoute,
   SearchRoute: SearchRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   AdminForgotPasswordRoute: AdminForgotPasswordRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminResetPasswordRoute: AdminResetPasswordRoute,
   AdminSetupRoute: AdminSetupRoute,
+  ApiMailWorkerRoute: ApiMailWorkerRoute,
+  ApiResendRoute: ApiResendRoute,
+  ApiSubscriptionRoute: ApiSubscriptionRoute,
   ArticleSlugRoute: ArticleSlugRoute,
+  AuthorSlugRoute: AuthorSlugRoute,
   CategorySlugRoute: CategorySlugRoute,
   NIdRoute: NIdRoute,
+  NewsSlugRoute: NewsSlugRoute,
+  ShareImageRoute: ShareImageRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

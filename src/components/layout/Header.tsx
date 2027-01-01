@@ -1,56 +1,24 @@
-import { useEffect, useState } from "react";
+import { useEdition } from "@/hooks/useEdition";
+import { publicationName, publicationTagline } from "@/lib/brand";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Menu, Search } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { getSectionLinks } from "@/data/navigation";
-import { useLang } from "@/lib/use-lang";
-import type { Lang } from "@/lib/translations";
-import { cn } from "@/lib/utils";
-import { SearchDialog } from "./SearchDialog";
+
 import { useQuery } from "@tanstack/react-query";
 import { publicationOptions } from "@/data/publication";
 
-function LanguageSwitcher({ className }: { className?: string }) {
-  const { lang, setLang, t } = useLang();
-  const opts: { v: Lang; label: string }[] = [
-    { v: "hi", label: "हिन्दी" },
-    { v: "en", label: "English" },
-  ];
-  return (
-    <div
-      role="group"
-      aria-label={t("language")}
-      className={cn("inline-flex shrink-0 border border-border", className)}
-    >
-      {opts.map((o) => (
-        <Button
-          key={o.v}
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-pressed={lang === o.v}
-          onClick={() => setLang(o.v)}
-          className={cn(
-            "h-8 rounded-none px-3 text-xs",
-            lang === o.v
-              ? "bg-primary text-primary-foreground hover:bg-primary-deep hover:text-primary-foreground"
-              : "text-muted-foreground",
-          )}
-        >
-          {o.label}
-        </Button>
-      ))}
-    </div>
-  );
-}
+const SearchDialog = lazy(() =>
+  import("./SearchDialog").then(({ SearchDialog }) => ({ default: SearchDialog })),
+);
 
-function TodayDate() {
-  const { lang } = useLang();
+function TodayDate({ english }: { english: boolean }) {
   const [text, setText] = useState("");
   useEffect(() => {
     setText(
-      new Intl.DateTimeFormat(lang === "hi" ? "hi-IN" : "en-IN", {
+      new Intl.DateTimeFormat(english ? "en-IN" : "hi-IN", {
         weekday: "long",
         day: "numeric",
         month: "long",
@@ -58,7 +26,7 @@ function TodayDate() {
         timeZone: "Asia/Kolkata",
       }).format(new Date()),
     );
-  }, [lang]);
+  }, [english]);
   return <span className="min-w-0 truncate text-xs text-muted-foreground">{text || "\u00a0"}</span>;
 }
 
@@ -71,37 +39,64 @@ export function NavLinks({
   className?: string;
   itemClassName?: string;
 }) {
-  const { t, lang } = useLang();
-  const publication = useQuery(publicationOptions(lang)).data;
-  const sections = getSectionLinks(publication?.categories ?? [], lang);
+  const edition = useEdition();
+  const publication = useQuery(publicationOptions(edition === "en")).data;
+  const english = edition === "en" && !!publication?.upgraded;
+  const sections = getSectionLinks(
+    (publication?.categories ?? []).map((c) =>
+      english ? { ...c, name_hi: c.name_en || c.name_hi } : c,
+    ),
+  );
   return (
     <ul className={className}>
+      {publication?.upgraded && (
+        <li className="shrink-0">
+          {english ? (
+            <Link to="/" search={{}} className={itemClassName} onClick={onNavigate} lang="hi">
+              हिन्दी
+            </Link>
+          ) : (
+            <Link
+              to="/"
+              search={{ lang: "en" }}
+              className={itemClassName}
+              onClick={onNavigate}
+              lang="en"
+            >
+              English
+            </Link>
+          )}
+        </li>
+      )}
       <li className="shrink-0">
         <Link
           to="/"
+          search={english ? { lang: "en" } : {}}
           onClick={onNavigate}
           activeOptions={{ exact: true }}
           className={itemClassName}
           activeProps={{ "data-active": "true" }}
         >
-          {t("nav_home")}
+          {english ? "Home" : "होम"}
         </Link>
       </li>
       <li className="shrink-0">
         <Link
           to="/category/$slug"
+          search={english ? { lang: "en" } : {}}
           params={{ slug: "latest" }}
           onClick={onNavigate}
           className={itemClassName}
           activeProps={{ "data-active": "true" }}
         >
-          {t("nav_latest")}
+          {english ? "Latest" : "ताज़ा"}
         </Link>
       </li>
       {sections.map((section) => (
         <li key={section.slug} className="shrink-0">
           <Link
             to="/category/$slug"
+            search={english ? { lang: "en" } : {}}
             params={{ slug: section.slug }}
             onClick={onNavigate}
             className={itemClassName}
@@ -116,12 +111,9 @@ export function NavLinks({
 }
 
 export function Header() {
-  const { t, lang, setLang } = useLang();
-  const settings = useQuery(publicationOptions(lang)).data?.settings;
-  useEffect(() => {
-    if (settings?.default_language && !localStorage.getItem("hj-ui-lang"))
-      setLang(settings.default_language);
-  }, [settings?.default_language, setLang]);
+  const english = useEdition() === "en";
+  const settings = useQuery(publicationOptions(english)).data?.settings;
+
   useEffect(() => {
     if (!settings?.favicon_url) return;
     const icons = Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]'));
@@ -151,84 +143,93 @@ export function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    <header className="publication-header border-t-4 border-primary bg-background">
-      <div className="border-b border-border">
-        <div className="container-news grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-1">
-          <TodayDate />
-          <LanguageSwitcher />
+    <header className="publication-header">
+      <div className="container-news masthead">
+        <div className="masthead-left">
+          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+            <SheetTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                aria-label={english ? "Menu" : "मेनू"}
+                className="masthead-button"
+              >
+                <Menu aria-hidden />
+                <span>{english ? "Menu" : "मेनू"}</span>
+              </Button>
+            </SheetTrigger>
+            <SheetContent
+              closeLabel={english ? "Close" : "बंद करें"}
+              side="left"
+              aria-describedby={undefined}
+              className="w-80 max-w-[88vw] overflow-y-auto p-0"
+            >
+              <SheetTitle className="border-b-2 border-primary px-5 pb-5 pt-14 font-display text-2xl text-primary">
+                {settings?.name_hi || publicationName}
+              </SheetTitle>
+              <NavLinks
+                onNavigate={() => setMenuOpen(false)}
+                className="flex flex-col px-4 py-3"
+                itemClassName="block border-b border-border px-2 py-3 font-semibold hover:text-primary data-[active=true]:text-primary"
+              />
+              <Link
+                to="/contact"
+                className="mx-6 block py-3 text-primary"
+                onClick={() => setMenuOpen(false)}
+              >
+                {english ? "Contact" : "संपर्क करें"}
+              </Link>
+            </SheetContent>
+          </Sheet>
+          <TodayDate english={english} />
+        </div>
+        <Link to="/" search={english ? { lang: "en" } : {}} className="publication-brand">
+          <span className="brand-line">
+            {settings?.logo_url && (
+              <img src={settings.logo_url} alt="" width="56" height="56" decoding="async" />
+            )}
+            <span>
+              {settings?.name_hi && settings.name_hi !== publicationName ? (
+                settings.name_hi
+              ) : (
+                <>
+                  हिन्दुस्तान <strong>जनमत</strong>
+                </>
+              )}
+            </span>
+          </span>
+          <span className="brand-motto">{settings?.tagline || publicationTagline}</span>
+        </Link>
+        <div className="masthead-right">
+          <Link to="/contact" className="hover:text-primary">
+            {english ? "Contact" : "संपर्क करें"}
+          </Link>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setSearchOpen(true)}
+            aria-label={english ? "Search" : "खोजें"}
+            className="masthead-button"
+          >
+            <Search aria-hidden />
+            <span>{english ? "Search" : "खोजें"}</span>
+          </Button>
         </div>
       </div>
-      <div className="container-news grid grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2 py-5 sm:gap-5 md:py-7">
-        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-          <SheetTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t("menu")}
-              className="size-11"
-            >
-              <Menu className="size-5" />
-            </Button>
-          </SheetTrigger>
-          <SheetContent
-            side="left"
-            aria-describedby={undefined}
-            className="w-80 max-w-[88vw] overflow-y-auto p-0"
-          >
-            <SheetTitle className="border-b-2 border-primary px-5 pb-5 pt-14 font-display text-2xl text-primary">
-              {settings?.name_hi ?? t("brandHi")}
-            </SheetTitle>
-            <NavLinks
-              onNavigate={() => setMenuOpen(false)}
-              className="flex flex-col px-4 py-3"
-              itemClassName="block border-b border-border px-2 py-3 font-semibold hover:text-primary data-[active=true]:text-primary"
-            />
-            <div className="p-5">
-              <LanguageSwitcher />
-            </div>
-          </SheetContent>
-        </Sheet>
-        <Link to="/" className="flex min-w-0 flex-col items-center text-center">
-          {settings?.logo_url && (
-            <img
-              src={settings.logo_url}
-              alt={settings.name_en}
-              className="mb-3 h-12 w-auto max-w-40 object-contain"
-              decoding="async"
-            />
-          )}
-          <span className="publication-brand max-w-full font-display text-3xl font-bold leading-tight text-primary sm:text-4xl md:text-5xl">
-            {settings?.name_hi ?? t("brandHi")}
-          </span>
-          <span className="mt-1 max-w-full font-serif text-[10px] font-bold text-navy sm:text-sm">
-            {settings?.name_en ?? t("brandEn")}
-          </span>
-          <span className="mt-2 hidden font-serif text-sm italic text-muted-foreground sm:block">
-            {settings?.tagline ?? t("tagline")}
-          </span>
-        </Link>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={() => setSearchOpen(true)}
-          aria-label={t("search")}
-          className="size-11"
-        >
-          <Search className="size-5" />
-        </Button>
-      </div>
-      <nav
-        aria-label={lang === "hi" ? "मुख्य नेविगेशन" : "Main navigation"}
-        className="border-y-2 border-rule bg-background"
-      >
-        <NavLinks
-          className="container-news flex min-h-12 items-center gap-6 overflow-x-auto whitespace-nowrap [scrollbar-width:thin] sm:gap-8"
-          itemClassName="relative block py-3 text-sm font-semibold text-foreground transition-colors hover:text-primary data-[active=true]:text-primary data-[active=true]:after:absolute data-[active=true]:after:inset-x-0 data-[active=true]:after:bottom-0 data-[active=true]:after:h-[3px] data-[active=true]:after:bg-primary"
-        />
+      <nav aria-label={english ? "Primary navigation" : "मुख्य नेविगेशन"} className="section-nav">
+        <NavLinks className="container-news" itemClassName="section-link" />
       </nav>
-      <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
+      {searchOpen && (
+        <Suspense
+          fallback={
+            <span role="status" className="search-wait">
+              {english ? "Opening search…" : "खोज खुल रही है…"}
+            </span>
+          }
+        >
+          <SearchDialog open onOpenChange={setSearchOpen} />
+        </Suspense>
+      )}
     </header>
   );
 }
