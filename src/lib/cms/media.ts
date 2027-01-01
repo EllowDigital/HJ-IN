@@ -49,3 +49,28 @@ export function readMediaRights(value: string | null): MediaRights {
     ? fields
     : { credit: original, source: "", rights: "" };
 }
+
+export type MediaHealth = {
+  id: string;
+  version: number;
+  status: "present" | "missing" | "failed";
+  reason: string;
+  history: string;
+  pending?: boolean;
+};
+export type MediaScanPage = {
+  results: MediaHealth[];
+  total: number | null;
+  next: string | null;
+  warning: string;
+  replacementReady: boolean;
+};
+
+// Replacements travel through the authenticated server. Keep multipart payloads
+// below the hosting platform's buffered request limit, including base64 overhead.
+export const replacementLimit = 4 * 1024 * 1024;
+export const replacementMime = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+export async function mediaDigest(file: Blob) {
+  const bytes = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  return Array.from(new Uint8Array(bytes), (v) => v.toString(16).padStart(2, "0")).join("");
+}
