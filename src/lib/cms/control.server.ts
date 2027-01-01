@@ -29,10 +29,15 @@ type Operations = {
     _with_media: boolean;
   };
   hj_claim_media: { _id: string };
-  hj_media_removal: { _id:string; _version:number; _missing:boolean; _asset_id:string };
+  hj_media_removal: { _id: string; _version: number; _missing: boolean; _asset_id: string };
   hj_image_change: {
-    _id:string; _version:number; _hash:string; _restore:boolean; _token:string;
-    _action:"reserve"|"resume"|"commit"|"release"; _asset:Record<string,unknown> | null
+    _id: string;
+    _version: number;
+    _hash: string;
+    _restore: boolean;
+    _token: string;
+    _action: "reserve" | "resume" | "commit" | "release";
+    _asset: Record<string, unknown> | null;
   };
   hj_finish_media: { _id: string; _asset_id: string };
 };

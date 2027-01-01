@@ -56,6 +56,7 @@ export type MediaHealth = {
   status: "present" | "missing" | "failed";
   reason: string;
   history: string;
+  filename?:string;
   pending?: boolean;
 };
 export type MediaScanPage = {

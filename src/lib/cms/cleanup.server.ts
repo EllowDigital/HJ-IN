@@ -29,26 +29,40 @@ export function provider(asset: Identity) {
       signal: AbortSignal.timeout(6000),
     });
   const read = () => get(id);
-  const byPublicId = () => get([asset.resource_type,asset.delivery_type,asset.cloudinary_public_id].map(encodeURIComponent).join("/") + "?context=true");
+  const byPublicId = () =>
+    get(
+      [asset.resource_type, asset.delivery_type, asset.cloudinary_public_id]
+        .map(encodeURIComponent)
+        .join("/") + "?context=true",
+    );
   return { read, byPublicId, base, headers, id };
 }
 
 // Only the authenticated Admin API can confirm absence. A CDN thumbnail error is
 // also possible for a bad transformation, credentials, or a network outage.
 export function sameIdentity(asset: Identity, found: Record<string, unknown>) {
-  return found["asset_id"] === asset.cloudinary_asset_id &&
+  return (
+    found["asset_id"] === asset.cloudinary_asset_id &&
     found["public_id"] === asset.cloudinary_public_id &&
     found["version"] === asset.version &&
     found["type"] === asset.delivery_type &&
     found["resource_type"] === asset.resource_type &&
     typeof found["asset_folder"] === "string" &&
-    /^(?:HindustanJanmat|hindustan-janmat)\//.test(found["asset_folder"]);
+    /^(?:HindustanJanmat|hindustan-janmat)\//.test(found["asset_folder"])
+  );
 }
 
-export async function providerResponse(response: Response): Promise<Record<string, unknown> | null> {
+export async function providerResponse(
+  response: Response,
+): Promise<Record<string, unknown> | null> {
   if (response.status === 404) {
     const body = await response.text();
-    if (!body || /(?:resource|asset|image|video|public id)[^\n]*(?:not found|does not exist)|^not found[.: ]*$/i.test(JSON.parse(body)?.error?.message ?? ""))
+    if (
+      !body ||
+      /(?:resource|asset|image|video|public id)[^\n]*(?:not found|does not exist)|^not found[.: ]*$/i.test(
+        JSON.parse(body)?.error?.message ?? "",
+      )
+    )
       return null;
   }
   if (!response.ok)
@@ -61,7 +75,7 @@ export async function providerResponse(response: Response): Promise<Record<strin
 export async function verifyProvider(asset: Identity) {
   const found = await providerResponse(await provider(asset).read());
   if (!found) return "missing";
-  if (!sameIdentity(asset,found))
+  if (!sameIdentity(asset, found))
     throw new CleanupIssue(
       "Provider identity changed. No file removed. Reconcile the asset ID, version and folder.",
     );
@@ -93,41 +107,66 @@ async function removedAlready(db: NewsClient, id: string) {
 }
 
 /** A failed provider operation stays locked and visible in the admin retry queue. */
-export async function removeFile(db: NewsClient, actor: string, id: string, missingOnly = false,expectedVersion?:number) {
-  let claimed:Awaited<ReturnType<typeof control>> | undefined;
-  if(missingOnly || expectedVersion !== undefined){
-    const current=await db.from("media_assets")
-      .select("cloudinary_asset_id,cloudinary_public_id,secure_url,version,resource_type,delivery_type,status")
-      .eq("id",id).maybeSingle();
-    if(current.error) throw new CleanupIssue("Unable to read the media record. Refresh and retry.");
-    if(!current.data)return "absent";
-    const row=current.data;
-    if(row.status!=="ready" || (expectedVersion!==undefined && expectedVersion!==row.version))
+export async function removeFile(
+  db: NewsClient,
+  actor: string,
+  id: string,
+  missingOnly = false,
+  expectedVersion?: number,
+) {
+  let claimed: Awaited<ReturnType<typeof control>> | undefined;
+  if (missingOnly || expectedVersion !== undefined) {
+    const current = await db
+      .from("media_assets")
+      .select(
+        "cloudinary_asset_id,cloudinary_public_id,secure_url,version,resource_type,delivery_type,status",
+      )
+      .eq("id", id)
+      .maybeSingle();
+    if (current.error)
+      throw new CleanupIssue("Unable to read the media record. Refresh and retry.");
+    if (!current.data) return "absent";
+    const row = current.data;
+    if (
+      row.status !== "ready" ||
+      (expectedVersion !== undefined && expectedVersion !== row.version)
+    )
       throw new CleanupIssue("This file changed. Refresh the library before confirming again.");
-    if(missingOnly){
+    if (missingOnly) {
       try {
-        if(await verifyProvider(row)!=="missing" || await providerResponse(await provider(row).byPublicId()))
+        if (
+          (await verifyProvider(row)) !== "missing" ||
+          (await providerResponse(await provider(row).byPublicId()))
+        )
           throw new CleanupIssue("The file or public ID is present again. Nothing removed.");
-      } catch(error){
-        if(error instanceof CleanupIssue)throw error;
+      } catch (error) {
+        if (error instanceof CleanupIssue) throw error;
         throw new CleanupIssue("Absence could not be confirmed. No record removed.");
       }
     }
-    const attempt=await control(db,"hj_media_removal",{
-      _actor:actor,_id:id,_version:row.version,_missing:missingOnly,_asset_id:row.cloudinary_asset_id,
+    const attempt = await control(db, "hj_media_removal", {
+      _actor: actor,
+      _id: id,
+      _version: row.version,
+      _missing: missingOnly,
+      _asset_id: row.cloudinary_asset_id,
     });
     // Older workspaces retain the original two-phase, reference-checked procedure.
-    if(!["PGRST202","42883"].includes(attempt.error?.code??"")){
-      if(!attempt.error && attempt.data===row.cloudinary_asset_id && missingOnly)return "missing";
-      if(attempt.error?.code==="HJ412" && await removedAlready(db,id))return "absent";
-      claimed=attempt;
+    if (!["PGRST202", "42883"].includes(attempt.error?.code ?? "")) {
+      if (!attempt.error && attempt.data === row.cloudinary_asset_id && missingOnly)
+        return "missing";
+      if (attempt.error?.code === "HJ412" && (await removedAlready(db, id))) return "absent";
+      claimed = attempt;
     }
   }
-  const { data: assetId, error } = claimed ?? await control(db, "hj_claim_media", { _actor: actor, _id: id });
+  const { data: assetId, error } =
+    claimed ?? (await control(db, "hj_claim_media", { _actor: actor, _id: id }));
   if (error) {
     if (error.code === "P0001" && (await removedAlready(db, id))) return "absent";
-    if(error.code==="HJ423")throw new CleanupIssue("Image replacement is in progress. Wait for it to finish.");
-    if(error.code==="HJ412")throw new CleanupIssue("This file changed. Refresh before removing it.");
+    if (error.code === "HJ423")
+      throw new CleanupIssue("Image replacement is in progress. Wait for it to finish.");
+    if (error.code === "HJ412")
+      throw new CleanupIssue("This file changed. Refresh before removing it.");
     if (error.code === "42501")
       throw new CleanupIssue("Administrator access is required. Sign in again.");
     if (error.code === "PGRST202" || error.code === "42883")
@@ -151,7 +190,12 @@ export async function removeFile(db: NewsClient, actor: string, id: string, miss
     .eq("status", "deleting")
     .maybeSingle();
   if (!lookup && !asset && (await removedAlready(db, id))) return "absent";
-  if (lookup || !asset || asset.cloudinary_asset_id !== assetId || (expectedVersion!==undefined && asset.version!==expectedVersion))
+  if (
+    lookup ||
+    !asset ||
+    asset.cloudinary_asset_id !== assetId ||
+    (expectedVersion !== undefined && asset.version !== expectedVersion)
+  )
     throw new Error("The media record changed.");
   try {
     const resultAtProvider = await removeFromProvider(asset, missingOnly);

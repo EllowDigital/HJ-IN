@@ -12,11 +12,11 @@ import {
   mediaFilters,
   mediaPreview,
   deleteMedia,
-  inspectMedia,
+  replaceMediaImage,
   pendingMedia,
   updateMediaMetadata,
 } from "@/lib/cms/media.functions";
-import { mediaRightsLine, readMediaRights, mediaRightsFields } from "@/lib/cms/media";
+import { mediaDigest, mediaRightsLine, readMediaRights, mediaRightsFields } from "@/lib/cms/media";
 import type { MediaChoice, UploadContext } from "@/lib/cms/media";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +35,8 @@ import {
   Pencil,
   Check,
   Crop,
+  ImageUp,
+  ImageOff,
 } from "lucide-react";
 import { toast } from "sonner";
 import { CMSPageHeader, CMSEmptyState, LayoutSwitch } from "@/components/cms/workspace/WorkspaceUI";
@@ -45,6 +47,11 @@ import { storySlug } from "@/lib/cms/slug";
 
 import { validateMedia } from "@/lib/cms/permissions";
 import { ImageCrop } from "./ImageCrop";
+import { CloudStatus, VerificationPanel } from "./MediaVerification";
+import {useMediaVerification} from "./useMediaVerification";
+import { ReplaceImageDialog, type ImageTarget } from "./ReplaceImageDialog";
+
+type Removal = { id: string; name: string; missingOnly: boolean; version?: number };
 const defaults = {
   article: "",
   category: "",
@@ -86,7 +93,7 @@ export function MediaLibrary({
     finalize = useServerFn(finalizeUpload),
     list = useServerFn(listMedia),
     remove = useServerFn(deleteMedia),
-    inspect = useServerFn(inspectMedia),
+    replace = useServerFn(replaceMediaImage),
     update = useServerFn(updateMediaMetadata),
     options = useServerFn(mediaFilters),
     preview = useServerFn(mediaPreview);
@@ -109,6 +116,8 @@ export function MediaLibrary({
     [error, setError] = useState(""),
     [progress, setProgress] = useState(0),
     [selected, setSelected] = useState<Asset[]>([]),
+    [replacement, setReplacement] = useState<ImageTarget | null>(null),
+    [removal, setRemoval] = useState<Removal[]>([]),
     [detail, setDetail] = useState<Asset | null>(null),
     [editing, setEditing] = useState<Asset | null>(null),
     [crop, setCrop] = useState<Asset | null>(null);
@@ -137,37 +146,41 @@ export function MediaLibrary({
     retry: false,
   });
   const [unavailable, setUnavailable] = useState<Record<string, boolean>>({});
-  const [checks, setChecks] = useState<Record<string, Awaited<ReturnType<typeof inspectMedia>>>>(
-    {},
-  );
+  const verification = useMediaVerification(!onSelect && !!assets.data);
+  const { scan } = verification;
+  function status(a: Asset) {
+    const check = scan.results.get(a.id);
+    return check?.version === a.version ? check : undefined;
+  }
   function failed(id: string) {
     setUnavailable((old) => ({ ...old, [id]: true }));
   }
-  async function checkFile(a: Asset) {
-    if (lock.current || pending) return;
-    lock.current = true;
-    setPending(true);
-    setError("");
-    try {
-      const check = await inspect({ data: { id: a.id } });
-      setChecks((old) => ({ ...old, [a.id]: check }));
-      setUnavailable((old) => ({ ...old, [a.id]: check.status !== "present" }));
-      setSelected([]);
-    } catch {
-      setError("Unable to verify this file. Check your connection and administrator access.");
-    } finally {
-      lock.current = false;
-      setPending(false);
-    }
-  }
   function canPick(a: Asset) {
-    return Boolean(a.url) && !unavailable[a.id] && checks[a.id]?.status !== "missing";
+    return Boolean(a.url) && !unavailable[a.id] && status(a)?.status !== "missing";
+  }
+  function removable(a: Asset) {
+    const check = status(a);
+    return (
+      !a.inUse &&
+      !!check &&
+      !check.pending &&
+      check.status !== "failed" &&
+      check.history !== "unknown"
+    );
   }
   const rows = (assets.data?.rows ?? []).map((a) => {
-    const history = checks[a.id]?.history;
+    const history = status(a)?.history;
     return history && history !== "unknown" ? { ...a, inUse: true, retention: history } : a;
   });
   const busy = pending || assets.isPlaceholderData;
+  function verifyAll() {
+    if (busy || scan.running) return;
+    setError("");
+    setSelected([]);
+    setUnavailable({});
+    void assets.refetch();
+    verification.start(true);
+  }
   function reset() {
     setPage(0);
     setSelected([]);
@@ -185,6 +198,7 @@ export function MediaLibrary({
         "cms-dashboard",
         "published-news",
         "published-list",
+        ...(!onSelect?["published-authors","publication-settings","article-options","editorial-article","cms-records","directory","cms-articles","article-history"]:[]),
         "story",
       ].map((key) => client.invalidateQueries({ queryKey: [key] })),
     );
@@ -196,6 +210,7 @@ export function MediaLibrary({
     setError("");
     setProgress(0);
     const errors: string[] = [];
+    const hashes = new Set<string>();
     let done = 0;
     let uploadedId: string | undefined;
     try {
@@ -209,10 +224,9 @@ export function MediaLibrary({
             !validateMedia(kind, file.size)
           )
             throw new Error("Choose a supported image up to 10 MB or video up to 50 MB.");
-          const hash = Array.from(
-            new Uint8Array(await crypto.subtle.digest("SHA-256", await file.arrayBuffer())),
-            (v) => v.toString(16).padStart(2, "0"),
-          ).join("");
+          const hash = await mediaDigest(file);
+          if (hashes.has(hash)) throw new Error("Duplicate file skipped.");
+          hashes.add(hash);
           const retryId = pendingRequests.current.get(hash);
           if (retryId) {
             uploadedId = (await finalize({ data: { requestId: retryId } })).id;
@@ -273,6 +287,7 @@ export function MediaLibrary({
         reset();
         if (!imagesOnly && !videosOnly) setType("all");
         await refresh();
+        if (!onSelect) verification.start();
         toast.success(done === 1 ? "File uploaded." : done + " files uploaded.");
         // Only a single successful upload has an unambiguous picker result.
         if (active.current && files.length === 1 && onSelect && uploadedId) {
@@ -340,21 +355,40 @@ export function MediaLibrary({
       setPending(false);
     }
   }
-  async function erase(chosen: { id: string; inUse: boolean }[], name?: string) {
-    const onlyRecords = chosen.every((a) => checks[a.id]?.status === "missing");
-    if (
-      busy ||
-      !chosen.length ||
-      chosen.some((a) => a.inUse) ||
-      !window.confirm(
-        (name ?? chosen.length + " selected file(s)") +
-          (onlyRecords
-            ? " is missing from Cloudinary. Remove the unreferenced library record after verification? No original will be deleted."
-            : " will be permanently removed from Cloudinary and the media library. This cannot be undone. Continue?"),
-      )
-    )
-      return;
-    if (lock.current) return;
+  async function replaceFile(data: FormData) {
+    if (lock.current || !replacement) return "Wait for the current action to finish.";
+    lock.current = true;
+    setError("");
+    try {
+      const result = await replace({ data });
+      if (!result.ok) return result.message;
+      setSelected([]);
+      setUnavailable((old) => ({ ...old, [replacement.id]: false }));
+      toast.success("Image saved. Existing references now use the new version.");
+      return "";
+    } finally {
+      lock.current = false;
+      if (active.current) {
+        await refresh();
+        verification.start();
+      }
+    }
+  }
+  function confirmErase(items: Asset[]) {
+    if (busy || !items.length || items.some((a) => !removable(a))) return;
+    setRemoval(
+      items.map((a) => ({
+        id: a.id,
+        name: a.filename,
+        version: a.version,
+        missingOnly: status(a)?.status === "missing",
+      })),
+    );
+  }
+  const recordCount = removal.filter((a) => a.missingOnly).length;
+  async function erase() {
+    if (busy || lock.current || !removal.length) return;
+    const chosen = removal;
     lock.current = true;
     setPending(true);
     setError("");
@@ -363,10 +397,15 @@ export function MediaLibrary({
       absent = 0;
     try {
       for (const a of chosen) {
-        const label = rows.find((row) => row.id === a.id)?.filename ?? name ?? "File";
+        const label = a.name;
         try {
           const result = await remove({
-            data: { id: a.id, confirmed: true, missingOnly: checks[a.id]?.status === "missing" },
+            data: {
+              id: a.id,
+              confirmed: true,
+              missingOnly: a.missingOnly,
+              ...(a.version ? { version: a.version } : {}),
+            },
           });
           if (!result.ok) failures.push(label + " · " + result.message);
           else if (result.result === "missing") reconciled++;
@@ -380,6 +419,8 @@ export function MediaLibrary({
       setSelected([]);
       setPage(0);
       await refresh();
+      verification.start();
+      setRemoval([]);
       if (failures.length) setError(failures.join(" · "));
       if (reconciled)
         toast.success("Already absent from Cloudinary. Library records removed: " + reconciled);
@@ -411,6 +452,18 @@ export function MediaLibrary({
     }
   }
   function controls(a: Asset) {
+    const check = status(a);
+    const missing = check?.status === "missing";
+    const restore = check?.pending
+      ? "Resume replacement"
+      : missing
+        ? "Restore image"
+        : "Replace image";
+    const canReplace =
+      scan.replacementReady &&
+      !!check &&
+      (check.pending || check.status !== "failed") &&
+      a.version > 0;
     return (
       <div className="asset-actions flex flex-wrap items-center gap-1">
         {onSelect && (
@@ -459,28 +512,50 @@ export function MediaLibrary({
             <Crop />
           </Button>
         )}
-        {assets.data?.canDelete && !onSelect && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => checkFile(a)}
-          >
-            Verify file
-          </Button>
-        )}
+        {assets.data?.canDelete &&
+          !onSelect &&
+          a.resource_type === "image" &&
+          scan.replacementReady && (
+            <Button
+              type="button"
+              variant={missing || check?.pending ? "outline" : "ghost"}
+              size={missing || check?.pending ? "sm" : "icon"}
+              disabled={busy || !canReplace}
+              title={restore}
+              aria-label={restore}
+              onClick={() =>
+                setReplacement({
+                  ...a,
+                  url: canPick(a) ? a.url : "",
+                  mode: check?.pending ? "resume" : missing ? "restore" : "replace",
+                })
+              }
+            >
+              <ImageUp />
+              {(missing || check?.pending) && restore}
+            </Button>
+          )}
         {assets.data?.canDelete && !onSelect && (
           <Button
             type="button"
             variant="ghost"
-            size="icon"
-            disabled={busy || a.inUse}
-            title={a.inUse ? "In use" : "Delete file"}
-            aria-label="Delete file"
-            onClick={() => erase([a], a.filename)}
+            size={missing && !a.inUse ? "sm" : "icon"}
+            className="asset-delete"
+            disabled={busy || !removable(a)}
+            title={
+              a.inUse
+                ? "Protected by an existing reference"
+                : !removable(a)
+                  ? "Verification required"
+                  : missing
+                    ? "Delete unused record only"
+                    : "Delete file"
+            }
+            aria-label={missing ? "Delete record" : "Delete file"}
+            onClick={() => confirmErase([a])}
           >
             <Trash2 />
+            {missing && !a.inUse && "Delete record"}
           </Button>
         )}
       </div>
@@ -495,11 +570,17 @@ export function MediaLibrary({
           "relative block shrink-0 bg-secondary " +
           (mode === "grid" ? "aspect-video w-full" : mode === "compact" ? "size-12" : "size-16")
         }
+        disabled={!!onSelect && !canPick(a)}
         onClick={() => open(a, onSelect ? "pick" : "view")}
       >
         {!canPick(a) ? (
-          <span className="block text-xs text-muted-foreground">
-            {mode === "grid" ? "Preview unavailable" : "No preview"}
+          <span className="grid justify-items-center gap-1 text-xs text-muted-foreground">
+            <ImageOff size={20} aria-hidden />
+            {status(a)?.status === "missing"
+              ? "File missing"
+              : mode === "grid"
+                ? "Preview unavailable"
+                : "No preview"}
           </span>
         ) : a.resource_type === "image" ? (
           <img
@@ -543,17 +624,14 @@ export function MediaLibrary({
           )}
           <span data-used={a.inUse}>{a.retention || (a.inUse ? "In use" : "No listed use")}</span>
         </div>
-        {checks[a.id] && (
-          <p role="status" className="mt-1 text-xs font-semibold">
-            {checks[a.id]?.status === "missing"
-              ? a.inUse
-                ? "Missing in Cloudinary. Restore the original from backup."
-                : "Missing in Cloudinary. Deletion will recheck all references."
-              : checks[a.id]?.status === "present"
-                ? "Cloudinary identity verified."
-                : "Cloudinary verification failed. Check configuration or asset identity."}
-            {checks[a.id]?.history === "unknown" && " Revision lookup unavailable."}
-          </p>
+        {!onSelect && (
+          <CloudStatus
+            check={status(a)}
+            running={scan.running}
+            inUse={a.inUse}
+            image={a.resource_type === "image"}
+            broken={!!unavailable[a.id] || !a.url}
+          />
         )}
       </div>
     );
@@ -563,7 +641,7 @@ export function MediaLibrary({
       <input
         type="checkbox"
         aria-label={a.filename + " Select"}
-        disabled={a.inUse || busy}
+        disabled={!removable(a) || busy}
         checked={selected.some((x) => x.id === a.id)}
         onChange={(e) =>
           setSelected(e.target.checked ? [...selected, a] : selected.filter((x) => x.id !== a.id))
@@ -595,7 +673,8 @@ export function MediaLibrary({
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
-        void upload(Array.from(e.dataTransfer.files));
+        if (!replacement && !removal.length && !editing && !detail && !crop)
+          void upload(Array.from(e.dataTransfer.files));
       }}
     >
       {onSelect ? (
@@ -625,7 +704,12 @@ export function MediaLibrary({
           e.target.value = "";
         }}
       />
-      {pending && !editing && (
+      {!onSelect && assets.data && (
+        <VerificationPanel scan={scan} admin={assets.data.canDelete} busy={busy} run={verifyAll}
+        locate={name=>{reset();setFilters(defaults);setType("all");setQ(name.slice(0,120));}}
+      />
+      )}
+      {pending && !editing && !removal.length && (
         <progress
           className="w-full"
           aria-label="Upload progress"
@@ -809,13 +893,16 @@ export function MediaLibrary({
             <Button
               variant="ghost"
               size="sm"
-              disabled={busy || !rows.some((a) => !a.inUse)}
-              onClick={() => setSelected(selected.length ? [] : rows.filter((a) => !a.inUse))}
+              disabled={busy || (!selected.length && !rows.some(removable))}
+              onClick={() => setSelected(selected.length ? [] : rows.filter(removable))}
             >
               {selected.length ? "Clear selection" : "Select files without listed use"}
             </Button>
             {selected.length > 0 && (
-              <Button disabled={busy} onClick={() => erase(selected)}>
+              <Button
+                disabled={busy || selected.some((a) => !removable(a))}
+                onClick={() => confirmErase(selected)}
+              >
                 {selected.length} files to delete
               </Button>
             )}
@@ -848,7 +935,7 @@ export function MediaLibrary({
                   size="sm"
                   variant="outline"
                   disabled={busy}
-                  onClick={() => erase([{ id: item.id, inUse: false }], item.name)}
+                  onClick={() => setRemoval([{ id: item.id, name: item.name, missingOnly: false }])}
                 >
                   {item.legacy ? "Verify and remove" : "Retry deletion"}
                 </Button>
@@ -1076,6 +1163,68 @@ export function MediaLibrary({
               </Button>
             </fieldset>
           )}
+        </DialogContent>
+      </Dialog>
+      {replacement && (
+        <ReplaceImageDialog
+          target={replacement}
+          onClose={() => setReplacement(null)}
+          onSave={replaceFile}
+        />
+      )}
+      <Dialog
+        open={removal.length > 0}
+        onOpenChange={(open) => {
+          if (!open && !pending) setRemoval([]);
+        }}
+      >
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>
+              {recordCount === removal.length
+                ? "Delete missing records?"
+                : "Permanently delete media?"}
+            </DialogTitle>
+          </DialogHeader>
+          <ul className="max-h-36 overflow-y-auto rounded-md bg-secondary p-3 text-sm">
+            {removal.map((item) => (
+              <li key={item.id} className="break-all">
+                {item.name} · {item.missingOnly ? "Record only" : "File and record"}
+              </li>
+            ))}
+          </ul>
+          {recordCount > 0 && (
+            <p className="text-sm">
+              Missing files will be rechecked. No original will be deleted for these records.
+            </p>
+          )}
+          {removal.length > recordCount && (
+            <p className="text-sm">
+              This will permanently remove {removal.length - recordCount} file(s) from Cloudinary
+              and the media library. This cannot be undone.
+            </p>
+          )}
+          <p className="text-sm text-muted-foreground">
+            Files used by articles, revisions or other records are protected.
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={pending}
+              onClick={() => setRemoval([])}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={busy}
+              onClick={() => void erase()}
+            >
+              {pending ? "Removing…" : "Confirm deletion"}
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
       {crop && (

@@ -53,7 +53,7 @@ const releases = readdirSync("docs/releases")
   .filter((f) => f.endsWith(".sql"))
   .sort();
 if (
-  releases.length < 12 ||
+  releases.length < 13 ||
   releases.some((name, i) => !name.startsWith(String(i + 1).padStart(2, "0") + "_"))
 )
   throw new Error("Missing or out-of-order newsroom release file.");
@@ -62,6 +62,12 @@ for (const file of releases) {
   console.log(file, "OK");
 }
 await run("Newsroom media cleanup", read("scripts/fixtures/media.sql"), true);
+await run(
+  "Image replacement and orphan recovery",
+  read("scripts/fixtures/image-replacement.sql"),
+  true,
+);
+console.log("Media references, replacement, retry and orphan checks passed.");
 await run("verification", read("scripts/fixtures/newsroom.sql"));
 await run("mail verification", read("scripts/fixtures/mail.sql"));
 console.log("Editorial workflow, delivery and consent checks passed.");

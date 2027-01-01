@@ -14,7 +14,8 @@ const api = vi.hoisted(() => ({
   updateMediaMetadata: vi.fn(),
   mediaPreview: vi.fn(),
   deleteMedia: vi.fn(),
-  inspectMedia: vi.fn(),
+  verifyMediaBatch: vi.fn(),
+  replaceMediaImage: vi.fn(),
   authorizeUpload: vi.fn(),
   finalizeUpload: vi.fn(),
 }));
@@ -38,6 +39,7 @@ beforeEach(() => {
     rows: [
       {
         id: "one",
+        version: 7,
         filename: "cover.jpg",
         format: "jpg",
         resource_type: "image",
@@ -57,6 +59,8 @@ beforeEach(() => {
     canDelete: false,
   });
   api.mediaPreview.mockResolvedValue({ url: "/preview.jpg" });
+  api.verifyMediaBatch.mockResolvedValue(scanPage("present"));
+  api.pendingMedia.mockResolvedValue([]);
 });
 afterEach(() => {
   cleanup();
@@ -66,36 +70,134 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it("rechecks a missing file in record-only mode and reports a protected reference", async () => {
+function scanPage(status: string, history = "", pending = false) {
+  return {
+    results: [{ id: "one", version: 7, status, history, reason: "", pending }],
+    total: 1,
+    next: null,
+    warning: "",
+    replacementReady: true,
+  };
+}
+async function admin() {
   const existing = await api.listMedia();
   api.listMedia.mockResolvedValue({ ...existing, canDelete: true });
-  api.pendingMedia.mockResolvedValue([]);
-  api.inspectMedia.mockResolvedValue({ status: "missing", history: "" });
+  return mount();
+}
+
+it("runs a single scan across pages, reports progress and allows a forced refresh", async () => {
+  const first = scanPage("present");
+  api.verifyMediaBatch
+    .mockResolvedValueOnce({ ...first, total: 2, next: "one" })
+    .mockResolvedValueOnce({
+      ...first,
+      total: null,
+      results: [{ ...first.results[0], id: "two", status: "failed" }],
+    });
+  await admin();
+  expect(await screen.findByText("Checking 1 of 2")).toBeVisible();
+  const button = screen.getByRole("button", { name: "Verify All Media" });
+  expect(button).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Verify file" })).toBeNull();
+  await screen.findByText("Checked 2 of 2");
+  expect(screen.getByText("1 verified")).toBeVisible();
+  expect(screen.getByText("1 failed")).toBeVisible();
+  expect(api.verifyMediaBatch.mock.calls.map((c) => c[0].data)).toEqual([
+    { after: null, force: false },
+    { after: "one", force: false },
+  ]);
+  fireEvent.click(button);
+  await waitFor(() => expect(api.verifyMediaBatch).toHaveBeenCalledTimes(3));
+  expect(api.verifyMediaBatch.mock.calls[2]?.[0].data).toEqual({ after: null, force: true });
+});
+
+it("rechecks a missing record without authorizing a provider delete, even after cancel", async () => {
+  api.verifyMediaBatch.mockResolvedValue(scanPage("missing"));
   api.deleteMedia.mockResolvedValue({ ok: false, message: "Protected by another revision." });
-  const approve = vi.spyOn(window, "confirm").mockReturnValue(true);
-  mount();
-  fireEvent.click(await screen.findByRole("button", { name: "Verify file" }));
-  await screen.findByText(/Deletion will recheck/);
-  fireEvent.click(screen.getByRole("button", { name: "Delete file" }));
+  await admin();
+  const del = await screen.findByRole("button", { name: "Delete record" });
+  fireEvent.click(del);
+  expect(screen.getByText(/No original will be deleted/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  expect(api.deleteMedia).not.toHaveBeenCalled();
+  fireEvent.click(del);
+  fireEvent.click(screen.getByRole("button", { name: "Confirm deletion" }));
   await screen.findByText(/Protected by another revision/);
-  expect(approve).toHaveBeenCalledWith(expect.stringContaining("No original will be deleted"));
-  expect(api.deleteMedia).toHaveBeenCalledWith({
-    data: { id: "one", confirmed: true, missingOnly: true },
+  expect(api.deleteMedia).toHaveBeenCalledExactlyOnceWith({
+    data: { id: "one", confirmed: true, missingOnly: true, version: 7 },
   });
 });
-it("distinguishes failed thumbnails from provider absence and retains historical references", async () => {
-  const existing = await api.listMedia();
-  api.listMedia.mockResolvedValue({ ...existing, canDelete: true });
-  api.pendingMedia.mockResolvedValue([]);
-  api.inspectMedia.mockResolvedValue({ status: "missing", history: "Revision 4 of #1005" });
-  mount();
+
+it("keeps the missing image from article #1036 protected and offers restoration", async () => {
+  api.verifyMediaBatch.mockResolvedValue(scanPage("missing", "Revision 30 of #1036"));
+  await admin();
+  expect(await screen.findByText("Revision 30 of #1036")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Delete record" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Restore image" })).toBeEnabled();
+  expect(screen.getByText("File missing")).toBeVisible();
+  expect(api.deleteMedia).not.toHaveBeenCalled();
+});
+
+it("distinguishes a broken thumbnail and a verification outage from provider absence", async () => {
+  api.verifyMediaBatch.mockResolvedValue(scanPage("failed"));
+  await admin();
   fireEvent.error(await screen.findByAltText(""));
   await screen.findByText("Preview unavailable");
-  expect(api.deleteMedia).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Verify file" }));
-  await screen.findByText("Revision 4 of #1005");
+  await screen.findByText("Verification failed");
   expect(screen.getByRole("button", { name: "Delete file" })).toBeDisabled();
-  expect(screen.getByText(/Restore the original/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Replace image" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Delete record" })).toBeNull();
+});
+it("does not expose administrative actions or force checks from editorial pickers", async () => {
+  const library = mount();
+  await screen.findByText("Verified");
+  expect(screen.queryByRole("button", { name: "Replace image" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Verify All Media" })).toBeNull();
+  library.unmount();
+  mount(vi.fn());
+  fireEvent.click(screen.getByRole("button", { name: "Choose media" }));
+  await screen.findByRole("button", { name: "Select" });
+  expect(api.verifyMediaBatch).toHaveBeenCalledOnce();
+});
+
+it("previews and confirms an in-use replacement without authorizing a new media ID", async () => {
+  const existing = await api.listMedia();
+  api.listMedia.mockResolvedValue({ ...existing, rows: [{ ...existing.rows[0], inUse: true }] });
+  const revoke = vi.fn();
+  Object.defineProperty(URL, "createObjectURL", {
+    configurable: true,
+    value: () => "blob:preview",
+  });
+  Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: revoke });
+  api.replaceMediaImage
+    .mockResolvedValueOnce({ ok: false, message: "Please retry." })
+    .mockResolvedValueOnce({ ok: true, version: 8 });
+  await admin();
+  fireEvent.click(await screen.findByRole("button", { name: "Replace image" }));
+  const dialog = await screen.findByRole("dialog");
+  const input = dialog.querySelector("input[type=file]")!;
+  const send = Array.from(dialog.querySelectorAll("button")).find(
+    (b) => b.textContent === "Replace image",
+  )!;
+  expect(send).toBeDisabled();
+  fireEvent.change(input, {
+    target: { files: [new File(["x"], "bad.svg", { type: "image/svg+xml" })] },
+  });
+  expect(await screen.findByRole("alert")).toHaveTextContent(/JPEG/);
+  fireEvent.change(input, {
+    target: { files: [new File(["image"], "new.png", { type: "image/png" })] },
+  });
+  fireEvent.load(await screen.findByAltText("New image preview"));
+  fireEvent.click(screen.getByRole("checkbox", { name: /Apply this image/ }));
+  fireEvent.click(send);
+  expect(await screen.findByText("Please retry.")).toBeVisible();
+  expect(api.replaceMediaImage.mock.calls[0]?.[0].data.get("id")).toBe("one");
+  expect(api.replaceMediaImage.mock.calls[0]?.[0].data.get("version")).toBe("7");
+  expect(api.replaceMediaImage.mock.calls[0]?.[0].data.get("mode")).toBe("replace");
+  fireEvent.click(send);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(api.authorizeUpload).not.toHaveBeenCalled();
+  expect(revoke).toHaveBeenCalledWith("blob:preview");
 });
 describe("Media tasks", () => {
   it("previews a public portrait, falls back safely, and clears only the author selection", async () => {

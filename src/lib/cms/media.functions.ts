@@ -79,7 +79,10 @@ export const authorizeUpload = createServerFn({ method: "POST" })
       folder: destination.asset_folder,
       expires_at: new Date(Date.now() + 3600000).toISOString(),
     });
-    if(error?.code==="HJ409") throw new Error("File already uploaded or being transferred. Check the library before retrying.");
+    if (error?.code === "HJ409")
+      throw new Error(
+        "File already uploaded or being transferred. Check the library before retrying.",
+      );
     if (error) throw new Error("Upload authorization could not be saved.");
     const params = {
       ...destination,
@@ -206,7 +209,7 @@ export const listMedia = createServerFn({ method: "GET" })
       rows: await Promise.all(
         rows.map(async ({ secure_url, ...asset }) => ({
           ...asset,
-          version: Number(/\/v(\d+)\//.exec(secure_url)?.[1]??0),
+          version: Number(/\/v(\d+)\//.exec(secure_url)?.[1] ?? 0),
           editable: isReviewer(role) || asset.uploaded_by === context.userId,
           url: await mediaDeliveryUrl(
             { secure_url, resource_type: asset.resource_type },
@@ -298,36 +301,48 @@ export const pendingMedia = createServerFn({ method: "GET" })
       name: row.cloudinary_public_id.split("/").pop() + "." + row.format,
     }));
   });
-export const verifyMediaBatch=createServerFn({method:"POST"})
+export const verifyMediaBatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({after:z.string().uuid().nullable(),force:z.boolean()}))
-  .handler(async ({context,data})=>{
-    const role=await requireStaff(context.supabase,context.userId,data.force);
-    setResponseHeader("Cache-Control","private, no-store");
-    return scanMedia(context.supabase,data.after,data.force,canAdminister(role));
+  .validator(z.object({ after: z.string().uuid().nullable(), force: z.boolean() }))
+  .handler(async ({ context, data }) => {
+    const role = await requireStaff(context.supabase, context.userId, data.force);
+    setResponseHeader("Cache-Control", "private, no-store");
+    return scanMedia(context.supabase, data.after, data.force, canAdminister(role));
   });
 
-export const replaceMediaImage=createServerFn({method:"POST"})
+export const replaceMediaImage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((form:FormData)=>{
-    if(!(form instanceof FormData))throw new Error("An image file is required.");
-    return z.object({
-      id:z.string().uuid(),version:z.coerce.number().int().positive().safe(),
-      mode:z.enum(["replace","restore","resume"]),confirmed:z.literal("yes"),
-      file:z.instanceof(File),
-    }).parse(Object.fromEntries(form));
+  .validator((form: FormData) => {
+    if (!(form instanceof FormData)) throw new Error("An image file is required.");
+    return z
+      .object({
+        id: z.string().uuid(),
+        version: z.coerce.number().int().positive().safe(),
+        mode: z.enum(["replace", "restore", "resume"]),
+        confirmed: z.literal("yes"),
+        file: z.instanceof(File),
+      })
+      .parse(Object.fromEntries(form));
   })
-  .handler(async({context,data})=>{
-    await requireStaff(context.supabase,context.userId,true);
-    setResponseHeader("Cache-Control","private, no-store");
-    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
-    const {replaceImage}=await import("./media-replacement.server");
-    try{
-      const version=await replaceImage(supabaseAdmin,context.userId,data);
-      return {ok:true as const,version};
-    }catch(error){
-      return {ok:false as const,message:error instanceof CleanupIssue?error.message:"Could not confirm replacement. Verify the file before trying again."};
-    }finally{forgetVerification(data.id);}
+  .handler(async ({ context, data }) => {
+    await requireStaff(context.supabase, context.userId, true);
+    setResponseHeader("Cache-Control", "private, no-store");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { replaceImage } = await import("./media-replacement.server");
+    try {
+      const version = await replaceImage(supabaseAdmin, context.userId, data);
+      return { ok: true as const, version };
+    } catch (error) {
+      return {
+        ok: false as const,
+        message:
+          error instanceof CleanupIssue
+            ? error.message
+            : "Could not confirm replacement. Verify the file before trying again.",
+      };
+    } finally {
+      forgetVerification(data.id);
+    }
   });
 
 export const deleteMedia = createServerFn({ method: "POST" })
@@ -345,7 +360,13 @@ export const deleteMedia = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     setResponseHeader("Cache-Control", "private, no-store");
     try {
-      const result = await removeFile(supabaseAdmin, context.userId, data.id, data.missingOnly,data.version);
+      const result = await removeFile(
+        supabaseAdmin,
+        context.userId,
+        data.id,
+        data.missingOnly,
+        data.version,
+      );
       forgetVerification(data.id);
       return { ok: true as const, result };
     } catch (error) {

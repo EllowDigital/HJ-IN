@@ -56,6 +56,79 @@
   border-radius: 0.75rem;
   padding: 0 1rem 0.75rem;
 }
+.media-health {
+  padding: 0.85rem 1rem;
+  margin: 0.75rem 0;
+  display: grid;
+  gap: 0.65rem;
+}
+.media-health-head,
+.media-health h2,
+.media-counts {
+  display: flex;
+  gap: 0.4rem 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.media-health-head {
+  justify-content: space-between;
+}
+.media-health h2 {
+  font-size: 0.94rem;
+  font-weight: 650;
+  gap: 0.45rem;
+}
+.media-health progress {
+  accent-color: var(--primary);
+  width: 100%;
+  height: 0.45rem;
+}
+.media-counts,
+.asset-health {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  margin-top: 0.35rem;
+  color: var(--muted-foreground);
+}
+.asset-health {
+  display: grid;
+  justify-items: start;
+  gap: 0.3rem;
+}
+.asset-health > small {
+  line-height: 1.45;
+  font-size: 0.76rem;
+}
+.media-library [data-health] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  border-radius: 0.38rem;
+  padding: 0.14rem 0.45rem;
+  font-weight: 600;
+}
+.media-library [data-health] svg {
+  flex-shrink: 0;
+}
+.media-library [data-health="present"] {
+  color: #095936;
+  background: #dcf7e9;
+}
+.media-library [data-health="missing"],
+.media-library [data-health="failed"] {
+  color: #94152b;
+  background: #ffe8ec;
+}
+.media-library .asset-actions .asset-delete:not(:disabled) {
+  color: #b41d32;
+}
+.media-library .asset-actions button {
+  max-width: 100%;
+}
+.media-library .asset-actions button[data-size="sm"] {
+  white-space: normal;
+  height: auto;
+}
 .asset-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(14rem, 15cqw, 18rem)), 1fr));
@@ -140,8 +213,8 @@
   font-weight: 600;
 }
 .asset-meta [data-used="true"] {
-  background: #e4f7ed;
-  color: #096043;
+  background: #eaf1fd;
+  color: #234671;
 }
 .asset-card .asset-actions {
   border-top: 1px solid var(--border);
@@ -211,6 +284,32 @@
     padding-inline: 0.75rem;
   }
 }
+@container library (width < 36rem) {
+  .media-health-head > button {
+    width: 100%;
+  }
+  .asset-card .asset-actions button:has(svg + *),
+  .media-library
+    .asset-actions
+    button:is(
+      [aria-label="Delete record"],
+      [aria-label="Restore image"],
+      [aria-label="Resume replacement"]
+    ) {
+    grid-column: 1/-1;
+    width: 100%;
+    padding-inline: 0.25rem;
+    white-space: normal;
+    font-size: 0.75rem;
+    height: auto;
+    min-height: 2rem;
+    line-height: 1.2;
+  }
+  .media-library table td {
+    padding-inline: 0.18rem;
+    overflow-wrap: anywhere;
+  }
+}
 @container library (width < 30rem) {
   .asset-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -244,7 +343,7 @@
     min-width: 2.5rem;
   }
 }
-@container library (width < 19rem) {
+@container library (width < 21rem) {
   .asset-grid {
     grid-template-columns: minmax(0, 1fr);
   }
