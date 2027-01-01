@@ -1,26 +1,34 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths,
-//     nitro (build-only using cloudflare as a default target), VITE_* env injection, @ path alias,
-//     React/TanStack dedupe, error logger plugins, and sandbox detection (port/host/strictPort).
-// Never set ssr.external or resolve.external: the Worker has no runtime module resolution, so
-// the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
-// hosting already compresses at the edge.
-// You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually:
+// - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths
+// - nitro (build-only, Cloudflare default target)
+// - VITE_* env injection, @ path alias
+// - React/TanStack dedupe, error logger plugins, sandbox detection (port/host/strictPort)
+//
+// Never set ssr.external or resolve.external.
+// Never add compression plugins.
+//
+// Local HTTPS is enabled through vite-plugin-mkcert.
+// Production HTTPS is managed automatically by Netlify.
+
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+
 import { defineConfig as defineLovableConfig } from "@lovable.dev/vite-tanstack-config";
 import { defineConfig, type Plugin, type PluginOption, type UserConfig } from "vite";
+
+import mkcert from "vite-plugin-mkcert";
 
 function isPlugin(plugin: PluginOption): plugin is Plugin {
   return typeof plugin === "object" && plugin !== null && "name" in plugin;
 }
 
-// Offline checkouts retain the existing Resend HTTP transport. Bundle the official
-// SDK as soon as it is installed. Never load server packages from a CDN at runtime.
+// Offline checkouts retain the existing Resend HTTP transport.
+// Bundle the official SDK as soon as it is installed.
+// Never load server packages from a CDN at runtime.
 function mailClientAlias() {
   try {
     createRequire(import.meta.url).resolve("resend");
+
     return [
       {
         find: /^\.\/mail-client\.server$/,
@@ -31,11 +39,29 @@ function mailClientAlias() {
     return [];
   }
 }
+
 const lovableConfig = defineLovableConfig({
-  nitro: { preset: "netlify" },
+  // Netlify production deployment
+  nitro: {
+    preset: "netlify",
+  },
+
   vite: {
-    resolve: { tsconfigPaths: true, alias: mailClientAlias() },
-    // Keep React and TanStack cacheable across releases. Load validation with the editor.
+    resolve: {
+      tsconfigPaths: true,
+      alias: mailClientAlias(),
+    },
+
+    // Local development HTTPS.
+    // mkcert generates and manages locally trusted certificates.
+    plugins: [mkcert()],
+
+    server: {
+      https: true,
+    },
+
+    // Keep React and TanStack cacheable across releases.
+    // Load validation with the editor.
     environments: {
       client: {
         build: {
@@ -47,7 +73,10 @@ const lovableConfig = defineLovableConfig({
                     name: "ui-runtime",
                     test: /[\\/]node_modules[\\/](react|react-dom|scheduler|@tanstack[\\/](react-router|router-core|query-core|react-query|react-store|store))[\\/]/,
                   },
-                  { name: "validation", test: /[\\/]node_modules[\\/]zod[\\/]/ },
+                  {
+                    name: "validation",
+                    test: /[\\/]node_modules[\\/]zod[\\/]/,
+                  },
                 ],
               },
             },
@@ -55,12 +84,18 @@ const lovableConfig = defineLovableConfig({
         },
       },
     },
-    css: { transformer: "postcss" },
+
+    css: {
+      transformer: "postcss",
+    },
   },
+
   tanstackStart: {
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
-    server: { entry: "server" },
+    // Redirect TanStack Start's bundled server entry
+    // to src/server.ts (our SSR error wrapper).
+    server: {
+      entry: "server",
+    },
   },
 });
 
@@ -69,6 +104,8 @@ export default defineConfig(async (environment) => {
 
   return {
     ...config,
+
+    // Remove duplicate tsconfig-paths plugin.
     plugins: (config.plugins ?? []).filter(
       (plugin) => !isPlugin(plugin) || plugin.name !== "vite-tsconfig-paths",
     ),

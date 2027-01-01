@@ -60,18 +60,21 @@ export type MediaHealth = {
   pending?: boolean;
 };
 export type InventoryItem = {
-  id:string;version:number;filename:string;pending:boolean;
-  saved:MediaHealth|null;
-  busy:boolean;
+  id: string;
+  version: number;
+  filename: string;
+  pending: boolean;
+  saved: MediaHealth | null;
+  busy: boolean;
 };
 export type MediaInventory = {
   rows: InventoryItem[];
   total: number | null;
   next: string | null;
-  shared:boolean;
-  replacementReady:boolean;
+  shared: boolean;
+  replacementReady: boolean;
 };
-export type MediaScanPage = { results:MediaHealth[]; warning:string };
+export type MediaScanPage = { results: MediaHealth[]; warning: string };
 
 // Replacements travel through the authenticated server. Keep multipart payloads
 // below the hosting platform's buffered request limit, including base64 overhead.
