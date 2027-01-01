@@ -267,6 +267,32 @@ export const stageCounts = createServerFn({ method: "GET" })
     if (error) throw new Error("Cannot load stage counts.");
     return z.record(z.string(), z.number()).parse(data);
   });
+export const systemHealth=createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).handler(async({context})=>{
+ const role=await check(context);
+ if(!hasRight(role,"system")) throw new Error("Developer access required.");
+ const db=await service();
+ const {developer}=await import("./desk.server");
+ const {mailDb,mailReady,subscriptionsReady}=await import("./mail.server");
+ const owner=await developer();
+ const at=Date.now();
+ const count={count:"exact",head:true} as const;
+ const [profile,assignment,scheduled,failures,mail,media]=await Promise.all([
+  db.from("profiles").select("is_active").eq("id",owner).maybeSingle(),
+  db.from("user_roles").select("role").eq("user_id",owner).maybeSingle(),
+  deskDb(db).from("hj_desk").select("article_id",count).eq("stage","scheduled").lte("release_at",new Date(at-3600000).toISOString()),
+  deskDb(db).from("hj_events").select("id",count).eq("kind","schedule_failed").gte("created_at",new Date(at-86400000).toISOString()),
+  mailDb(db).from("hj_deliveries").select("id",count).eq("status","failed"),
+  db.from("media_assets").select("id",count).eq("status","deleting")
+ ]);
+ if(profile.error||assignment.error) throw new Error("Unable to verify owner access.");
+ return {
+  checkedAt:new Date(at).toISOString(),
+  activeOwner:!!profile.data?.is_active && assignment.data?.role==="super_admin",
+  cloudinary:["CLOUDINARY_CLOUD_NAME","CLOUDINARY_API_KEY","CLOUDINARY_API_SECRET"].every(k=>!!process.env[k]),
+  mail:mailReady(),newsletters:subscriptionsReady(),setup:process.env["ENABLE_FIRST_ADMIN_SETUP"]==="true",
+  counts:[["Releases overdue by an hour",scheduled.count],["Scheduling errors in 24 hours",failures.count],["Failed mail deliveries",mail.count],["Pending media deletions",media.count]] as const
+ };
+});
 export const diagnostics = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator(z.object({ page: z.number().int().nonnegative().max(10000) }))

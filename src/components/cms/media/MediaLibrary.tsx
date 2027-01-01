@@ -15,6 +15,7 @@ import {
   pendingMedia,
   updateMediaMetadata,
 } from "@/lib/cms/media.functions";
+import { mediaRightsLine,readMediaRights,mediaRightsFields } from "@/lib/cms/media";
 import type { MediaChoice, UploadContext } from "@/lib/cms/media";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,6 +78,7 @@ export function MediaLibrary({
       active.current = false;
     };
   }, []);
+  const [rights,setRights]=useState(()=>readMediaRights(null));
   const [editError, setEditError] = useState("");
   const pendingRequests = useRef(new Map<string, string>());
   const authorize = useServerFn(authorizeUpload),
@@ -269,6 +271,11 @@ export function MediaLibrary({
   }
   async function saveMetadata() {
     if (!editing || pending) return;
+    const credit=mediaRightsLine(rights);
+    if(credit.length>500){
+      setEditError("Shorten the combined credit, source and copyright to 500 characters.");
+      return;
+    }
     setEditError("");
     if (
       [editing.title, editing.caption_hi, editing.alt_text_hi].some(
@@ -288,7 +295,7 @@ export function MediaLibrary({
           title: editing.title,
           alt_text_hi: editing.alt_text_hi ?? "",
           caption_hi: editing.caption_hi ?? "",
-          credit: editing.credit ?? "",
+          credit,
         },
       });
       setEditing(null);
@@ -379,6 +386,7 @@ export function MediaLibrary({
             disabled={busy}
             onClick={() => {
               setEditError("");
+              setRights(readMediaRights(a.credit));
               setEditing(a);
             }}
           >
@@ -917,14 +925,13 @@ export function MediaLibrary({
                   }
                 />
               </Label>
-              {(["title", "alt_text_hi", "caption_hi", "credit"] as const).map((k) => (
+              {(["title", "alt_text_hi", "caption_hi"] as const).map((k) => (
                 <Label className="grid gap-2" key={k}>
                   {
                     {
                       title: "Image Title",
                       alt_text_hi: "Image Alt Text",
                       caption_hi: "Image Caption",
-                      credit: "Credit",
                     }[k]
                   }
                   <Input
@@ -934,7 +941,6 @@ export function MediaLibrary({
                         title: "तस्वीर का शीर्षक लिखें",
                         caption_hi: "तस्वीर का विवरण लिखें",
                         alt_text_hi: "तस्वीर का वैकल्पिक विवरण लिखें",
-                        credit: "स्रोत लिखें",
                       }[k]
                     }
                     maxLength={k === "title" ? 300 : k === "caption_hi" ? 2000 : 500}
@@ -943,6 +949,13 @@ export function MediaLibrary({
                   />
                 </Label>
               ))}
+              <fieldset className="grid gap-3 rounded border p-3">
+               <legend className="px-1 font-semibold text-sm">Public attribution</legend>
+               {(Object.keys(mediaRightsFields) as (keyof typeof mediaRightsFields)[]).map(key=><Label className="grid gap-2" key={key}>{mediaRightsFields[key]}
+                 <Input maxLength={500} value={rights[key]} onChange={e=>setRights({...rights,[key]:e.target.value})}/>
+               </Label>)}
+               <small className={mediaRightsLine(rights).length>500?"text-destructive":"text-muted-foreground"}>Shown on published stories · {mediaRightsLine(rights).length}/500</small>
+              </fieldset>
               <Button
                 variant="outline"
                 disabled={pending}

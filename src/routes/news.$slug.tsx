@@ -327,7 +327,7 @@ function ArticlePage() {
                     className="aspect-video w-full object-cover"
                   />
                 </div>
-                <figcaption className="mt-2 text-xs text-muted-foreground">
+                <figcaption className="mt-2 text-xs text-muted-foreground whitespace-pre-line">
                   {a.imageCaption || a.imageAlt}
                   {a.imageCredit ? ` · ${a.imageCredit}` : ""}
                 </figcaption>
@@ -346,7 +346,7 @@ function ArticlePage() {
               {a.gallery.map((m) => (
                 <figure key={m.src}>
                   <img loading="lazy" src={m.src} alt={m.alt} className="w-full rounded-md" />
-                  <figcaption className="text-sm">
+                  <figcaption className="text-sm whitespace-pre-line">
                     {[m.caption, m.credit].filter(Boolean).join(" · ")}
                   </figcaption>
                 </figure>

@@ -397,6 +397,15 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         Open your assigned stories
       </Link>
     );
+  if(newsroom&&id&&stage==="scheduled")return <section className="cms-panel mx-auto max-w-2xl space-y-4 p-6">
+  <h1 className="text-xl font-bold">Scheduled for publication · #{number}</h1>
+  <p className="font-semibold">{title}</p>
+  <p>This revision is locked. To edit it, withdraw the schedule in the review desk or ask the assigned writer or a manager to do so.</p>
+  <div className="flex flex-wrap gap-2">
+   <Button asChild><Link to="/admin/desk" search={{story:id}}>Open review desk</Link></Button>
+   <Button asChild variant="outline"><Link to="/admin/articles/$id/preview" params={{id}}>Preview story</Link></Button>
+  </div>
+  </section>;
   const data = options.data;
   const authorOptions = [...picked,...(loaded.data?.credited??[]),...data.authors];
   const context = { title, number };
