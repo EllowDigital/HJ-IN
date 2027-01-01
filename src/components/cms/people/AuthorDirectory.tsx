@@ -429,7 +429,9 @@ function AuthorEditor({
                     />
                   </label>
                 ))}
-                <AuthorPhotoField name={a.name_hi} photo={photo}
+                <AuthorPhotoField
+                  name={a.name_hi}
+                  photo={photo}
                   value={a.avatar_media_id}
                   onChange={(m) => {
                     setPhoto(m?.url ?? null);

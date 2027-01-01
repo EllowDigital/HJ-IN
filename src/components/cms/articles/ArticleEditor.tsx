@@ -433,7 +433,9 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     );
   const data = options.data;
   const authorOptions = [...picked, ...(loaded.data?.credited ?? []), ...data.authors];
-  const selectedAuthor = data.authors.find((item) => item.id === (assigns || id ? author : own?.id));
+  const selectedAuthor = data.authors.find(
+    (item) => item.id === (assigns || id ? author : own?.id),
+  );
   const context = { title, number };
   const suggestedTitle = title.slice(0, 60);
   const suggestedDescription = (excerpt || summary || plain).trim().slice(0, 155);
@@ -793,7 +795,12 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                 ) : (
                   <Label className="grid gap-2">
                     Author · optional
-                    {selectedAuthor && <span className="flex items-center gap-2"><AuthorPhoto name={selectedAuthor.name_hi} photo={selectedAuthor.photo} />{selectedAuthor.name_hi}</span>}
+                    {selectedAuthor && (
+                      <span className="flex items-center gap-2">
+                        <AuthorPhoto name={selectedAuthor.name_hi} photo={selectedAuthor.photo} />
+                        {selectedAuthor.name_hi}
+                      </span>
+                    )}
                     <select
                       className="min-h-11 w-full border bg-background p-2"
                       name="author_id"

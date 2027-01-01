@@ -71,7 +71,7 @@ describe("Media tasks", () => {
     const client = new QueryClient();
     const field = (photo: string | null) => (
       <QueryClientProvider client={client}>
-        <AuthorPhotoField name="रीना" photo={photo} value={photo && "photo-id"} onChange={change}/>
+        <AuthorPhotoField name="रीना" photo={photo} value={photo && "photo-id"} onChange={change} />
       </QueryClientProvider>
     );
     const view = render(field("/portrait.jpg"));
@@ -79,11 +79,11 @@ describe("Media tasks", () => {
     expect(image).toHaveAttribute("src", "/portrait.jpg");
     fireEvent.error(image);
     expect(screen.getByText("र")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", {name:"Remove Author photo"}));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Author photo" }));
     expect(change).toHaveBeenCalledExactlyOnceWith(null);
     expect(api.deleteMedia).not.toHaveBeenCalled();
     view.rerender(field(null));
-    fireEvent.click(screen.getByRole("button", {name:"Upload or choose photo"}));
+    fireEvent.click(screen.getByRole("button", { name: "Upload or choose photo" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.querySelector("input[type=file]")?.getAttribute("accept")).not.toContain("video");
   });

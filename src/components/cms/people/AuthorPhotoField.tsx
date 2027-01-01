@@ -2,7 +2,12 @@ import { AuthorPhoto } from "@/components/news/AuthorPhoto";
 import { MediaPicker } from "../media/MediaPicker";
 import type { MediaChoice } from "@/lib/cms/media";
 
-export function AuthorPhotoField({ name, photo, value, onChange }: {
+export function AuthorPhotoField({
+  name,
+  photo,
+  value,
+  onChange,
+}: {
   name: string;
   photo: string | null;
   value: string | null;
@@ -15,7 +20,8 @@ export function AuthorPhotoField({ name, photo, value, onChange }: {
         <MediaPicker label="Author photo" portrait value={value} onChange={onChange} />
       </div>
       <p className="text-xs leading-5 text-muted-foreground">
-        This photo appears on public bylines after saving. Use a square portrait with the face centred.
+        This photo appears on public bylines after saving. Use a square portrait with the face
+        centred.
       </p>
     </div>
   );

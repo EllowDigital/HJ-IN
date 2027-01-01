@@ -180,7 +180,15 @@ export const Route = createFileRoute("/news/$slug")({
                           })),
                       }
                     : a.author
-                      ? { author: [{ "@type": "Person", name: a.author, ...(a.authorPhoto ? {image: a.authorPhoto} : {}) }] }
+                      ? {
+                          author: [
+                            {
+                              "@type": "Person",
+                              name: a.author,
+                              ...(a.authorPhoto ? { image: a.authorPhoto } : {}),
+                            },
+                          ],
+                        }
                       : {}),
                   publisher: {
                     "@type": "NewsMediaOrganization",
@@ -280,7 +288,12 @@ function ArticlePage() {
               <p className="whitespace-pre-line">{a.summary}</p>
             </aside>
           )}
-          {!names.length && a.author && <div className="mt-4 flex items-center gap-2 text-sm">{english ? "By" : "लेखक"} <AuthorPhoto name={a.author} photo={a.authorPhoto}/><strong>{a.author}</strong></div>}
+          {!names.length && a.author && (
+            <div className="mt-4 flex items-center gap-2 text-sm">
+              {english ? "By" : "लेखक"} <AuthorPhoto name={a.author} photo={a.authorPhoto} />
+              <strong>{a.author}</strong>
+            </div>
+          )}
           {!!names.length && (
             <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
               {english ? "By" : "लेखक"}

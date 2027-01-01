@@ -175,10 +175,16 @@ export const listRecords = createServerFn({ method: "GET" })
       return row;
     });
     if (data.table === "authors") {
-      const photos = await withPhotos(context.supabase, safeRows.map((row) => ({
-        avatar_media_id: typeof row["avatar_media_id"] === "string" ? row["avatar_media_id"] : null,
-      })));
-      safeRows.forEach((row, index) => { row["photo"] = photos[index]?.photo ?? null; });
+      const photos = await withPhotos(
+        context.supabase,
+        safeRows.map((row) => ({
+          avatar_media_id:
+            typeof row["avatar_media_id"] === "string" ? row["avatar_media_id"] : null,
+        })),
+      );
+      safeRows.forEach((row, index) => {
+        row["photo"] = photos[index]?.photo ?? null;
+      });
     }
     return { rows: safeRows, count: count ?? 0 };
   });
@@ -257,8 +263,15 @@ export const saveRecord = createServerFn({ method: "POST" })
     const db = context.supabase;
     if (data.table === "authors" && data.record["avatar_media_id"] != null) {
       const photoId = z.string().uuid().parse(data.record["avatar_media_id"]);
-      const image = await db.from("media_assets").select("id").eq("id",photoId).eq("resource_type","image").eq("status","ready").maybeSingle();
-      if (image.error || !image.data) throw new Error("Choose an available image from the media library.");
+      const image = await db
+        .from("media_assets")
+        .select("id")
+        .eq("id", photoId)
+        .eq("resource_type", "image")
+        .eq("status", "ready")
+        .maybeSingle();
+      if (image.error || !image.data)
+        throw new Error("Choose an available image from the media library.");
     }
     function writeRecord() {
       if (data.record["id"] !== undefined) {

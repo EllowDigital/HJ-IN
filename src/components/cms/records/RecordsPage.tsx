@@ -824,7 +824,12 @@ export function RecordsPage({
                               </button>
                             </div>
                           )}
-                          {table === "authors" && <AuthorPhoto name={label} photo={typeof row["photo"] === "string" ? row["photo"] : null} />}
+                          {table === "authors" && (
+                            <AuthorPhoto
+                              name={label}
+                              photo={typeof row["photo"] === "string" ? row["photo"] : null}
+                            />
+                          )}
                           <div className="min-w-0">
                             {table === "articles" && !inTrash ? (
                               <Link
@@ -1143,12 +1148,18 @@ export function RecordsPage({
             }}
           >
             <fieldset disabled={saveMutation.isPending} className="min-w-0 space-y-4">
-              {editable === "authors" && record && <AuthorPhotoField
-                name={String(record["name_hi"] ?? "")}
-                value={typeof record["avatar_media_id"] === "string" ? record["avatar_media_id"] : null}
-                photo={typeof record["photo"] === "string" ? record["photo"] : null}
-                onChange={(m) => setRecord({ ...record, avatar_media_id: m?.id ?? null, photo: m?.url ?? null })}
-              />}
+              {editable === "authors" && record && (
+                <AuthorPhotoField
+                  name={String(record["name_hi"] ?? "")}
+                  value={
+                    typeof record["avatar_media_id"] === "string" ? record["avatar_media_id"] : null
+                  }
+                  photo={typeof record["photo"] === "string" ? record["photo"] : null}
+                  onChange={(m) =>
+                    setRecord({ ...record, avatar_media_id: m?.id ?? null, photo: m?.url ?? null })
+                  }
+                />
+              )}
               {editable &&
                 fields[editable].map((field) => (
                   <div key={field} className="space-y-1.5">

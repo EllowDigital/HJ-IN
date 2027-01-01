@@ -109,7 +109,8 @@ export function ProfileForm({
           <div className="flex flex-wrap items-center gap-4">
             <ProfilePortrait profile={draft} />
             <MediaPicker
-              label="Profile photo" portrait
+              label="Profile photo"
+              portrait
               value={draft.avatar_media_id}
               onChange={(asset) =>
                 update({ avatar_media_id: asset?.id ?? null, photo: asset?.url ?? null })

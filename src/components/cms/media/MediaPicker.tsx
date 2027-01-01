@@ -29,7 +29,13 @@ export function MediaPicker({
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => setOpen(true)}>
           {video ? <Video /> : <ImagePlus />}
-          {portrait ? (value ? "Change photo" : "Upload or choose photo") : value ? "Change media" : "Choose media"}
+          {portrait
+            ? value
+              ? "Change photo"
+              : "Upload or choose photo"
+            : value
+              ? "Change media"
+              : "Choose media"}
         </Button>
         {value && (
           <Button
