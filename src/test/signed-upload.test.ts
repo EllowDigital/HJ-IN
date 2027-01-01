@@ -23,13 +23,13 @@ vi.mock("@tanstack/react-start", () => ({
     middleware() {
       return this;
     },
-    validator(schema: { parse: (input: unknown) => unknown }) {
+    validator(schema: { parse: (input: unknown) => unknown } | ((input: unknown) => unknown)) {
       return {
         handler:
           (run: (args: unknown) => unknown) =>
           ({ data }: { data: unknown }) =>
             run({
-              data: schema.parse(data),
+              data: typeof schema === "function" ? schema(data) : schema.parse(data),
               context: {
                 userId: "staff",
                 supabase: {
