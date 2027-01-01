@@ -53,7 +53,7 @@ const releases = readdirSync("docs/releases")
   .filter((f) => f.endsWith(".sql"))
   .sort();
 if (
-  releases.length < 11 ||
+  releases.length < 12 ||
   releases.some((name, i) => !name.startsWith(String(i + 1).padStart(2, "0") + "_"))
 )
   throw new Error("Missing or out-of-order newsroom release file.");

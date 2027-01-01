@@ -43,6 +43,24 @@ describe("Permanent media removal", () => {
     expect(init.method).toBe("DELETE");
     expect(request).toHaveBeenCalledTimes(3);
   });
+  it("reconciles an Admin API 404 without requesting a delete",async()=>{
+    request.mockResolvedValueOnce(Response.json({error:{message:"Resource not found"}},{status:404}));
+    expect(await removeFromProvider(asset)).toBe("missing");
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+  it("verifies a competing deletion and refuses an ambiguous or unauthorized response",async()=>{
+    request.mockResolvedValueOnce(Response.json(found)).mockResolvedValueOnce(new Response(null,{status:404})).mockResolvedValueOnce(new Response(null,{status:404}));
+    expect(await removeFromProvider(asset)).toBe("removed");
+    request.mockResolvedValueOnce(new Response("<html>404</html>",{status:404}));
+    await expect(removeFromProvider(asset)).rejects.toThrow();
+    request.mockResolvedValueOnce(new Response(null,{status:403}));
+    await expect(removeFromProvider(asset)).rejects.toThrow(/verification/);
+  });
+  it("will not destroy a reappearing file during a record-only cleanup",async()=>{
+    request.mockResolvedValueOnce(Response.json(found));
+    await expect(removeFromProvider(asset,true)).rejects.toThrow(/present again/);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
   it("never deletes a different version", async () => {
     request.mockResolvedValueOnce(Response.json({ ...found, version: 2 }));
     await expect(removeFromProvider(asset)).rejects.toThrow("changed");

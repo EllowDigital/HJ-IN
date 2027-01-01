@@ -127,8 +127,14 @@ begin
  if not exists(select id from public.authors where id=author) then raise exception 'Public profile unavailable';end if;
  if has_table_privilege('anon','hj_contacts','select') or has_table_privilege('anon','hj_versions','select') or has_table_privilege('authenticated','hj_mail','select') then raise exception 'Excessive read grants';end if;
  reset role;
+ perform set_config('request.jwt.claim.sub',founder::text,true);
+ set local role authenticated;
+ if private.hj_media_retention(portrait) is distinct from 'Author photo' or private.hj_media_retention(photo) is distinct from 'Newsroom revision' then raise exception 'Admin media history is incomplete';end if;
+ perform public.search_hindi_media('{"used":"false"}');
+ reset role;
  perform set_config('request.jwt.claim.sub',writer::text,true);
  set local role authenticated;
+ if private.hj_media_retention(portrait) is not null then raise exception 'Retention revealed to non-admin';end if;
  if has_table_privilege('authenticated','hj_events','select') or has_table_privilege('authenticated','hj_events','update') or has_table_privilege('service_role','hj_versions','update') or has_table_privilege('service_role','hj_events','delete') then raise exception 'History access too broad';end if;
  if exists(select from public.hj_notifications where user_id<>writer) then raise exception 'Notification crossed accounts';end if;
  if has_column_privilege('authenticated','public.articles','author_id','UPDATE') or has_column_privilege('authenticated','public.authors','slug','UPDATE') then raise exception 'Unexpected raw column grant';end if;

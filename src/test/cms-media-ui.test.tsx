@@ -13,7 +13,7 @@ const api = vi.hoisted(() => ({
   pendingMedia: vi.fn(),
   updateMediaMetadata: vi.fn(),
   mediaPreview: vi.fn(),
-  deleteMedia: vi.fn(),
+  deleteMedia: vi.fn(),inspectMedia:vi.fn(),
   authorizeUpload: vi.fn(),
   finalizeUpload: vi.fn(),
 }));
@@ -65,6 +65,20 @@ afterEach(() => {
   localStorage.clear();
 });
 
+it("distinguishes failed thumbnails from provider absence and retains historical references",async()=>{
+ const existing=await api.listMedia();
+ api.listMedia.mockResolvedValue({...existing,canDelete:true});
+ api.pendingMedia.mockResolvedValue([]);
+ api.inspectMedia.mockResolvedValue({status:"missing",history:"Revision 4 of #1005"});
+ mount();
+ fireEvent.error(await screen.findByAltText(""));
+ await screen.findByText("Preview unavailable");
+ expect(api.deleteMedia).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole("button",{name:"Verify file"}));
+ await screen.findByText("Revision 4 of #1005");
+ expect(screen.getByRole("button",{name:"Delete file"})).toBeDisabled();
+ expect(screen.getByText(/Restore the original/)).toBeVisible();
+});
 describe("Media tasks", () => {
   it("previews a public portrait, falls back safely, and clears only the author selection", async () => {
     const change = vi.fn();

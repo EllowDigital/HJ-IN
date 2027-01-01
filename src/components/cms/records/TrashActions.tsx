@@ -55,7 +55,7 @@ export function TrashActions({
             .slice(start, start + 4)
             .map((id) => removeFile({ data: { id, confirmed: true } })),
         );
-        pending += attempts.filter((r) => r.status === "rejected").length;
+        pending += attempts.filter((r) => r.status === "rejected" || r.value?.ok===false).length;
       }
       setProgress("");
       if (pending)
