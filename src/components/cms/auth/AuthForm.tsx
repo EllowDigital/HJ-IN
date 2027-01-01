@@ -12,7 +12,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/public-client";
-import { getStaffAccess } from "@/lib/cms/access.functions";
+import { getStaffAccess,requestStaffRecovery } from "@/lib/cms/access.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,6 +48,7 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
   const [cooldown, setCooldown] = useState(0);
   const navigate = useNavigate();
   const checkAccess = useServerFn(getStaffAccess);
+  const requestReset=useServerFn(requestStaffRecovery);
   useEffect(() => {
     if (mode !== "login") return;
     let active = true;
@@ -77,14 +78,14 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
     const hash = new URLSearchParams(url.hash.slice(1));
     const type = hash.get("type") ?? url.searchParams.get("type");
     let active = true;
-    const invitation = isPasswordEmailType(type);
+    let verifiedCallback=false;
     let busy = false;
     let callbackHandled = false;
     const verify = async () => {
       if (busy) return;
       busy = true;
       try {
-        if (hash.has("error") || url.searchParams.has("error")) {
+        if (hash.has("error") || hash.has("error_code")||url.searchParams.has("error")||url.searchParams.has("error_code")) {
           forgetPasswordEmail();
           throw new Error("This email link has expired or was already used. Request a new link.");
         }
@@ -93,27 +94,38 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
           callbackHandled = true;
           const result = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
           if (result.error) throw new Error(authFailureMessage(result.error));
+          verifiedCallback=true;
           rememberPasswordEmail();
         }
-        let result = await supabase.auth.getUser();
         const code = url.searchParams.get("code");
-        if (!callbackHandled && !result.data.user && code) {
+        if (!callbackHandled && code) {
           callbackHandled = true;
           const exchanged = await supabase.auth.exchangeCodeForSession(code);
           if (exchanged.error) throw new Error(authFailureMessage(exchanged.error));
-          result = await supabase.auth.getUser();
+          if(exchanged.data.redirectType==="recovery"){verifiedCallback=true;rememberPasswordEmail()}
         }
+        const result=await supabase.auth.getUser();
         if (!active) return;
         if (result.error || !result.data.user)
           throw new Error(
             "This email link is missing, expired or already used. Request a new link.",
           );
-        setNeedsCurrentPassword(!hasPasswordEmail() && !invitation);
+        // A bare type parameter and a stale browser marker cannot turn an ordinary
+        // password login into an email recovery callback.
+        let recent=verifiedCallback||hasPasswordEmail();
+        if(recent&&!verifiedCallback&&supabase.auth.getClaims){
+          const {data,error}=await supabase.auth.getClaims();
+          recent=!!data&&!error&&data.claims.sub===result.data.user.id&&!!data.claims.amr?.some(item=>["otp","recovery","invite","magiclink"].includes(item.method))&&!data.claims.amr.some(item=>item.method==="password");
+        }
+        if(!active)return;
+        setNeedsCurrentPassword(!recent);
         setRecovery(true);
         setError("");
         window.history.replaceState(window.history.state, "", url.pathname);
       } catch (failure) {
         if (active) {
+          forgetPasswordEmail();
+          window.history.replaceState(window.history.state,"",url.pathname);
           setRecovery(false);
           setError(failure instanceof Error ? failure.message : "Request a new password link.");
         }
@@ -123,7 +135,8 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
       }
     };
     const subscription = supabase.auth.onAuthStateChange((event) => {
-      if (event === "PASSWORD_RECOVERY" || (invitation && event === "SIGNED_IN")) {
+      if(event==="PASSWORD_RECOVERY"){
+        verifiedCallback=true;
         rememberPasswordEmail();
         // Auth callbacks must not await another Auth operation while its lock is held.
         setTimeout(() => {
@@ -175,11 +188,8 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
         await navigate({ to: "/admin" });
       } else if (mode === "forgot") {
         setCooldown(emailCooldownSeconds);
-        const { error: failure } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: `${window.location.origin}/admin/reset-password`,
-        });
-        if (failure) throw new Error(authFailureMessage(failure));
-        setMessage("If this staff email is registered, a password reset link will arrive shortly.");
+        await requestReset({data:{email:email.trim()}});
+        setMessage("If your staff account is active, check your inbox and spam folder. If no message arrives, try again later or contact an administrator.");
       } else {
         if (!recovery)
           throw new Error("This recovery link is missing or expired. Request a new link.");

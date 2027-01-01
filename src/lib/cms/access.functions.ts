@@ -1,3 +1,4 @@
+import {z} from "zod";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -42,3 +43,21 @@ export const getStaffAccess = createServerFn({ method: "GET" })
       role: assignment.role as StaffRole,
     };
   });
+
+export const requestStaffRecovery=createServerFn({method:"POST"})
+ .validator(z.object({email:z.string().trim().email().max(254)}).strict())
+ .handler(async({data})=>{
+   setResponseHeader("Cache-Control","private, no-store");
+   const {recoveryConfiguration,recoverySlot,sendRecovery}=await import("./recovery.server");
+   recoveryConfiguration();
+   const {publicRequestSlot}=await import("@/lib/public-submissions.server");
+   const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+   if(!await recoverySlot(supabaseAdmin,await publicRequestSlot("recovery-ip:")))throw new Error("Too many requests. Wait before trying again.");
+   // Never disclose account existence, delivery ids, credentials or provider diagnostics.
+   try{
+     await sendRecovery(supabaseAdmin,data.email);
+   }catch{
+     console.error("Staff password recovery could not be submitted to Resend.");
+   }
+   return {received:true};
+ });

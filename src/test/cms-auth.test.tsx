@@ -27,12 +27,11 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   useNavigate: () => calls.navigate,
 }));
-vi.mock("@/lib/cms/access.functions", () => ({ getStaffAccess: calls.access }));
+vi.mock("@/lib/cms/access.functions", () => ({ getStaffAccess: calls.access, requestStaffRecovery: calls.reset }));
 vi.mock("@/integrations/supabase/public-client", () => ({
   supabase: {
     auth: {
       getUser: calls.getUser,
-      resetPasswordForEmail: calls.reset,
       updateUser: calls.update,
       signInWithPassword: calls.signIn,
       signOut: calls.signOut,
@@ -131,6 +130,21 @@ describe("Supabase staff password flows", () => {
     );
     expect(hasPasswordEmail()).toBe(false);
   });
+  it("does not treat a forged recovery type as a verified callback",async()=>{
+    window.history.replaceState({}, "", "/admin/reset-password?type=recovery");
+    calls.getUser.mockResolvedValue({data:{user:{id:"staff-id"}},error:null});
+    render(<AuthForm mode="reset"/>);
+    await screen.findByLabelText("Current password");
+  });
+  it("rejects an invalid token and removes credentials from the address bar",async()=>{
+    window.history.replaceState({}, "", "/admin/reset-password?token_hash=expired&type=recovery");
+    calls.verify.mockResolvedValueOnce({error:{code:"otp_expired"}});
+    calls.getUser.mockResolvedValue({data:{user:{id:"staff-id"}},error:null});
+    render(<AuthForm mode="reset"/>);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/expired/);
+    expect(window.location.search).toBe("");
+    expect(screen.getByRole("button",{name:"Update password"})).toBeDisabled();
+  });
   it("requires current password for an ordinary signed-in password change", async () => {
     calls.getUser.mockResolvedValue({ data: { user: { id: "staff-id" } }, error: null });
     render(<AuthForm mode="reset" />);
@@ -189,9 +203,7 @@ describe("Supabase staff password flows", () => {
       );
     });
     expect(calls.reset).toHaveBeenCalledTimes(1);
-    expect(calls.reset).toHaveBeenCalledWith("staff@example.com", {
-      redirectTo: "http://localhost:3000/admin/reset-password",
-    });
+    expect(calls.reset).toHaveBeenCalledWith({data:{email:"staff@example.com"}});
     expect(screen.getByRole("button", { name: "Resend in 60s" })).toBeDisabled();
     await act(async () => {
       vi.advanceTimersByTime(60000);

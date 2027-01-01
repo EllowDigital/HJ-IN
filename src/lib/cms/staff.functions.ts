@@ -12,6 +12,7 @@ import { requireStaff } from "./staff.server";
 import { canAssignRole, canDeleteStaff } from "./permissions";
 import { authFailureMessage } from "./auth-recovery";
 import { privatePasswordDestination } from "./bootstrap";
+import {SITE_ORIGIN} from "@/lib/site-url";
 import { staffRoles, legacyRoles, optionalRights, type StaffRole } from "./permissions";
 import {
   newsroomEnabled,
@@ -191,12 +192,12 @@ export const inviteStaff = createServerFn({ method: "POST" })
     const request = getRequest();
     if (
       new URL(data.redirect).origin !== new URL(request.url).origin ||
-      new URL(data.redirect).pathname !== "/admin/reset-password"
+      data.redirect!==privatePasswordDestination(new URL(request.url).origin)
     )
       throw new Error("Invalid invitation destination.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: invited, error } = await supabaseAdmin.auth.admin.inviteUserByEmail(data.email, {
-      redirectTo: data.redirect,
+      redirectTo: privatePasswordDestination(SITE_ORIGIN),
     });
     if (error || !invited.user)
       throw new Error(
@@ -246,12 +247,17 @@ export const sendStaffPasswordReset = createServerFn({ method: "POST" })
       )
     )
       throw new Error("You cannot send a password reset for this account.");
-    const { getRequest, setResponseHeader } = await import("@tanstack/react-start/server");
-    setResponseHeader("Cache-Control", "no-store");
-    const { error } = await context.supabase.auth.resetPasswordForEmail(profile.data.email, {
-      redirectTo: privatePasswordDestination(new URL(getRequest().url).origin),
-    });
-    if (error) throw new Error(authFailureMessage(error));
+    const {setResponseHeader}=await import("@tanstack/react-start/server");
+    setResponseHeader("Cache-Control","private, no-store");
+    const {sendRecovery}=await import("./recovery.server");
+    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+    try{
+      const state=await sendRecovery(supabaseAdmin,profile.data.email,data.id);
+      if(state==="limited")throw new Error();
+      if(state!=="accepted")throw new Error();
+    }catch{
+      throw new Error("Reset mail was not accepted. Check the account and Resend configuration.");
+    }
     return { ok: true };
   });
 export const updateProfile = createServerFn({ method: "POST" })
