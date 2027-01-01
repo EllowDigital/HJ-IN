@@ -186,7 +186,7 @@ export async function scanMedia(
   const results = await Promise.all(
     group.results.map(async (item) => ({
       ...item,
-      filename:rows.find(row=>row.id===item.id)?.media_catalog?.filename??"",
+      filename: rows.find((row) => row.id === item.id)?.media_catalog?.filename ?? "",
       pending: pending.has(item.id),
       history:
         admin && item.status === "missing"

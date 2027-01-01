@@ -1,5 +1,5 @@
-import {useState} from "react";
-import type {MediaScan} from "./useMediaVerification";
+import { useState } from "react";
+import type { MediaScan } from "./useMediaVerification";
 import {
   CloudCheck,
   CircleAlert,
@@ -9,22 +9,27 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type {MediaHealth} from "@/lib/cms/media";
+import type { MediaHealth } from "@/lib/cms/media";
 
 export function VerificationPanel({
   scan,
   admin,
   busy,
-  run,locate,
+  run,
+  locate,
 }: {
-  locate:(name:string)=>void;
+  locate: (name: string) => void;
   scan: MediaScan;
   admin: boolean;
   busy: boolean;
   run: () => void;
 }) {
-  const [limit,setLimit]=useState(20);
-  const issues=scan.running?[]:Array.from(scan.results.values()).filter(item=>item.filename&&(item.pending||item.status!=="present"));
+  const [limit, setLimit] = useState(20);
+  const issues = scan.running
+    ? []
+    : Array.from(scan.results.values()).filter(
+        (item) => item.filename && (item.pending || item.status !== "present"),
+      );
   const left = Math.max(0, scan.total - scan.done);
   return (
     <section className="media-health cms-panel" aria-label="Cloudinary verification">
@@ -51,16 +56,44 @@ export function VerificationPanel({
           </Button>
         )}
       </div>
-      {!!issues.length && <details className="media-issues text-sm">
-        <summary className="cursor-pointer font-semibold">Review {issues.length} {issues.length===1?"file":"files"} needing attention</summary>
-        <ul className="mt-2 max-h-60 overflow-y-auto">
-          {issues.slice(0,limit).map(item=><li key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2">
-            <span className="min-w-0 break-all">{item.filename} · {item.pending?"Replacement pending":item.status==="missing"?"Missing":"Failed"}</span>
-            <Button type="button" variant="outline" size="sm" disabled={busy} onClick={()=>locate(item.filename!)}>Show in library</Button>
-          </li>)}
-        </ul>
-        {issues.length>limit&&<Button type="button" variant="link" onClick={()=>setLimit(limit+20)}>Show more</Button>}
-      </details>}
+      {!!issues.length && (
+        <details className="media-issues text-sm">
+          <summary className="cursor-pointer font-semibold">
+            Review {issues.length} {issues.length === 1 ? "file" : "files"} needing attention
+          </summary>
+          <ul className="mt-2 max-h-60 overflow-y-auto">
+            {issues.slice(0, limit).map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-2 border-t py-2"
+              >
+                <span className="min-w-0 break-all">
+                  {item.filename} ·{" "}
+                  {item.pending
+                    ? "Replacement pending"
+                    : item.status === "missing"
+                      ? "Missing"
+                      : "Failed"}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => locate(item.filename!)}
+                >
+                  Show in library
+                </Button>
+              </li>
+            ))}
+          </ul>
+          {issues.length > limit && (
+            <Button type="button" variant="link" onClick={() => setLimit(limit + 20)}>
+              Show more
+            </Button>
+          )}
+        </details>
+      )}
       {scan.running && (
         <progress
           aria-label="Cloudinary verification progress"

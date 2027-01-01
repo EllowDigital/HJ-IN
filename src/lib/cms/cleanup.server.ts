@@ -53,14 +53,14 @@ export function sameIdentity(asset: Identity, found: Record<string, unknown>) {
 }
 
 export async function providerResponse(
-  response: Response,
+  response: Response,allowEmpty=false,
 ): Promise<Record<string, unknown> | null> {
   if (response.status === 404) {
     const body = await response.text();
     if (
-      !body ||
+      (!body&&allowEmpty) ||
       /(?:resource|asset|image|video|public id)[^\n]*(?:not found|does not exist)|^not found[.: ]*$/i.test(
-        JSON.parse(body)?.error?.message ?? "",
+        (body?JSON.parse(body)?.error?.message:"") ?? "",
       )
     )
       return null;
@@ -73,7 +73,7 @@ export async function providerResponse(
   return found;
 }
 export async function verifyProvider(asset: Identity) {
-  const found = await providerResponse(await provider(asset).read());
+  const found = await providerResponse(await provider(asset).read(),true);
   if (!found) return "missing";
   if (!sameIdentity(asset, found))
     throw new CleanupIssue(

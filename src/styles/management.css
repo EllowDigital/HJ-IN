@@ -125,15 +125,14 @@
 .media-library .asset-actions button {
   max-width: 100%;
 }
-.media-library
-  .asset-actions
-  button:is(
-    [aria-label="Delete record"],
-    [aria-label="Restore image"],
-    [aria-label="Resume replacement"]
-  ) {
-  white-space: normal;
-  height: auto;
+.media-library .asset-actions .asset-swap,
+.media-library .asset-actions .asset-orphan {
+  white-space:normal;height:auto;padding-inline:0.5rem;gap:0.3rem;font-size:0.8rem;
+}
+.asset-card .asset-actions .asset-swap {
+  grid-column: 1/-1;
+  flex: 1 0 100%;
+  width: 100%;
 }
 .asset-grid {
   display: grid;
@@ -208,7 +207,7 @@
   font-size: 0.76rem;
   color: var(--muted-foreground);
   gap: 0.25rem 0.65rem;
-  margin-top: auto;
+  margin-top: 0;
   padding-top: 0.25rem;
 }
 .asset-meta [data-used] {
@@ -225,7 +224,23 @@
 .asset-card .asset-actions {
   border-top: 1px solid var(--border);
   justify-content: space-evenly;
-  padding: 0.3rem 0.25rem;
+  padding: 0.3rem 0.55rem 0.55rem;
+}
+.asset-card .asset-actions:has(.asset-swap){
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:0.15rem;
+}
+.asset-card .asset-actions:has(.asset-orphan){
+  grid-template-columns:repeat(3,minmax(0,1fr)) auto;
+}
+.asset-card .asset-actions button[aria-label]{
+  width:100%;
+  min-width:0;
+}
+.asset-card .asset-actions button.asset-orphan {
+  font-size:0.75rem;
+  padding-inline:0.2rem;
 }
 .asset-actions button[aria-label] {
   color: #4c5c73;
@@ -294,13 +309,8 @@
   .media-health-head > button {
     width: 100%;
   }
-  .media-library
-    .asset-actions
-    button:is(
-      [aria-label="Delete record"],
-      [aria-label="Restore image"],
-      [aria-label="Resume replacement"]
-    ) {
+  .media-library .asset-actions .asset-swap,
+  .media-library table .asset-actions .asset-orphan {
     grid-column: 1/-1;
     width: 100%;
     padding-inline: 0.25rem;
@@ -337,6 +347,14 @@
   .asset-card .asset-actions button:only-child {
     grid-column: 1/-1;
   }
+}
+@container library (21rem <= width < 30rem) {
+  .media-library .asset-card .asset-actions:has(.asset-swap){
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    padding-inline:0.35rem;
+  }
+  .media-library .asset-card .asset-actions button[aria-label] { min-width:0; }
+  .asset-card .asset-orphan span { display:none; }
 }
 @container library (23rem <= width < 30rem) {
   .asset-card .asset-actions {

@@ -58,7 +58,7 @@ function customFields(current: Record<string, unknown> | null) {
     z
       .object({ custom: z.record(z.string(), z.string()).optional() })
       .optional()
-      .parse(current?.["context"])?.custom ?? {}
+      .parse(current?.["context"]??undefined)?.custom ?? {}
   );
 }
 function replacementContext(fields: Record<string, string>, token: string) {

@@ -48,7 +48,7 @@ import { storySlug } from "@/lib/cms/slug";
 import { validateMedia } from "@/lib/cms/permissions";
 import { ImageCrop } from "./ImageCrop";
 import { CloudStatus, VerificationPanel } from "./MediaVerification";
-import {useMediaVerification} from "./useMediaVerification";
+import { useMediaVerification } from "./useMediaVerification";
 import { ReplaceImageDialog, type ImageTarget } from "./ReplaceImageDialog";
 
 type Removal = { id: string; name: string; missingOnly: boolean; version?: number };
@@ -198,7 +198,18 @@ export function MediaLibrary({
         "cms-dashboard",
         "published-news",
         "published-list",
-        ...(!onSelect?["published-authors","publication-settings","article-options","editorial-article","cms-records","directory","cms-articles","article-history"]:[]),
+        ...(!onSelect
+          ? [
+              "published-authors",
+              "publication-settings",
+              "article-options",
+              "editorial-article",
+              "cms-records",
+              "directory",
+              "cms-articles",
+              "article-history",
+            ]
+          : []),
         "story",
       ].map((key) => client.invalidateQueries({ queryKey: [key] })),
     );
@@ -425,7 +436,8 @@ export function MediaLibrary({
       if (reconciled)
         toast.success("Already absent from Cloudinary. Library records removed: " + reconciled);
       if (absent) toast.message("Already removed from the library: " + absent);
-      if (chosen.length > failures.length + reconciled + absent) toast.success("Files deleted.");
+      const deleted=chosen.length-failures.length-reconciled-absent;
+      if(deleted>0)toast.success(deleted===1?"File deleted.":deleted+" files deleted.");
     } finally {
       lock.current = false;
       setPending(false);
@@ -512,35 +524,12 @@ export function MediaLibrary({
             <Crop />
           </Button>
         )}
-        {assets.data?.canDelete &&
-          !onSelect &&
-          a.resource_type === "image" &&
-          scan.replacementReady && (
-            <Button
-              type="button"
-              variant={missing || check?.pending ? "outline" : "ghost"}
-              size={missing || check?.pending ? "sm" : "icon"}
-              disabled={busy || !canReplace}
-              title={restore}
-              aria-label={restore}
-              onClick={() =>
-                setReplacement({
-                  ...a,
-                  url: canPick(a) ? a.url : "",
-                  mode: check?.pending ? "resume" : missing ? "restore" : "replace",
-                })
-              }
-            >
-              <ImageUp />
-              {(missing || check?.pending) && restore}
-            </Button>
-          )}
         {assets.data?.canDelete && !onSelect && (
           <Button
             type="button"
             variant="ghost"
             size={missing && !a.inUse ? "sm" : "icon"}
-            className="asset-delete"
+            className={missing&&!a.inUse?"asset-delete asset-orphan":"asset-delete"}
             disabled={busy || !removable(a)}
             title={
               a.inUse
@@ -555,9 +544,31 @@ export function MediaLibrary({
             onClick={() => confirmErase([a])}
           >
             <Trash2 />
-            {missing && !a.inUse && "Delete record"}
+            {missing && !a.inUse && <span>Delete record</span>}
           </Button>
         )}
+        {assets.data?.canDelete &&
+          !onSelect &&
+          a.resource_type === "image" &&
+          scan.replacementReady && (
+            <Button
+              type="button"
+              variant="outline" size="sm" className="asset-swap"
+              disabled={busy || !canReplace}
+              title={restore}
+              aria-label={restore}
+              onClick={() =>
+                setReplacement({
+                  ...a,
+                  url: canPick(a) ? a.url : "",
+                  mode: check?.pending ? "resume" : missing ? "restore" : "replace",
+                })
+              }
+            >
+              <ImageUp />
+              {restore}
+            </Button>
+          )}
       </div>
     );
   }
@@ -586,7 +597,7 @@ export function MediaLibrary({
           <img
             loading="lazy"
             decoding="async"
-            className={mode === "grid" ? "size-full object-cover" : "size-full object-contain"}
+            className={mode === "grid" ? "absolute inset-0 size-full object-cover" : "size-full object-contain"}
             src={a.url}
             onError={() => failed(a.id)}
             alt={a.alt_text_hi ?? ""}
@@ -629,7 +640,7 @@ export function MediaLibrary({
             check={status(a)}
             running={scan.running}
             inUse={a.inUse}
-            image={a.resource_type === "image"}
+            image={!!assets.data?.canDelete && scan.replacementReady && a.resource_type === "image"}
             broken={!!unavailable[a.id] || !a.url}
           />
         )}
@@ -705,9 +716,18 @@ export function MediaLibrary({
         }}
       />
       {!onSelect && assets.data && (
-        <VerificationPanel scan={scan} admin={assets.data.canDelete} busy={busy} run={verifyAll}
-        locate={name=>{reset();setFilters(defaults);setType("all");setQ(name.slice(0,120));}}
-      />
+        <VerificationPanel
+          scan={scan}
+          admin={assets.data.canDelete}
+          busy={busy}
+          run={verifyAll}
+          locate={(name) => {
+            reset();
+            setFilters(defaults);
+            setType("all");
+            setQ(name.slice(0, 120));
+          }}
+        />
       )}
       {pending && !editing && !removal.length && (
         <progress

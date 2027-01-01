@@ -225,7 +225,7 @@ describe("administrator image replacement", () => {
       upload_preset: "hj_signed_images_v1",
       context: "author=Desk|hj_image_change=" + token,
     });
-    expect(form.signature).toMatch(/^[a-f0-9]{64}$/);
+    expect(form["signature"]).toMatch(/^[a-f0-9]{64}$/);
     expect(JSON.stringify(form)).not.toContain("test-only-secret");
     expect(rpc.mock.calls[1]?.[1]).toMatchObject({
       _action: "commit",

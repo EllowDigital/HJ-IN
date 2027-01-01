@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { WorkspaceScope } from "@/hooks/useWorkspacePreference";
 import { verifyMediaBatch } from "@/lib/cms/media.functions";
-import type { MediaHealth,MediaScanPage } from "@/lib/cms/media";
+import type { MediaHealth, MediaScanPage } from "@/lib/cms/media";
 
 const idle = {
   running: false,
