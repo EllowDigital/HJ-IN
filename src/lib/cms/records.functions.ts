@@ -1,3 +1,4 @@
+import { withPhotos } from "./profiles.server";
 import { service, act } from "./desk.server";
 import { canAdminister, isReviewer } from "./permissions";
 import { newsroomEnabled } from "./desk.server";
@@ -173,6 +174,12 @@ export const listRecords = createServerFn({ method: "GET" })
       }
       return row;
     });
+    if (data.table === "authors") {
+      const photos = await withPhotos(context.supabase, safeRows.map((row) => ({
+        avatar_media_id: typeof row["avatar_media_id"] === "string" ? row["avatar_media_id"] : null,
+      })));
+      safeRows.forEach((row, index) => { row["photo"] = photos[index]?.photo ?? null; });
+    }
     return { rows: safeRows, count: count ?? 0 };
   });
 export const listCategoryOptions = createServerFn({ method: "GET" })
@@ -211,8 +218,7 @@ const author = z.object({
   ...common,
   bio_hi: z.string().max(5000).nullable().default(null),
   designation: z.string().max(200).nullable().default(null),
-  avatar_media_id: z.string().uuid().nullable().default(null),
-  profile_id: z.string().uuid().nullable().default(null),
+  avatar_media_id: z.string().uuid().nullable().optional(),
 });
 const breaking = z.object({
   id: z
@@ -249,6 +255,11 @@ export const saveRecord = createServerFn({ method: "POST" })
     // A stale form must never recreate a deleted row. The Hindi-name trigger
     // fills name_en on inserts and the update leaves existing translations alone.
     const db = context.supabase;
+    if (data.table === "authors" && data.record["avatar_media_id"] != null) {
+      const photoId = z.string().uuid().parse(data.record["avatar_media_id"]);
+      const image = await db.from("media_assets").select("id").eq("id",photoId).eq("resource_type","image").eq("status","ready").maybeSingle();
+      if (image.error || !image.data) throw new Error("Choose an available image from the media library.");
+    }
     function writeRecord() {
       if (data.record["id"] !== undefined) {
         const schema = {

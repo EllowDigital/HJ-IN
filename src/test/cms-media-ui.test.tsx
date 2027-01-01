@@ -1,3 +1,4 @@
+import { AuthorPhotoField } from "@/components/cms/people/AuthorPhotoField";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -65,6 +66,27 @@ afterEach(() => {
 });
 
 describe("Media tasks", () => {
+  it("previews a public portrait, falls back safely, and clears only the author selection", async () => {
+    const change = vi.fn();
+    const client = new QueryClient();
+    const field = (photo: string | null) => (
+      <QueryClientProvider client={client}>
+        <AuthorPhotoField name="रीना" photo={photo} value={photo && "photo-id"} onChange={change}/>
+      </QueryClientProvider>
+    );
+    const view = render(field("/portrait.jpg"));
+    const image = view.container.querySelector("img")!;
+    expect(image).toHaveAttribute("src", "/portrait.jpg");
+    fireEvent.error(image);
+    expect(screen.getByText("र")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", {name:"Remove Author photo"}));
+    expect(change).toHaveBeenCalledExactlyOnceWith(null);
+    expect(api.deleteMedia).not.toHaveBeenCalled();
+    view.rerender(field(null));
+    fireEvent.click(screen.getByRole("button", {name:"Upload or choose photo"}));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog.querySelector("input[type=file]")?.getAttribute("accept")).not.toContain("video");
+  });
   it("adopts the legacy layout once and keeps picker and staff layouts separate", async () => {
     localStorage.setItem("hj-media-view", "compact");
     const selected = () => screen.getByRole("radio", { checked: true });

@@ -1,3 +1,5 @@
+import { AuthorPhotoField } from "../people/AuthorPhotoField";
+import { AuthorPhoto } from "@/components/news/AuthorPhoto";
 import { notifyPublicationChange } from "@/lib/public-cache";
 import { canAdminister } from "@/lib/cms/permissions";
 import { changeStories } from "@/lib/cms/records.functions";
@@ -257,6 +259,7 @@ export function RecordsPage({
     const keys: string[][] = [["cms-records", table], ["cms-dashboard"]];
     if (table !== "contact_messages") keys.push(["published-news"], ["published-list"], ["story"]);
     if (["tags", "authors", "categories"].includes(table)) keys.push(["article-options"]);
+    if (table === "authors") keys.push(["cms-media"]);
     if (table === "categories") keys.push(["cms-category-options"], ["media-options"]);
     if (table === "articles")
       keys.push(["desk"], ["cms-media"], ["article-history"], ["cms-analytics"], ["cms-cleanup"]);
@@ -305,6 +308,7 @@ export function RecordsPage({
     setError("");
     try {
       const payload = { ...record };
+      if (editable === "authors") delete payload["photo"];
       if (
         !/[ऄ-ह]/.test(String(payload[editable === "breaking_news" ? "text_hi" : "name_hi"] ?? ""))
       )
@@ -820,6 +824,7 @@ export function RecordsPage({
                               </button>
                             </div>
                           )}
+                          {table === "authors" && <AuthorPhoto name={label} photo={typeof row["photo"] === "string" ? row["photo"] : null} />}
                           <div className="min-w-0">
                             {table === "articles" && !inTrash ? (
                               <Link
@@ -1138,6 +1143,12 @@ export function RecordsPage({
             }}
           >
             <fieldset disabled={saveMutation.isPending} className="min-w-0 space-y-4">
+              {editable === "authors" && record && <AuthorPhotoField
+                name={String(record["name_hi"] ?? "")}
+                value={typeof record["avatar_media_id"] === "string" ? record["avatar_media_id"] : null}
+                photo={typeof record["photo"] === "string" ? record["photo"] : null}
+                onChange={(m) => setRecord({ ...record, avatar_media_id: m?.id ?? null, photo: m?.url ?? null })}
+              />}
               {editable &&
                 fields[editable].map((field) => (
                   <div key={field} className="space-y-1.5">

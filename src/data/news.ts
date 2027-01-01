@@ -33,6 +33,7 @@ export type Article = ArticleContent & {
   imageCaption?: string;
   imageCredit?: string;
   author: string;
+  authorPhoto?: string;
   language?: "hi" | "en";
   credits?: { name: string; slug: string; photo: string; kind: string }[];
   translation?: { slug: string; articleNumber: number; language: string };

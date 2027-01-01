@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { TableSkeleton } from "@/components/loading/Loaders";
 import { Dialog, DialogTitle, DialogContent } from "@/components/ui/dialog";
 import { CMSPageHeader } from "../workspace/WorkspaceUI";
-import { MediaPicker } from "../media/MediaPicker";
+import { AuthorPhotoField } from "./AuthorPhotoField";
+import { AuthorPhoto } from "@/components/news/AuthorPhoto";
 import { canonicalSlug } from "@/lib/share";
 import { authorContributions, directory, saveAuthor } from "@/lib/cms/people.functions";
 import { initialAuthor, profile, type AuthorForm, type DirectoryEntry } from "@/lib/cms/people";
@@ -105,18 +106,7 @@ export function AuthorDirectory() {
               }
             >
               <div className="flex items-center gap-3">
-                {p.photo ? (
-                  <img
-                    src={p.photo}
-                    loading="lazy"
-                    className="size-14 rounded-full object-cover"
-                    alt=""
-                  />
-                ) : (
-                  <span className="size-14 bg-secondary rounded-full grid place-items-center text-xl">
-                    {p.name_hi[0]}
-                  </span>
-                )}
+                <AuthorPhoto name={p.name_hi} photo={p.photo} size="size-14 text-xl" />
                 <div className="min-w-0">
                   <h2 className="font-semibold">
                     {p.name_hi}{" "}
@@ -345,7 +335,7 @@ function AuthorEditor({
           {a.id && <small className="break-all">Author ID · {a.id}</small>}
           {preview ? (
             <div className="space-y-3">
-              {photo && <img alt="" src={photo} className="size-20 rounded-full object-cover" />}
+              <AuthorPhoto name={a.name_hi} photo={photo} size="size-20 text-xl" />
               <h2 className="text-xl font-semibold">
                 {a.name_hi} · {a.name_en}
               </h2>
@@ -439,8 +429,7 @@ function AuthorEditor({
                     />
                   </label>
                 ))}
-                <MediaPicker
-                  label="Portrait"
+                <AuthorPhotoField name={a.name_hi} photo={photo}
                   value={a.avatar_media_id}
                   onChange={(m) => {
                     setPhoto(m?.url ?? null);

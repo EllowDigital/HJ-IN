@@ -7,12 +7,14 @@ import type { MediaChoice } from "@/lib/cms/media";
 export function MediaPicker({
   label,
   video = false,
+  portrait = false,
   uploadContext,
   value,
   onChange,
 }: {
   label: string;
   video?: boolean;
+  portrait?: boolean;
   uploadContext?: import("@/lib/cms/media").UploadContext;
   value: string | null;
   onChange: (asset: MediaChoice | null) => void;
@@ -27,14 +29,14 @@ export function MediaPicker({
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => setOpen(true)}>
           {video ? <Video /> : <ImagePlus />}
-          {value ? "Change media" : "Choose media"}
+          {portrait ? (value ? "Change photo" : "Upload or choose photo") : value ? "Change media" : "Choose media"}
         </Button>
         {value && (
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            title="Remove media"
+            title={portrait ? "Remove photo" : "Remove media"}
             aria-label={`Remove ${label}`}
             onClick={() => onChange(null)}
           >

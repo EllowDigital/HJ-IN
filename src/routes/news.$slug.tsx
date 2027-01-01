@@ -1,3 +1,4 @@
+import { AuthorPhoto } from "@/components/news/AuthorPhoto";
 import { publicPageHeaders } from "@/lib/public-cache";
 import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 
@@ -170,6 +171,7 @@ export const Route = createFileRoute("/news/$slug")({
                           .map((c) => ({
                             "@type": c.kind === "agency" ? "Organization" : "Person",
                             name: c.name,
+                            ...(c.photo ? { image: c.photo } : {}),
                             url: absoluteSiteUrl(
                               "/author/" +
                                 encodeURIComponent(c.slug) +
@@ -178,7 +180,7 @@ export const Route = createFileRoute("/news/$slug")({
                           })),
                       }
                     : a.author
-                      ? { author: [{ "@type": "Person", name: a.author }] }
+                      ? { author: [{ "@type": "Person", name: a.author, ...(a.authorPhoto ? {image: a.authorPhoto} : {}) }] }
                       : {}),
                   publisher: {
                     "@type": "NewsMediaOrganization",
@@ -195,22 +197,6 @@ export const Route = createFileRoute("/news/$slug")({
   component: ArticlePage,
 });
 
-function CreditPhoto({ name, photo }: { name: string; photo?: string | null }) {
-  return photo ? (
-    <img
-      alt=""
-      loading="lazy"
-      width={36}
-      height={36}
-      className="size-9 shrink-0 rounded-full object-cover"
-      src={photo}
-    />
-  ) : (
-    <span aria-hidden className="grid place-items-center rounded-full size-9 shrink-0 bg-secondary">
-      {name[0]}
-    </span>
-  );
-}
 const hindiCredits: Record<string, string> = {
   contributor: "सहयोग",
   reporting: "रिपोर्टिंग",
@@ -294,6 +280,7 @@ function ArticlePage() {
               <p className="whitespace-pre-line">{a.summary}</p>
             </aside>
           )}
+          {!names.length && a.author && <div className="mt-4 flex items-center gap-2 text-sm">{english ? "By" : "लेखक"} <AuthorPhoto name={a.author} photo={a.authorPhoto}/><strong>{a.author}</strong></div>}
           {!!names.length && (
             <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
               {english ? "By" : "लेखक"}
@@ -306,7 +293,7 @@ function ArticlePage() {
                     search={english ? { lang: "en" } : {}}
                     className="inline-flex items-center gap-2 font-semibold text-primary hover:underline"
                   >
-                    <CreditPhoto name={c.name} photo={c.photo} />
+                    <AuthorPhoto name={c.name} photo={c.photo} />
                     {c.name}
                   </Link>
                 </span>
@@ -314,7 +301,7 @@ function ArticlePage() {
             </div>
           )}
           <p className="mt-4 border-y border-border py-3 text-sm text-muted-foreground">
-            {[names.length ? "" : a.author, shortPlace(a.location)].filter(Boolean).map((part) => (
+            {[shortPlace(a.location)].filter(Boolean).map((part) => (
               <span key={part}>
                 <span className="font-semibold text-foreground">{part}</span> ·{" "}
               </span>
@@ -401,7 +388,7 @@ function ArticlePage() {
                 search={english ? { lang: "en" } : {}}
                 className="inline-flex items-center gap-2 underline"
               >
-                <CreditPhoto name={c.name} photo={c.photo} />
+                <AuthorPhoto name={c.name} photo={c.photo} />
                 {c.name}
               </Link>
             </p>

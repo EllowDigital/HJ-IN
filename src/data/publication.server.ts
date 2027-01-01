@@ -306,7 +306,7 @@ export async function readPublication(
   if (media.error) throw new Error("समाचार का मीडिया उपलब्ध नहीं है।");
   const categoriesById = new Map(categories.data.map((c) => [c.id, c]));
   const authorsById = new Map(
-    (multi
+    (filter.number
       ? await withPhotos(db, authors.data)
       : authors.data.map((x) => ({ ...x, photo: null }))
     ).map((p) => [p.id, p]),
@@ -469,6 +469,7 @@ export async function readPublication(
       imageCredit: image?.credit ?? "",
       imageAlt: a.editorial?.alt || (a.language === "hi" && image?.alt_text_hi) || a.title,
       author: localName(author) ?? "",
+      ...(author?.photo ? { authorPhoto: author.photo } : {}),
       location: a.article_locations?.length
         ? coverageSummary(
             a.article_locations.map((l) => ({

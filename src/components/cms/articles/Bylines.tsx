@@ -1,3 +1,4 @@
+import { AuthorPhoto } from "@/components/news/AuthorPhoto";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { findBylines } from "@/lib/cms/articles.functions";
@@ -73,13 +74,7 @@ export function Bylines({
             }}
           >
             <div className="flex items-center gap-2">
-              {a?.photo ? (
-                <img className="size-8 rounded-full object-cover" src={a.photo} alt="" />
-              ) : (
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary">
-                  {label(a)?.[0] ?? "?"}
-                </span>
-              )}
+              <AuthorPhoto name={label(a) ?? ""} photo={a?.photo} size="size-8" />
               <strong className="min-w-0 flex-1 break-words">
                 {label(a) ?? "Inactive author"}
               </strong>
