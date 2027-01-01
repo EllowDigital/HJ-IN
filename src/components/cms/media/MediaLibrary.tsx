@@ -136,26 +136,36 @@ export function MediaLibrary({
     staleTime: 60000,
     retry: false,
   });
-  const [unavailable,setUnavailable]=useState<Record<string,boolean>>({});
-  const [checks,setChecks]=useState<Record<string,Awaited<ReturnType<typeof inspectMedia>>>>({});
-  function failed(id:string){setUnavailable(old=>({...old,[id]:true}))}
-  async function checkFile(a:Asset){
-    if(lock.current || pending) return;
-    lock.current=true;
+  const [unavailable, setUnavailable] = useState<Record<string, boolean>>({});
+  const [checks, setChecks] = useState<Record<string, Awaited<ReturnType<typeof inspectMedia>>>>(
+    {},
+  );
+  function failed(id: string) {
+    setUnavailable((old) => ({ ...old, [id]: true }));
+  }
+  async function checkFile(a: Asset) {
+    if (lock.current || pending) return;
+    lock.current = true;
     setPending(true);
     setError("");
-    try{
-      const check=await inspect({data:{id:a.id}});
-      setChecks(old=>({...old,[a.id]:check}));
-      setUnavailable(old=>({...old,[a.id]:check.status!=="present"}));
+    try {
+      const check = await inspect({ data: { id: a.id } });
+      setChecks((old) => ({ ...old, [a.id]: check }));
+      setUnavailable((old) => ({ ...old, [a.id]: check.status !== "present" }));
       setSelected([]);
-    }catch{setError("Unable to verify this file. Check your connection and administrator access.");}
-    finally{lock.current=false;setPending(false)}
+    } catch {
+      setError("Unable to verify this file. Check your connection and administrator access.");
+    } finally {
+      lock.current = false;
+      setPending(false);
+    }
   }
-  function canPick(a:Asset){return Boolean(a.url) && !unavailable[a.id] && checks[a.id]?.status!=="missing"}
-  const rows = (assets.data?.rows ?? []).map(a=>{
-    const history=checks[a.id]?.history;
-    return history && history!=="unknown"?{...a,inUse:true,retention:history}:a;
+  function canPick(a: Asset) {
+    return Boolean(a.url) && !unavailable[a.id] && checks[a.id]?.status !== "missing";
+  }
+  const rows = (assets.data?.rows ?? []).map((a) => {
+    const history = checks[a.id]?.history;
+    return history && history !== "unknown" ? { ...a, inUse: true, retention: history } : a;
   });
   const busy = pending || assets.isPlaceholderData;
   function reset() {
@@ -341,37 +351,47 @@ export function MediaLibrary({
       )
     )
       return;
-    if(lock.current)return;
-    lock.current=true;
+    if (lock.current) return;
+    lock.current = true;
     setPending(true);
     setError("");
-    const failures:string[]=[];
-    let reconciled=0;
-    try{
-      for(const a of chosen) {
-        const label=rows.find(row=>row.id===a.id)?.filename??name??"File";
+    const failures: string[] = [];
+    let reconciled = 0;
+    try {
+      for (const a of chosen) {
+        const label = rows.find((row) => row.id === a.id)?.filename ?? name ?? "File";
         try {
-          const result=await remove({data:{id:a.id,confirmed:true,missingOnly:checks[a.id]?.status==="missing"}});
-          if(!result.ok) failures.push(label+" · "+result.message);
-          else if(result.result==="missing")reconciled++;
-        }catch{failures.push(label+" · No confirmation received. Refresh the library before trying again.")}
+          const result = await remove({
+            data: { id: a.id, confirmed: true, missingOnly: checks[a.id]?.status === "missing" },
+          });
+          if (!result.ok) failures.push(label + " · " + result.message);
+          else if (result.result === "missing") reconciled++;
+        } catch {
+          failures.push(
+            label + " · No confirmation received. Refresh the library before trying again.",
+          );
+        }
       }
       setSelected([]);
       setPage(0);
       await refresh();
-      if(failures.length)setError(failures.join(" · "));
-      if(reconciled)toast.success("Already absent from Cloudinary. Library records removed: "+reconciled);
-      if(chosen.length>failures.length+reconciled)toast.success("Files deleted.");
+      if (failures.length) setError(failures.join(" · "));
+      if (reconciled)
+        toast.success("Already absent from Cloudinary. Library records removed: " + reconciled);
+      if (chosen.length > failures.length + reconciled) toast.success("Files deleted.");
     } finally {
-      lock.current=false;
+      lock.current = false;
       setPending(false);
     }
   }
   async function open(a: Asset, action: "view" | "pick" | "crop") {
-    if (pending || lock.current || (action!=="view"&&!canPick(a))) return;
+    if (pending || lock.current || (action !== "view" && !canPick(a))) return;
     lock.current = true;
     try {
-      if(action==="view"&&!canPick(a)){setDetail(a);return}
+      if (action === "view" && !canPick(a)) {
+        setDetail(a);
+        return;
+      }
       const { url } = await preview({ data: { id: a.id } });
       if (!active.current) return;
       const asset = { ...a, url };
@@ -388,7 +408,7 @@ export function MediaLibrary({
     return (
       <div className="asset-actions flex flex-wrap items-center gap-1">
         {onSelect && (
-          <Button type="button" disabled={busy||!canPick(a)} onClick={() => open(a, "pick")}>
+          <Button type="button" disabled={busy || !canPick(a)} onClick={() => open(a, "pick")}>
             <Check />
             Select
           </Button>
@@ -427,13 +447,23 @@ export function MediaLibrary({
             size="icon"
             title="Crop or resize"
             aria-label="Crop or resize"
-            disabled={busy||!canPick(a)}
+            disabled={busy || !canPick(a)}
             onClick={() => open(a, "crop")}
           >
             <Crop />
           </Button>
         )}
-        {assets.data?.canDelete&&!onSelect&&<Button type="button" size="sm" variant="outline" disabled={busy} onClick={()=>checkFile(a)}>Verify file</Button>}
+        {assets.data?.canDelete && !onSelect && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => checkFile(a)}
+          >
+            Verify file
+          </Button>
+        )}
         {assets.data?.canDelete && !onSelect && (
           <Button
             type="button"
@@ -461,13 +491,17 @@ export function MediaLibrary({
         }
         onClick={() => open(a, onSelect ? "pick" : "view")}
       >
-        {!canPick(a)?<span className="block text-xs text-muted-foreground">{mode==="grid"?"Preview unavailable":"No preview"}</span>:a.resource_type === "image" ? (
+        {!canPick(a) ? (
+          <span className="block text-xs text-muted-foreground">
+            {mode === "grid" ? "Preview unavailable" : "No preview"}
+          </span>
+        ) : a.resource_type === "image" ? (
           <img
             loading="lazy"
             decoding="async"
             className={mode === "grid" ? "size-full object-cover" : "size-full object-contain"}
             src={a.url}
-            onError={()=>failed(a.id)}
+            onError={() => failed(a.id)}
             alt={a.alt_text_hi ?? ""}
           />
         ) : (
@@ -503,10 +537,18 @@ export function MediaLibrary({
           )}
           <span data-used={a.inUse}>{a.retention || (a.inUse ? "In use" : "No listed use")}</span>
         </div>
-        {checks[a.id] && <p role="status" className="mt-1 text-xs font-semibold">
-          {checks[a.id]?.status==="missing" ? (a.inUse?"Missing in Cloudinary. Restore the original from backup.":"Missing in Cloudinary. Deletion will recheck all references.") : checks[a.id]?.status==="present" ? "Cloudinary identity verified." : "Cloudinary verification failed. Check configuration or asset identity."}
-          {checks[a.id]?.history==="unknown" && " Revision lookup unavailable."}
-        </p>}
+        {checks[a.id] && (
+          <p role="status" className="mt-1 text-xs font-semibold">
+            {checks[a.id]?.status === "missing"
+              ? a.inUse
+                ? "Missing in Cloudinary. Restore the original from backup."
+                : "Missing in Cloudinary. Deletion will recheck all references."
+              : checks[a.id]?.status === "present"
+                ? "Cloudinary identity verified."
+                : "Cloudinary verification failed. Check configuration or asset identity."}
+            {checks[a.id]?.history === "unknown" && " Revision lookup unavailable."}
+          </p>
+        )}
       </div>
     );
   }
@@ -898,14 +940,22 @@ export function MediaLibrary({
           </DialogHeader>
           {detail && (
             <>
-              {!canPick(detail)?<p>Preview unavailable. Check the asset in the media library.</p>:detail.resource_type === "image" ? (
+              {!canPick(detail) ? (
+                <p>Preview unavailable. Check the asset in the media library.</p>
+              ) : detail.resource_type === "image" ? (
                 <img
-                  src={detail.url} onError={()=>failed(detail.id)}
+                  src={detail.url}
+                  onError={() => failed(detail.id)}
                   alt={detail.alt_text_hi ?? ""}
                   className="max-h-[50dvh] w-full object-contain"
                 />
               ) : (
-                <video src={detail.url} onError={()=>failed(detail.id)} controls className="w-full" />
+                <video
+                  src={detail.url}
+                  onError={() => failed(detail.id)}
+                  controls
+                  className="w-full"
+                />
               )}
               {summary(detail)}
               <p>

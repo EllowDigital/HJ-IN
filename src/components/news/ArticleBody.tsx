@@ -1,4 +1,4 @@
-import {PublicationImage} from "@/components/news/PublicationImage";
+import { PublicationImage } from "@/components/news/PublicationImage";
 import { Fragment, type ReactNode } from "react";
 import type { ArticleNode } from "@/lib/cms/content";
 type Node = {

@@ -22,20 +22,27 @@ function provider(asset: Identity) {
   const base = "https://api.cloudinary.com/v1_1/" + encodeURIComponent(cloud) + "/resources";
   const headers = { Authorization: "Basic " + btoa(key + ":" + secret) };
   const read = () =>
-    fetch(base + "/" + id, { headers, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(6000) });
-  return {read,base,headers,id};
+    fetch(base + "/" + id, {
+      headers,
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(6000),
+    });
+  return { read, base, headers, id };
 }
 
 // Only the authenticated Admin API can confirm absence. A CDN thumbnail error is
 // also possible for a bad transformation, credentials, or a network outage.
 export async function verifyProvider(asset: Identity) {
-  const {id,read}=provider(asset);
-  const before=await read();
+  const { id, read } = provider(asset);
+  const before = await read();
   if (before.status === 404) {
-    const body=await before.text();
-    if (!body || /not found|does not exist/i.test(JSON.parse(body)?.error?.message ?? "")) return "missing";
+    const body = await before.text();
+    if (!body || /not found|does not exist/i.test(JSON.parse(body)?.error?.message ?? ""))
+      return "missing";
   }
-  if (!before.ok) throw new CleanupIssue("Cloudinary verification failed. Check access or retry later.");
+  if (!before.ok)
+    throw new CleanupIssue("Cloudinary verification failed. Check access or retry later.");
   const found = (await before.json()) as Record<string, unknown>;
   if (
     found["asset_id"] !== id ||
@@ -46,34 +53,49 @@ export async function verifyProvider(asset: Identity) {
     typeof found["asset_folder"] !== "string" ||
     !found["asset_folder"].startsWith("HindustanJanmat/")
   )
-    throw new CleanupIssue("Provider identity changed. No file removed. Reconcile the asset ID, version and folder.");
+    throw new CleanupIssue(
+      "Provider identity changed. No file removed. Reconcile the asset ID, version and folder.",
+    );
   return "present";
 }
 
-export async function removeFromProvider(asset: Identity, missingOnly=false) {
-  if(await verifyProvider(asset)==="missing") return "missing";
-  if(missingOnly) throw new CleanupIssue("The file is present again. No Cloudinary deletion was requested.");
-  const {id,base,headers}=provider(asset);
+export async function removeFromProvider(asset: Identity, missingOnly = false) {
+  if ((await verifyProvider(asset)) === "missing") return "missing";
+  if (missingOnly)
+    throw new CleanupIssue("The file is present again. No Cloudinary deletion was requested.");
+  const { id, base, headers } = provider(asset);
   const params = new URLSearchParams({ "asset_ids[]": id, invalidate: "true" });
   const response = await fetch(base + "?" + params, {
-    method: "DELETE", redirect:"error",
+    method: "DELETE",
+    redirect: "error",
     headers,
     signal: AbortSignal.timeout(8000),
   });
-  if ((!response.ok && response.status!==404) || (await verifyProvider(asset))!=="missing")
-    throw new CleanupIssue("Cleanup incomplete. Cloudinary removal is unconfirmed. Retry under Incomplete deletions.");
+  if ((!response.ok && response.status !== 404) || (await verifyProvider(asset)) !== "missing")
+    throw new CleanupIssue(
+      "Cleanup incomplete. Cloudinary removal is unconfirmed. Retry under Incomplete deletions.",
+    );
   return "removed";
 }
 
 /** A failed provider operation stays locked and visible in the admin retry queue. */
-export async function removeFile(db: NewsClient, actor: string, id: string, missingOnly=false) {
+export async function removeFile(db: NewsClient, actor: string, id: string, missingOnly = false) {
   const { data: assetId, error } = await control(db, "hj_claim_media", { _actor: actor, _id: id });
-  if(error) {
-      if(error.code==="42501") throw new CleanupIssue("Administrator access is required. Sign in again.");
-      if(error.code==="PGRST202"||error.code==="42883") throw new CleanupIssue("The database cleanup function is unavailable. Check the newsroom controls release.");
-      throw new CleanupIssue("Could not lock the media record. Refresh the library and check permissions.");
+  if (error) {
+    if (error.code === "42501")
+      throw new CleanupIssue("Administrator access is required. Sign in again.");
+    if (error.code === "PGRST202" || error.code === "42883")
+      throw new CleanupIssue(
+        "The database cleanup function is unavailable. Check the newsroom controls release.",
+      );
+    throw new CleanupIssue(
+      "Could not lock the media record. Refresh the library and check permissions.",
+    );
   }
-  if(!assetId) throw new CleanupIssue("Protected by references in a story, revision, profile, site branding or mail attachment. Restore a missing original from backup or review its usage.");
+  if (!assetId)
+    throw new CleanupIssue(
+      "Protected by references in a story, revision, profile, site branding or mail attachment. Restore a missing original from backup or review its usage.",
+    );
   const { data: asset, error: lookup } = await db
     .from("media_assets")
     .select(
@@ -85,16 +107,19 @@ export async function removeFile(db: NewsClient, actor: string, id: string, miss
   if (lookup || !asset || asset.cloudinary_asset_id !== assetId)
     throw new Error("The media record changed.");
   try {
-    const resultAtProvider=await removeFromProvider(asset,missingOnly);
+    const resultAtProvider = await removeFromProvider(asset, missingOnly);
     const result = await control(db, "hj_finish_media", {
       _actor: actor,
       _id: id,
       _asset_id: assetId,
     });
-    if (result.error) throw new CleanupIssue("Cloudinary file absent. Database cleanup incomplete. Retry under Incomplete deletions.");
+    if (result.error)
+      throw new CleanupIssue(
+        "Cloudinary file absent. Database cleanup incomplete. Retry under Incomplete deletions.",
+      );
     return resultAtProvider;
   } catch (error) {
-    if(error instanceof CleanupIssue) throw error;
+    if (error instanceof CleanupIssue) throw error;
     console.warn("Media cleanup awaiting verification", id);
     throw new CleanupIssue("Cleanup incomplete. Retry under Incomplete deletions.");
   }

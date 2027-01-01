@@ -1,4 +1,4 @@
-import {PublicationImage} from "@/components/news/PublicationImage";
+import { PublicationImage } from "@/components/news/PublicationImage";
 import type { Article } from "@/data/news";
 
 type StoryPhoto = Pick<Article, "image" | "imageSet" | "imageAlt" | "title">;

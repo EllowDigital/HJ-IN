@@ -26,20 +26,22 @@ async function copyText(text: string) {
 export function ShareButton({
   path,
   title,
-  variant = "icon",english=false,
+  variant = "icon",
+  english = false,
   className,
 }: {
-  path: string;english?:boolean;
+  path: string;
+  english?: boolean;
   title: string;
   variant?: "icon" | "bar";
   className?: string;
 }) {
-  const label=english?"Share":"शेयर करें";
- const link=()=>absoluteSiteUrl(path);
+  const label = english ? "Share" : "शेयर करें";
+  const link = () => absoluteSiteUrl(path);
   const copy = async () => {
     const url = link();
-    if (await copyText(url)) toast.success(english?"Link copied":"लिंक कॉपी हो गया");
-    else toast.message(english?"Copy link":"लिंक कॉपी करें", { description: url });
+    if (await copyText(url)) toast.success(english ? "Link copied" : "लिंक कॉपी हो गया");
+    else toast.message(english ? "Copy link" : "लिंक कॉपी करें", { description: url });
   };
   const share = async () => {
     const url = link();
@@ -82,23 +84,25 @@ export function ShareButton({
     >
       <span className="kicker mr-1">{label}</span>
       <button type="button" className={item} onClick={() => open("whatsapp")}>
-        {english?"WhatsApp":"व्हाट्सऐप"}
+        {english ? "WhatsApp" : "व्हाट्सऐप"}
       </button>
       <button type="button" className={item} onClick={() => open("facebook")}>
-        {english?"Facebook":"फ़ेसबुक"}
+        {english ? "Facebook" : "फ़ेसबुक"}
       </button>
       <button type="button" className={item} onClick={() => open("x")}>
-        {english?"X":"एक्स"}
+        {english ? "X" : "एक्स"}
       </button>
       <button type="button" className={item} onClick={() => open("telegram")}>
-        {english?"Telegram":"टेलीग्राम"}
+        {english ? "Telegram" : "टेलीग्राम"}
       </button>
-      <button type="button" className={item} onClick={()=>open("linkedin")}>LinkedIn</button>
-<button type="button" className={item} onClick={copy}>
-        <Link2 className="h-4 w-4" aria-hidden /> {english?"Copy link":"लिंक कॉपी करें"}
+      <button type="button" className={item} onClick={() => open("linkedin")}>
+        LinkedIn
+      </button>
+      <button type="button" className={item} onClick={copy}>
+        <Link2 className="h-4 w-4" aria-hidden /> {english ? "Copy link" : "लिंक कॉपी करें"}
       </button>
       <button type="button" className={item} onClick={share}>
-        <Share2 className="h-4 w-4" aria-hidden /> {english?"More":"और विकल्प"}
+        <Share2 className="h-4 w-4" aria-hidden /> {english ? "More" : "और विकल्प"}
       </button>
     </div>
   );

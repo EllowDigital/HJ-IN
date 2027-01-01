@@ -68,7 +68,11 @@ export function HeroNews({
               {formatShortDate(lead.publishedAt, lead.language)}
             </time>
           </p>
-          <ShareButton path={articleSharePath(lead)} english={lead.language==="en"} title={lead.title} />
+          <ShareButton
+            path={articleSharePath(lead)}
+            english={lead.language === "en"}
+            title={lead.title}
+          />
         </div>
       </div>
     </article>

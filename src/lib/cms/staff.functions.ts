@@ -12,7 +12,7 @@ import { requireStaff } from "./staff.server";
 import { canAssignRole, canDeleteStaff } from "./permissions";
 import { authFailureMessage } from "./auth-recovery";
 import { privatePasswordDestination } from "./bootstrap";
-import {SITE_ORIGIN} from "@/lib/site-url";
+import { SITE_ORIGIN } from "@/lib/site-url";
 import { staffRoles, legacyRoles, optionalRights, type StaffRole } from "./permissions";
 import {
   newsroomEnabled,
@@ -192,7 +192,7 @@ export const inviteStaff = createServerFn({ method: "POST" })
     const request = getRequest();
     if (
       new URL(data.redirect).origin !== new URL(request.url).origin ||
-      data.redirect!==privatePasswordDestination(new URL(request.url).origin)
+      data.redirect !== privatePasswordDestination(new URL(request.url).origin)
     )
       throw new Error("Invalid invitation destination.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -247,14 +247,16 @@ export const sendStaffPasswordReset = createServerFn({ method: "POST" })
       )
     )
       throw new Error("You cannot send a password reset for this account.");
-    const {setResponseHeader}=await import("@tanstack/react-start/server");
-    setResponseHeader("Cache-Control","private, no-store");
-    const {sendRecovery}=await import("./recovery.server");
-    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
-    const state=await sendRecovery(supabaseAdmin,profile.data.email,data.id).catch(()=>null);
-    if(state==="limited")throw new Error("Reset request limit reached. Please wait before retrying.");
-    if(state!=="accepted") throw new Error("Reset mail was not accepted. Check the account and Resend configuration.");
-    return {ok:true};
+    const { setResponseHeader } = await import("@tanstack/react-start/server");
+    setResponseHeader("Cache-Control", "private, no-store");
+    const { sendRecovery } = await import("./recovery.server");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const state = await sendRecovery(supabaseAdmin, profile.data.email, data.id).catch(() => null);
+    if (state === "limited")
+      throw new Error("Reset request limit reached. Please wait before retrying.");
+    if (state !== "accepted")
+      throw new Error("Reset mail was not accepted. Check the account and Resend configuration.");
+    return { ok: true };
   });
 export const updateProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])

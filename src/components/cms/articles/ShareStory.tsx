@@ -4,9 +4,17 @@ import { Button } from "@/components/ui/button";
 import { articleSharePath } from "@/lib/share";
 import { absoluteSiteUrl } from "@/lib/site-url";
 
-export function ShareStory({ number,title,slug }: { number:number;title:string;slug?:string|undefined }) {
+export function ShareStory({
+  number,
+  title,
+  slug,
+}: {
+  number: number;
+  title: string;
+  slug?: string | undefined;
+}) {
   async function share() {
-    const url = absoluteSiteUrl(articleSharePath(slug?{slug,articleNumber:number}:number));
+    const url = absoluteSiteUrl(articleSharePath(slug ? { slug, articleNumber: number } : number));
     try {
       if (navigator.share) await navigator.share({ url, title });
       else {

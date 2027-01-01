@@ -153,7 +153,8 @@ export function NewsCard({
             </time>
           </p>
           <ShareButton
-            path={articleSharePath(article)} english={article.language==="en"}
+            path={articleSharePath(article)}
+            english={article.language === "en"}
             title={article.title}
             className="-my-1.5"
           />

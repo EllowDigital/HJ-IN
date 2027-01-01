@@ -12,7 +12,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/public-client";
-import { getStaffAccess,requestStaffRecovery } from "@/lib/cms/access.functions";
+import { getStaffAccess, requestStaffRecovery } from "@/lib/cms/access.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,7 +48,7 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
   const [cooldown, setCooldown] = useState(0);
   const navigate = useNavigate();
   const checkAccess = useServerFn(getStaffAccess);
-  const requestReset=useServerFn(requestStaffRecovery);
+  const requestReset = useServerFn(requestStaffRecovery);
   useEffect(() => {
     if (mode !== "login") return;
     let active = true;
@@ -78,14 +78,19 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
     const hash = new URLSearchParams(url.hash.slice(1));
     const type = hash.get("type") ?? url.searchParams.get("type");
     let active = true;
-    let verifiedCallback=false;
+    let verifiedCallback = false;
     let busy = false;
     let callbackHandled = false;
     const verify = async () => {
       if (busy) return;
       busy = true;
       try {
-        if (hash.has("error") || hash.has("error_code")||url.searchParams.has("error")||url.searchParams.has("error_code")) {
+        if (
+          hash.has("error") ||
+          hash.has("error_code") ||
+          url.searchParams.has("error") ||
+          url.searchParams.has("error_code")
+        ) {
           forgetPasswordEmail();
           throw new Error("This email link has expired or was already used. Request a new link.");
         }
@@ -94,7 +99,7 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
           callbackHandled = true;
           const result = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
           if (result.error) throw new Error(authFailureMessage(result.error));
-          verifiedCallback=true;
+          verifiedCallback = true;
           rememberPasswordEmail();
         }
         const code = url.searchParams.get("code");
@@ -104,7 +109,7 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
           if (exchanged.error) throw new Error(authFailureMessage(exchanged.error));
           rememberPasswordEmail();
         }
-        const result=await supabase.auth.getUser();
+        const result = await supabase.auth.getUser();
         if (!active) return;
         if (result.error || !result.data.user)
           throw new Error(
@@ -112,23 +117,29 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
           );
         // A bare type parameter and a stale browser marker cannot turn an ordinary
         // password login into an email recovery callback.
-        let recent=verifiedCallback||hasPasswordEmail();
-        if(recent&&!verifiedCallback&&supabase.auth.getClaims){
-          const {data,error}=await supabase.auth.getClaims();
-          const methods=data?.claims.amr?.map(item=>typeof item==="string"?item:item.method)??[];
-          recent=!!data&&!error&&data.claims.sub===result.data.user.id&&methods.some(method=>["otp","recovery","invite","magiclink"].includes(method))&&!methods.includes("password");
+        let recent = verifiedCallback || hasPasswordEmail();
+        if (recent && !verifiedCallback && supabase.auth.getClaims) {
+          const { data, error } = await supabase.auth.getClaims();
+          const methods =
+            data?.claims.amr?.map((item) => (typeof item === "string" ? item : item.method)) ?? [];
+          recent =
+            !!data &&
+            !error &&
+            data.claims.sub === result.data.user.id &&
+            methods.some((method) => ["otp", "recovery", "invite", "magiclink"].includes(method)) &&
+            !methods.includes("password");
         }
-        if(!active)return;
+        if (!active) return;
         setNeedsCurrentPassword(!recent);
         await challenge();
-        if(!active)return;
+        if (!active) return;
         setRecovery(true);
         setError("");
         window.history.replaceState(window.history.state, "", url.pathname);
       } catch (failure) {
         if (active) {
           forgetPasswordEmail();
-          window.history.replaceState(window.history.state,"",url.pathname);
+          window.history.replaceState(window.history.state, "", url.pathname);
           setRecovery(false);
           setError(failure instanceof Error ? failure.message : "Request a new password link.");
         }
@@ -138,8 +149,8 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
       }
     };
     const subscription = supabase.auth.onAuthStateChange((event) => {
-      if(event==="PASSWORD_RECOVERY"){
-        verifiedCallback=true;
+      if (event === "PASSWORD_RECOVERY") {
+        verifiedCallback = true;
         rememberPasswordEmail();
         // Auth callbacks must not await another Auth operation while its lock is held.
         setTimeout(() => {
@@ -161,17 +172,17 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
     setMessage("");
     try {
       if (factor) {
-          const { error } = await supabase.auth.mfa.challengeAndVerify({
-            factorId: factor,
-            code: otp,
-          });
-          if (error) throw new Error("Code rejected. Check your authenticator and retry.");
-          setOtp("");
-          setFactor("");
+        const { error } = await supabase.auth.mfa.challengeAndVerify({
+          factorId: factor,
+          code: otp,
+        });
+        if (error) throw new Error("Code rejected. Check your authenticator and retry.");
+        setOtp("");
+        setFactor("");
 
-          if(mode==="reset")return;
+        if (mode === "reset") return;
       }
-      if (mode==="login"){
+      if (mode === "login") {
         if (!factor) {
           const { error: failure } = await supabase.auth.signInWithPassword({
             email: email.trim(),
@@ -194,8 +205,10 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
         await navigate({ to: "/admin" });
       } else if (mode === "forgot") {
         setCooldown(emailCooldownSeconds);
-        await requestReset({data:{email:email.trim()}});
-        setMessage("If your staff account is active, check your inbox and spam folder. If no message arrives, try again later or contact an administrator.");
+        await requestReset({ data: { email: email.trim() } });
+        setMessage(
+          "If your staff account is active, check your inbox and spam folder. If no message arrives, try again later or contact an administrator.",
+        );
       } else {
         if (!recovery)
           throw new Error("This recovery link is missing or expired. Request a new link.");
@@ -261,7 +274,11 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
               variant="ghost"
               onClick={async () => {
                 await supabase.auth.signOut();
-                if(mode==="reset"){forgetPasswordEmail();setRecovery(false);await navigate({to:"/admin/login",replace:true})}
+                if (mode === "reset") {
+                  forgetPasswordEmail();
+                  setRecovery(false);
+                  await navigate({ to: "/admin/login", replace: true });
+                }
                 setFactor("");
                 setOtp("");
               }}
@@ -356,15 +373,17 @@ export function AuthForm({ mode }: { mode: "login" | "forgot" | "reset" }) {
           {pending && <LoaderCircle className="size-4 animate-spin" />}
           {pending
             ? "Please wait…"
-            : factor ? "Verify code" : mode === "login"
-              ? "Sign in"
-              : mode === "forgot"
-                ? cooldown > 0
-                  ? `Resend in ${cooldown}s`
-                  : message
-                    ? "Send another reset link"
-                    : "Send reset link"
-                : "Update password"}
+            : factor
+              ? "Verify code"
+              : mode === "login"
+                ? "Sign in"
+                : mode === "forgot"
+                  ? cooldown > 0
+                    ? `Resend in ${cooldown}s`
+                    : message
+                      ? "Send another reset link"
+                      : "Send reset link"
+                  : "Update password"}
         </Button>
       </form>
       {mode === "reset" && !checking && !recovery && (

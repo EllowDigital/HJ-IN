@@ -165,7 +165,7 @@ const assetSchema = z.object({
   original_name: z.string().nullable(),
   stories: z.array(z.object({ number: z.number(), title: z.string() })),
   inUse: z.boolean(),
-  retention:z.string().nullable().optional(),
+  retention: z.string().nullable().optional(),
 });
 export const listMedia = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -205,7 +205,10 @@ export const listMedia = createServerFn({ method: "GET" })
         rows.map(async ({ secure_url, ...asset }) => ({
           ...asset,
           editable: isReviewer(role) || asset.uploaded_by === context.userId,
-          url: await mediaDeliveryUrl({ secure_url, resource_type: asset.resource_type }, 480).catch(()=>""),
+          url: await mediaDeliveryUrl(
+            { secure_url, resource_type: asset.resource_type },
+            480,
+          ).catch(() => ""),
         })),
       ),
     };
@@ -292,32 +295,67 @@ export const pendingMedia = createServerFn({ method: "GET" })
       name: row.cloudinary_public_id.split("/").pop() + "." + row.format,
     }));
   });
-export const inspectMedia = createServerFn({ method:"POST" })
+export const inspectMedia = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({id:z.string().uuid()}))
-  .handler(async ({context,data})=>{
-    await requireStaff(context.supabase,context.userId,true);
-    setResponseHeader("Cache-Control","private, no-store");
-    const {data:asset,error}=await context.supabase.from("media_assets").select("cloudinary_asset_id,cloudinary_public_id,secure_url,version,resource_type,delivery_type").eq("id",data.id).eq("status","ready").maybeSingle();
-    if(error || !asset) throw new Error("Refresh the media library and try again.");
-    const [history,status]=await Promise.all([
-      context.supabase.from("article_revisions").select("revision,articles(article_number)").or(`snapshot->>featured_media_id.eq.${data.id},snapshot->>social_media_id.eq.${data.id},snapshot->media.cs.["${data.id}"]`).limit(1).maybeSingle(),
-      verifyProvider(asset).catch(()=>"unknown" as const),
+  .validator(z.object({ id: z.string().uuid() }))
+  .handler(async ({ context, data }) => {
+    await requireStaff(context.supabase, context.userId, true);
+    setResponseHeader("Cache-Control", "private, no-store");
+    const { data: asset, error } = await context.supabase
+      .from("media_assets")
+      .select(
+        "cloudinary_asset_id,cloudinary_public_id,secure_url,version,resource_type,delivery_type",
+      )
+      .eq("id", data.id)
+      .eq("status", "ready")
+      .maybeSingle();
+    if (error || !asset) throw new Error("Refresh the media library and try again.");
+    const [history, status] = await Promise.all([
+      context.supabase
+        .from("article_revisions")
+        .select("revision,articles(article_number)")
+        .or(
+          `snapshot->>featured_media_id.eq.${data.id},snapshot->>social_media_id.eq.${data.id},snapshot->media.cs.["${data.id}"]`,
+        )
+        .limit(1)
+        .maybeSingle(),
+      verifyProvider(asset).catch(() => "unknown" as const),
     ]);
-    return {status, history:history.error?"unknown":history.data ? "Revision "+history.data.revision+(history.data.articles?" of #"+history.data.articles.article_number:""):""};
+    return {
+      status,
+      history: history.error
+        ? "unknown"
+        : history.data
+          ? "Revision " +
+            history.data.revision +
+            (history.data.articles ? " of #" + history.data.articles.article_number : "")
+          : "",
+    };
   });
 
 export const deleteMedia = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ id: z.string().uuid(), confirmed: z.literal(true),missingOnly:z.boolean().optional() }))
+  .validator(
+    z.object({
+      id: z.string().uuid(),
+      confirmed: z.literal(true),
+      missingOnly: z.boolean().optional(),
+    }),
+  )
   .handler(async ({ context, data }) => {
     await requireStaff(context.supabase, context.userId, true);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    setResponseHeader("Cache-Control","private, no-store");
+    setResponseHeader("Cache-Control", "private, no-store");
     try {
-      const result=await removeFile(supabaseAdmin,context.userId,data.id,data.missingOnly);
-      return {ok:true as const,result};
-    } catch(error) {
-      return {ok:false as const,message:error instanceof CleanupIssue ? error.message : "Media removal could not be verified. Refresh the library and check incomplete deletions."};
+      const result = await removeFile(supabaseAdmin, context.userId, data.id, data.missingOnly);
+      return { ok: true as const, result };
+    } catch (error) {
+      return {
+        ok: false as const,
+        message:
+          error instanceof CleanupIssue
+            ? error.message
+            : "Media removal could not be verified. Refresh the library and check incomplete deletions.",
+      };
     }
   });

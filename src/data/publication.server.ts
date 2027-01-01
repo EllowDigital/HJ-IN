@@ -326,11 +326,11 @@ export async function readPublication(
       const identity = [branding?.logo_media_id, branding?.favicon_media_id].includes(asset.id);
       const isFeatured = featured.has(asset.id);
       const main = filter.number ? 1200 : identity && !isFeatured ? 240 : 780;
-      const mainUrl = await mediaDeliveryUrl(asset, main).catch(()=>{
-        console.warn("Unavailable public media identity",asset.id);
+      const mainUrl = await mediaDeliveryUrl(asset, main).catch(() => {
+        console.warn("Unavailable public media identity", asset.id);
         return "";
       });
-      if(!mainUrl)return;
+      if (!mainUrl) return;
       delivery.set(asset.id, mainUrl);
       if (!isFeatured || asset.resource_type !== "image") return;
       const widths =

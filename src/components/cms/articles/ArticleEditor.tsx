@@ -105,7 +105,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
   });
   const [title, setTitle] = useState(""),
     [subtitle, setSubtitle] = useState(""),
-    [slug, setSlug] = useState(""),[savedSlug,setSavedSlug]=useState(""),
+    [slug, setSlug] = useState(""),
+    [savedSlug, setSavedSlug] = useState(""),
     [excerpt, setExcerpt] = useState(""),
     [category, setCategory] = useState(""),
     [secondary, setSecondary] = useState<string[]>([]),
@@ -165,7 +166,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     setManual(true);
     setTitle(a.title);
     setSubtitle(a.subtitle ?? "");
-    setSlug(a.slug);setSavedSlug(a.slug);
+    setSlug(a.slug);
+    setSavedSlug(a.slug);
     setExcerpt(a.excerpt ?? "");
     setSummary((a.content as { summary?: string }).summary ?? "");
     setCategory(a.category_id);
@@ -294,7 +296,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       const result = await saveFn({ data: parsed.data });
 
       setId(result.id);
-      setNumber(result.article_number);setSavedSlug(slug);
+      setNumber(result.article_number);
+      setSavedSlug(slug);
       if (access.data?.profile?.id) {
         try {
           const key = "hj-draft-" + access.data.profile.id;
@@ -535,7 +538,9 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
               #{number} <Copy />
             </Button>
           )}
-          {status === "published" && number && <ShareStory title={title} number={number} slug={savedSlug} />}
+          {status === "published" && number && (
+            <ShareStory title={title} number={number} slug={savedSlug} />
+          )}
           <span role="status" className="text-xs text-muted-foreground">
             {saveError ? null : message || hint}
           </span>

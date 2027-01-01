@@ -14,6 +14,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:newsroom": "node scripts/test-newsroom.mjs",
+    "seo:generate": "node scripts/generate-sitemaps.mjs",
     "test:build": "node scripts/test-local-build.mjs",
     "typecheck": "tsc --noEmit",
     "test:watch": "vitest"

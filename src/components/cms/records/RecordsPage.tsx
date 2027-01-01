@@ -987,7 +987,11 @@ export function RecordsPage({
                                 </Button>
                               )}
                               {row["status"] === "published" && (
-                                <ShareStory number={Number(row["article_number"])} slug={String(row["slug"]??"")} title={String(row["published_title"]??row["title"]??label)} />
+                                <ShareStory
+                                  number={Number(row["article_number"])}
+                                  slug={String(row["slug"] ?? "")}
+                                  title={String(row["published_title"] ?? row["title"] ?? label)}
+                                />
                               )}
                             </>
                           )}

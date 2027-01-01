@@ -36,7 +36,8 @@ export function VideoCard({ article }: { article: Article }) {
         </Link>
       </h3>
       <ShareButton
-        path={articleSharePath(article)} english={article.language==="en"}
+        path={articleSharePath(article)}
+        english={article.language === "en"}
         title={c.title}
         className="mt-2 text-navy-foreground hover:bg-primary hover:text-primary-foreground"
       />

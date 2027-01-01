@@ -34,18 +34,31 @@ export const Route = createFileRoute("/")({
         { name: "description", content: summary },
         { property: "og:title", content: name },
         { property: "og:description", content: summary },
-        { property: "og:url", content: url },{property:"og:image",content:absoluteSiteUrl(pressCard)},{name:"twitter:image",content:absoluteSiteUrl(pressCard)},
+        { property: "og:url", content: url },
+        { property: "og:image", content: absoluteSiteUrl(pressCard) },
+        { name: "twitter:image", content: absoluteSiteUrl(pressCard) },
         { property: "og:locale", content: english ? "en_IN" : "hi_IN" },
       ],
-      scripts: [{
-         type:"application/ld+json",
-         children:JSON.stringify({"@context":"https://schema.org","@type":"WebSite","@id":absoluteSiteUrl("/#website"),url:absoluteSiteUrl("/"),name:publicationName,alternateName:"Hindustan Janmat",inLanguage:loaderData?.upgraded?["hi-IN","en-IN"]:["hi-IN"],publisher:{"@id":absoluteSiteUrl("/#publisher")}}),
-      },
+      scripts: [
         {
           type: "application/ld+json",
           children: JSON.stringify({
             "@context": "https://schema.org",
-            "@type":["Organization", "NewsMediaOrganization"],"@id":absoluteSiteUrl("/#publisher"),
+            "@type": "WebSite",
+            "@id": absoluteSiteUrl("/#website"),
+            url: absoluteSiteUrl("/"),
+            name: publicationName,
+            alternateName: "Hindustan Janmat",
+            inLanguage: loaderData?.upgraded ? ["hi-IN", "en-IN"] : ["hi-IN"],
+            publisher: { "@id": absoluteSiteUrl("/#publisher") },
+          }),
+        },
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": ["Organization", "NewsMediaOrganization"],
+            "@id": absoluteSiteUrl("/#publisher"),
             name: publicationName,
             alternateName: "Hindustan Janmat",
             url: absoluteSiteUrl("/"),
