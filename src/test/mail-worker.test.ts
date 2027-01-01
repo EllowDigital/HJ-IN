@@ -127,11 +127,9 @@ describe("Server mail transport using a local test double", () => {
         lang: "en",
         content: { text: "approve · #1034", story: id },
       });
-      chain.maybeSingle
-        .mockResolvedValueOnce({ data: { value: "hi" } })
-        .mockResolvedValueOnce({
-          data: { email: same ? envelope.job.recipient : "other@example.invalid" },
-        });
+      const address = same ? envelope.job.recipient : "other@example.invalid";
+      chain.maybeSingle.mockResolvedValueOnce({ data: { value: "hi" } });
+      chain.maybeSingle.mockResolvedValueOnce({ data: { email: address } });
       expect((await run()).status).toBe(200);
       if (!same) {
         expect(transport).not.toHaveBeenCalled();
