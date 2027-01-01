@@ -169,7 +169,7 @@ describe("Server mail transport using a local test double", () => {
     expect(db.rpc).not.toHaveBeenCalled();
     db.rpc.mockResolvedValue({ data: true, error: null });
     expect((await webhook(event(body))).status).toBe(204);
-    expect(db.rpc).toHaveBeenCalledWith("hj_delivery_event", {
+    expect(db.rpc).toHaveBeenCalledWith("hj_provider_event", {
       _provider: "local-receipt",
       _id: "event",
       _event: "email.bounced",

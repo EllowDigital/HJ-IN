@@ -4,7 +4,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requireStaff } from "./staff.server";
 import { deskDb, service } from "./desk.server";
-import { eligible, mailDb, mailReady, subscriptionsReady } from "./mail.server";
+import { eligible, mailDb, mailReady, subscriptionsReady, validAttachment, syncDelivery, syncRecent } from "./mail.server";
+import {sdkInstalled, domain, senders, domainStatus, providerMetrics, providerShare,providerAttachments,providerSchedule, futureDate} from "./resend.server";
 import { compose, email, campaignKinds, richMail, type Mail } from "./mail";
 import type { NewsClient } from "./control.server";
 import { publicRequestSlot } from "@/lib/public-submissions.server";
@@ -141,6 +142,13 @@ export const mailbox = createServerFn({ method: "GET" })
     z.object({
       page,
       q: z.string().max(100),
+      filters:z.object({
+        recipient:z.string().max(254),
+        kind:z.enum(["","direct","daily","weekly","breaking","custom","notification","test","confirmation","template"]),
+        status:z.enum(["","pending","sending","sent","delivered","failed","bounced","complained","skipped"]),
+        from:z.union([z.string().date(),z.literal("")]),until:z.union([z.string().date(),z.literal("")]),
+        template:z.union([uuid,z.literal("")]),
+      }).optional(),
       folder: z.enum([
         "all",
         "draft",
@@ -156,12 +164,19 @@ export const mailbox = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const client = await authorized(context);
     const db = mailDb(client);
-    const inner = ["failed", "sent"].includes(data.folder);
+    const filters=data.filters;
+    const inner = ["failed", "sent"].includes(data.folder) || !!(filters?.recipient || filters?.status);
     const columns =
       "id,subject,kind,state,send_at,updated_at,lang" +
       (inner ? ",hj_deliveries!inner(status)" : "");
     let query = db.from("hj_mail").select(columns, { count: "exact" });
-    if (inner)
+    if(filters?.kind) query=query.eq("kind",filters.kind);
+    if(filters?.recipient) query=query.ilike("hj_deliveries.recipient","%"+filters.recipient.replace(/[%_]/g,"")+"%");
+    if(filters?.status)query=query.eq("hj_deliveries.status",filters.status);
+    if(filters?.from)query=query.gte("created_at",filters.from+"T00:00:00+05:30");
+    if(filters?.until)query=query.lte("created_at",filters.until+"T23:59:59.999999+05:30");
+    if(filters?.template)query=query.eq("content->>template",filters.template);
+    if (["failed","sent"].includes(data.folder))
       query = query.in(
         "hj_deliveries.status",
         data.folder === "sent" ? ["sent", "delivered"] : ["failed", "bounced", "complained"],
@@ -194,6 +209,7 @@ export const mailbox = createServerFn({ method: "GET" })
       counts: z.record(z.string(), z.number()).parse(counts.data),
       categories: categories.data,
       ready: mailReady(),
+      provider:{key:!!process.env["RESEND_API_KEY"]?.trim(),sdk:sdkInstalled,domain,senders:Object.values(senders),webhook:!!process.env["RESEND_WEBHOOK_SECRET"]},
       marketing: subscriptionsReady(),
     };
   });
@@ -347,12 +363,12 @@ export const writeMail = createServerFn({ method: "POST" })
     if (data.attachment) {
       const asset = await client
         .from("media_assets")
-        .select("id")
+        .select("id,bytes,format")
         .eq("id", data.attachment)
         .eq("status", "ready")
         .eq("resource_type", "image")
         .single();
-      if (asset.error) throw new Error("Select a ready image.");
+      if (asset.error || !validAttachment(asset.data)) throw new Error("Select a ready JPG, PNG, WebP or AVIF image up to 5 MB.");
     }
     await eligible(client, content.articles, data.lang);
     const id = test || template ? crypto.randomUUID() : data.id;
@@ -366,6 +382,7 @@ export const writeMail = createServerFn({ method: "POST" })
       state: template ? "template" : "draft",
       updated_at: now,
       attachment: data.attachment,
+      provider_schedule: !!(sdkInstalled && data.operation==="send" && data.kind==="direct" && data.at && Date.parse(data.at)>Date.now()+120000 && Date.parse(data.at)<Date.now()+29*86400000 && !data.attachment && !content.articles.length),
     };
     const saved = await (
       data.version && !test && !template
@@ -422,6 +439,7 @@ export const mailOperation = createServerFn({ method: "POST" })
             .from("hj_mail")
             .update({ state: "archived", updated_at: now })
             .eq("id", data.id)
+            .or("provider_schedule.eq.false,send_at.lte."+now)
             .neq("state", "archived")
             .select("id")
             .single()
@@ -443,3 +461,68 @@ export const mailOperation = createServerFn({ method: "POST" })
       throw new Error("Message updated. Activity receipt unavailable. Refresh before retrying.");
     return true;
   });
+
+export const mailHealth = createServerFn({method:"GET"}).middleware([requireSupabaseAuth]).handler(async ({context})=>{
+  const db=mailDb(await authorized(context));
+  const success=await db.from("hj_deliveries").select("updated_at").in("status",["sent","delivered"]).order("updated_at",{ascending:false}).limit(1);
+  const failed=await db.from("hj_deliveries").select("error,updated_at").eq("status","failed").order("updated_at",{ascending:false}).limit(3);
+  if(success.error || failed.error)throw new Error("Mail history unavailable.");
+  const status=mailReady() && sdkInstalled ? await domainStatus().catch(()=>"Access unavailable") : "Unchecked";
+  const metrics=mailReady() && sdkInstalled ? await providerMetrics().catch(()=>null) : null;
+  return {status,metrics,last:success.data[0]?.updated_at??null,errors:failed.data};
+});
+
+export const deliveryAction = createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+  .validator(z.discriminatedUnion("action",[
+    z.object({action:z.literal("sync")}),
+    z.object({action:z.literal("refresh"),delivery:uuid}),
+    z.object({action:z.literal("attachment"),delivery:uuid}),
+    z.object({action:z.literal("share"),delivery:uuid,confirmed:z.literal(true)}),
+  ])).handler(async ({context,data})=>{
+    const client=await authorized(context);
+    const db=mailDb(client);
+    if(!mailReady()||!sdkInstalled)throw new Error("Provider tools unavailable.");
+    if(data.action==="sync")return {count:await syncRecent(client)};
+    const result=await db.from("hj_deliveries").select("*").eq("id",data.delivery).single();
+    const job=result.data;
+    if(!job?.provider_id)throw new Error("This message has no provider receipt.");
+    if(data.action==="refresh"){await syncDelivery(client,job);return {count:1};}
+    const row=await db.from("hj_mail").select("*").eq("id",job.message_id).single();
+    const message=row.data;
+    if(!message || !["sent","delivered"].includes(job.status) || !message.content.body) throw new Error("Message unavailable.");
+    if(data.action==="attachment"){
+      if(!message.attachment)throw new Error("No attachment.");
+      return {attachment:await providerAttachments(job.provider_id)};
+    }
+    // Only a self-addressed, attachment-free test of a newsletter can be shared.
+    // Never share an actual subscription URL, direct, account or editorial mail.
+    if(message.actor!==context.userId || message.kind!=="test" || message.attachment ||
+       !campaignKinds.includes(message.content.layout??"") || message.content.to?.length!==1 || message.content.cc.length || message.content.bcc.length ||
+       message.content.to[0]!==job.recipient)throw new Error("Only your own newsletter test can be shared.");
+    const audit=await deskDb(client).from("hj_events").insert({actor:context.userId,kind:"mail_share_requested",details:{id:message.id}});
+    if(audit.error)throw new Error("Sharing unavailable.");
+    return {url:await providerShare(job.provider_id)};
+  });
+
+export const scheduleMail = createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
+ .validator(z.object({id:uuid,version:z.string().datetime({offset:true}),at:z.string().datetime().nullable()}))
+ .handler(async ({context,data})=>{
+   const client=await authorized(context);
+   const db=mailDb(client);
+   const row=await db.from("hj_mail").select("provider_schedule,state,send_at,updated_at").eq("id",data.id).eq("updated_at",data.version).eq("state","queued").gt("send_at",new Date().toISOString()).single();
+   if(row.error)throw new Error("Schedule changed or processing has begun.");
+   if(data.at && Date.parse(data.at)<=Date.now())throw new Error("Choose a future time.");
+   let provider:string|null=null;
+   if(row.data.provider_schedule){
+     const task=await db.from("hj_deliveries").select("provider_id,provider_state,status").eq("message_id",data.id).single();
+     if(!task.data?.provider_id||task.data.provider_state!=="scheduled"||task.data.status!=="pending")throw new Error("Wait for provider confirmation, then refresh.");
+     provider=task.data.provider_id;
+     if(data.at)futureDate(data.at);
+     const audit=await deskDb(client).from("hj_events").insert({actor:context.userId,kind:"mail_schedule_requested",details:{id:data.id,at:data.at}});
+     if(audit.error)throw new Error("Could not record schedule change.");
+     await providerSchedule(provider,data.at);
+   }
+   const saved=await client.rpc("hj_change_schedule" as never,{_actor:context.userId,_id:data.id,_version:data.version,_at:data.at,_provider:provider} as never);
+   if(saved.error)throw new Error(provider?"Provider updated. Reconcile this schedule before retrying.":"Refresh the schedule. Processing may have started.");
+   return true;
+ });

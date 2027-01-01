@@ -1,3 +1,5 @@
+import { emailLayout, escapeText } from "../../../supabase/functions/_shared/email-layout";
+export { escapeText };
 import { z } from "zod";
 import { absoluteSiteUrl } from "@/lib/site-url";
 export const email = z.string().trim().toLowerCase().max(254).email();
@@ -45,6 +47,7 @@ export type Mail = {
   lang: "hi" | "en";
   subject: string;
   content: MailContent;
+  provider_schedule?: boolean;
   state: string;
   send_at: string | null;
   updated_at: string;
@@ -62,6 +65,8 @@ export type Delivery = {
   updated_at: string;
   available_at: string;
   provider_id: string | null;
+  provider_state?:string|null;
+  last_checked_at?:string|null;
   started_at: string | null;
 };
 export type Subscriber = {
@@ -85,21 +90,13 @@ export function addresses(s: string) {
     ),
   ];
 }
-export function escapeText(s: string) {
-  return s
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
 export function variable(text: string, recipient: string) {
   return text
     .replaceAll("{{email}}", () => recipient)
     .replaceAll("{{publication}}", "Hindustan Janmat");
 }
 // Only known rich-text nodes are rendered. No raw HTML, style or arbitrary image URLs.
-export function richMail(value: string, recipient: string) {
+export function richMail(value: string, recipient: string, plain = false) {
   const tree: unknown = JSON.parse(value);
   let count = 0;
   function walk(raw: unknown, depth: number): string {
@@ -112,7 +109,7 @@ export function richMail(value: string, recipient: string) {
       marks?: { type: string; attrs?: { href?: string } }[];
     };
     if (node.type === "text" && typeof node.text === "string") {
-      let text = escapeText(variable(node.text, recipient));
+      let text = plain ? variable(node.text,recipient) : escapeText(variable(node.text, recipient));
       for (const mark of node.marks ?? []) {
         const tag = (
           { bold: "strong", italic: "em", underline: "u", strike: "s", code: "code" } as Record<
@@ -120,15 +117,15 @@ export function richMail(value: string, recipient: string) {
             string
           >
         )[mark.type];
-        if (tag && typeof tag === "string") text = "<" + tag + ">" + text + "</" + tag + ">";
+        if (tag && typeof tag === "string") text = plain ? text : "<" + tag + ">" + text + "</" + tag + ">";
         else if (mark.type === "link" && mark.attrs?.href?.startsWith("https://"))
-          text = '<a href="' + escapeText(new URL(mark.attrs.href).href) + '">' + text + "</a>";
+          text = plain ? text + " (" + new URL(mark.attrs.href).href + ")" : '<a href="' + escapeText(new URL(mark.attrs.href).href) + '">' + text + "</a>";
         else throw new Error("Use only HTTPS links and supported formatting.");
       }
       return text;
     }
-    if (node.type === "hardBreak") return "<br>";
-    if (node.type === "horizontalRule") return "<hr>";
+    if (node.type === "hardBreak") return plain ? "\n" : "<br>";
+    if (node.type === "horizontalRule") return plain ? "\n" : "<hr>";
     const tag = (
       {
         paragraph: "p",
@@ -142,6 +139,7 @@ export function richMail(value: string, recipient: string) {
       } as Record<string, string>
     )[node.type ?? ""];
     if (typeof tag !== "string") throw new Error("Unsupported formatting.");
+    if (plain) return (node.content ?? []).map((n) => walk(n, depth + 1)).join("") + "\n";
     return (
       "<" +
       tag +
@@ -155,6 +153,17 @@ export function richMail(value: string, recipient: string) {
   return walk(tree, 0);
 }
 const alertTitles: Record<string, [string, string]> = {
+  schedule_failed:["Scheduled publication failed","तय समय पर प्रकाशन विफल हुआ"],
+  restore_trash:["Article restored","लेख वापस लाया गया"],
+  suspension: ["Staff access suspended","स्टाफ खाता निलंबित किया गया"],
+  restoration: ["Access restored","खाता बहाल हुआ"],
+  profile: ["Profile updated","प्रोफ़ाइल बदली गई"],
+  author: ["Author profile updated","लेखक की प्रोफ़ाइल बदली गई"],
+  contact: ["New reader enquiry","पाठक का नया संदेश"],
+  resubmit: ["Story resubmitted","लेख दोबारा जमा हुआ"],
+  correction: ["Correction published","सुधार प्रकाशित हुआ"],
+  deadline: ["Reporting deadline approaching","रिपोर्ट जमा करने का समय नज़दीक है"],
+  trash: ["Article moved to trash","लेख ट्रैश में भेजा गया"],
   role: ["Role changed", "भूमिका बदली गई"],
   permission: ["Permission changed", "अनुमति बदली गई"],
   activation: ["Staff access activated", "स्टाफ खाता सक्रिय हुआ"],
@@ -200,65 +209,59 @@ export function confirmationText(lang: "hi" | "en") {
     ? "यदि आपने अनुरोध नहीं किया है तो इस ईमेल को अनदेखा करें।"
     : "If you did not request this subscription, ignore this email.";
 }
-export function renderMail(input: {
+export function renderMessage(input: {
+  name?: string | undefined;
+  label?: string | undefined;
   lang: "hi" | "en";
   subject: string;
   recipient: string;
   body?: string;
   signature?: string;
   stories?: PickStory[];
-  action?: string;
+  action?: string | undefined;
   unsubscribe?: string;
   text?: string;
   confirm?: boolean;
   preview?: boolean;
 }) {
-  const hi = input.lang === "hi",
-    title = escapeText(variable(input.subject, input.recipient));
-  const stories =
-    input.stories
-      ?.map(
-        (a) =>
-          '<p style="border-top:1px solid #ddd;padding-top:14px"><a style="font-weight:bold;color:#ae1127" href="' +
-          absoluteSiteUrl("/n/" + a.article_number) +
-          '">' +
-          escapeText(a.title) +
-          "</a></p>",
-      )
-      .join("") ?? "";
-  return (
-    '<!doctype html><html lang="' +
-    input.lang +
-    '"><meta name="viewport" content="width=device-width, initial-scale=1"><body style="background:#f2f4f7;margin:0;padding:14px;font-family:Arial,sans-serif;line-height:1.65;color:#162436"><div style="margin:auto;max-width:620px;border-top:4px solid #bb182d;background:white;padding:24px;overflow-wrap:anywhere"><a href="' +
-    absoluteSiteUrl("/") +
-    '" style="color:#b6152a;text-decoration:none;font-size:24px;font-weight:bold"><img src="' +
-    (input.preview ? "/apple-touch-icon.png" : absoluteSiteUrl("/apple-touch-icon.png")) +
-    '" alt="" width="40" height="40" style="vertical-align:middle"> ' +
-    (hi ? "हिन्दुस्तान जनमत" : "Hindustan Janmat") +
-    '</a><h1 style="font-size:23px;line-height:1.4">' +
-    title +
-    "</h1>" +
-    (input.body
-      ? richMail(input.body, input.recipient)
-      : '<p style="white-space:pre-line">' + escapeText(input.text ?? "") + "</p>") +
-    stories +
-    (input.action
-      ? '<p><a style="background:#b4172b;color:white;display:inline-block;padding:10px 16px;border-radius:5px" href="' +
-        escapeText(input.action) +
-        '">' +
-        (input.confirm ? (hi ? "पुष्टि करें" : "Confirm preferences") : hi ? "पढ़ें" : "Open newsroom") +
-        "</a></p>"
-      : "") +
-    '<p style="white-space:pre-line">' +
-    escapeText(variable(input.signature ?? "", input.recipient)) +
-    '</p><footer style="margin-top:32px;color:#647185;font-size:13px;border-top:1px solid #ddd;padding-top:12px">Hindustan Janmat · आपकी खबर। आपकी आवाज़। आपका देश।' +
-    (input.unsubscribe
-      ? '<p><a href="' +
-        escapeText(input.unsubscribe) +
-        '">' +
-        (hi ? "सदस्यता समाप्त करें" : "Unsubscribe") +
-        "</a></p>"
-      : "") +
-    "</footer></div></body></html>"
-  );
+  const title = variable(input.subject, input.recipient);
+  const stories = input.stories ?? [];
+  const signature = variable(input.signature ?? "",input.recipient);
+  const link = (a:PickStory) => absoluteSiteUrl("/n/"+a.article_number);
+  const body = input.body ? richMail(input.body, input.recipient) : "<p>"+escapeText(input.text ?? "").replaceAll("\n","<br>")+"</p>";
+  const text = [input.body ? richMail(input.body,input.recipient,true).trim() : input.text,...stories.map(a=>a.title+"\n"+link(a)),signature].filter(Boolean).join("\n\n");
+  return emailLayout({
+    lang: input.lang,title,name:input.name,text,
+    htmlBody: body + stories.map(a => '<p style="border-top:1px solid #ddd;padding-top:14px"><a style="font-weight:bold;color:#ae1127" href="'+link(a)+'">'+escapeText(a.title)+'</a></p>').join("") + (signature ? '<p>'+escapeText(signature).replaceAll("\n","<br>")+'</p>' : ""),
+    action:input.action, label:input.confirm ? (input.lang==="hi" ? "पुष्टि करें" : "Confirm preferences") : input.label,
+    unsubscribe:input.unsubscribe, preview:input.preview
+  });
+}
+export function renderMail(input:Parameters<typeof renderMessage>[0]){
+  return renderMessage(input).html;
+}
+
+export const receiptTypes = ["contact_receipt","unsubscribe","suspension"] as const;
+export function receiptCopy(key:typeof receiptTypes[number],lang:"hi"|"en"){
+  const hi=lang==="hi";
+  const [subject,text]={
+    contact_receipt:hi ? ["आपका संदेश मिला","आपका संदेश हिन्दुस्तान जनमत की टीम को मिल गया है। यह संदेश प्राप्ति की सूचना है।"] : ["Message received","The Hindustan Janmat team has received your enquiry. Thank you for contacting us."],
+    unsubscribe:hi ? ["सदस्यता समाप्त हुई","इस पते पर अब हमारे न्यूज़लेटर नहीं भेजे जाएँगे।"] : ["Unsubscribed","You have been removed from Hindustan Janmat newsletters."],
+    suspension:hi ? ["स्टाफ खाते का एक्सेस रोका गया","आपका न्यूज़रूम एक्सेस रोक दिया गया है। जानकारी के लिए प्रशासक से संपर्क करें।"] : ["Newsroom access suspended","Your newsroom access was suspended. Contact your administrator for details."],
+  }[key];
+  return {subject:subject!,text:text!};
+}
+export function storyDetails(detail: {number:number; headline:string;category?:string|null; author?:string|null;editor?:string|null; feedback?:string|null;at?:string|null;deadline?:string|null;release?:string|null;published?:string|null;},lang:"hi"|"en") {
+  const hi=lang==="hi";
+  const time=(s:string) => new Date(s).toLocaleString(hi?"hi-IN":"en-IN",{timeZone:"Asia/Kolkata",dateStyle:"medium",timeStyle:"short"})+" IST";
+  return [
+    "#"+detail.number+" · "+detail.headline,
+    detail.category,detail.author && (hi?"लेखक · ":"By · ")+detail.author,
+    detail.editor && (hi?"संपादक · ":"Editor · ")+detail.editor,
+    detail.at && (hi?"समय · ":"Event · ")+time(detail.at),
+    detail.deadline && (hi?"समय सीमा · ":"Deadline · ")+time(detail.deadline),
+    detail.release && (hi?"निर्धारित प्रकाशन · ":"Scheduled · ")+time(detail.release),
+    detail.published && (hi?"प्रकाशन · ":"Published · ")+time(detail.published)+"\n"+absoluteSiteUrl("/n/"+detail.number),
+    detail.feedback && (hi?"संपादकीय प्रतिक्रिया · ":"Feedback · ")+detail.feedback,
+  ].filter(Boolean).join("\n");
 }

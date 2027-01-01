@@ -7,6 +7,8 @@
 // the build fails. Never add compression (compressPublicAssets, vite-plugin-compression):
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { defineConfig as defineLovableConfig } from "@lovable.dev/vite-tanstack-config";
 import { defineConfig, type Plugin, type PluginOption, type UserConfig } from "vite";
 
@@ -14,10 +16,18 @@ function isPlugin(plugin: PluginOption): plugin is Plugin {
   return typeof plugin === "object" && plugin !== null && "name" in plugin;
 }
 
+// Offline checkouts retain the existing Resend HTTP transport. Bundle the official
+// SDK as soon as it is installed. Never load server packages from a CDN at runtime.
+function mailClientAlias() {
+  try {
+    createRequire(import.meta.url).resolve("resend");
+    return [{ find: /^\.\/mail-client\.server$/, replacement: fileURLToPath(new URL("./src/lib/cms/resend-sdk.server.mjs", import.meta.url)) }];
+  } catch { return []; }
+}
 const lovableConfig = defineLovableConfig({
   nitro: { preset: "netlify" },
   vite: {
-    resolve: { tsconfigPaths: true },
+    resolve: { tsconfigPaths: true, alias: mailClientAlias() },
     // Keep React and TanStack cacheable across releases. Load validation with the editor.
     environments: {
       client: {

@@ -156,6 +156,11 @@ function Contact() {
               <Button disabled={pending || !startedAt}>{pending ? "भेज रहे हैं…" : "संदेश भेजें"}</Button>
             </form>
           )}
+          <section id="privacy" className="mt-8 scroll-mt-24 border-t pt-4 text-sm leading-6 text-muted-foreground">
+            <h2 className="font-semibold text-foreground">गोपनीयता · Privacy</h2>
+            <p>संपादकीय टीम आपके संदेश और ईमेल पते का उपयोग आपके अनुरोध पर कार्रवाई और उत्तर के लिए करती है। न्यूज़लेटर के लिए अलग से सहमति ली जाती है। सदस्यता समाप्त करने के लिए ईमेल में दिए गए लिंक का उपयोग करें।</p>
+            <p lang="en" className="mt-2">The newsroom uses your message and email address to handle your enquiry. Newsletter consent is separate. Use the unsubscribe link in a newsletter to stop it. For a privacy request, use this form. Please leave out passwords and verification codes.</p>
+          </section>
         </div>
       </div>
     </div>
