@@ -36,7 +36,6 @@ export default function Notices({ unread, admin }: { unread: number; admin: bool
   });
   const mark = useMutation({
     mutationFn: (id: string | null) => readNotice({ data: { id } }),
-    onSuccess: async () => {
     onError:()=>toast.error("Could not mark notifications as read. Please retry."),
     onSuccess: async (_,id) => {
       if(!id || (unreadOnly && query.data?.rows.length===1)) setPage(0);

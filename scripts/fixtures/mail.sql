@@ -20,6 +20,10 @@ begin
  job=public.hj_claim_delivery(); if job is not null or not exists(select from public.hj_deliveries where status='skipped') then raise exception 'Unsubscribe ignored % %',job,(select jsonb_agg(status) from public.hj_deliveries);end if;
  perform public.hj_delivery_event('evt2','example-event','email.complained');
  if not exists(select from public.hj_suppression where email=s.email) then raise exception 'Complaint ignored';end if;
+ update public.hj_subscribers set requested_at=now()-interval '1 day' where id=s.id;
+ perform public.hj_subscribe(s.email,'en','{}',2);
+ if exists(select from public.hj_subscribers where id=s.id and (status<>'suppressed' or pending_id is not null)) then raise exception 'Complaint suppression bypassed'; end if;
+ if public.hj_consent_action(s.id,s.pending_id,'confirm') then raise exception 'Old consent reused';end if;
  insert into public.hj_mail(actor,kind,subject,lang,state,content) values(admin,'direct','Newsroom','en','draft','{"to":["first@example.invalid"],"cc":["copy@example.invalid"]}') returning * into m;
  perform public.hj_send(admin,m.id,m.updated_at,now());
  update public.hj_deliveries set status='sent',provider_id='copy-event' where message_id=m.id;

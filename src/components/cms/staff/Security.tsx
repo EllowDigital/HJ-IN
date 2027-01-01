@@ -80,7 +80,7 @@ export function Security() {
         </Button>
       )}
       <label>
-        Preferred writing language
+        Preferred writing and notification language
         <select value={lang} onChange={(e) => setLang(e.target.value as typeof lang)}>
           <option value="hi">हिन्दी</option>
           <option value="en">English</option>

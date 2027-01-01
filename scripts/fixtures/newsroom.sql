@@ -2,7 +2,7 @@ do $$
 declare
  owner_id uuid:=gen_random_uuid(); founder uuid:=gen_random_uuid(); writer uuid:=gen_random_uuid(); reviewer uuid:=gen_random_uuid(); manager uuid:=gen_random_uuid(); guest uuid:=gen_random_uuid(); senior uuid:=gen_random_uuid();
  cover uuid:=gen_random_uuid();film uuid:=gen_random_uuid();photo uuid:=gen_random_uuid();portrait uuid:=gen_random_uuid();
- cat uuid:=gen_random_uuid(); author uuid:=gen_random_uuid(); other uuid:=gen_random_uuid(); role_name text; uid uuid; result jsonb; payload jsonb; sid uuid; old_no bigint; external_id uuid; linked uuid; event_count bigint; second jsonb; authorized boolean;
+ cat uuid:=gen_random_uuid(); author uuid:=gen_random_uuid(); other uuid:=gen_random_uuid(); role_name text; uid uuid; result jsonb; payload jsonb; sid uuid; old_no bigint;first_publication timestamptz;second_admin uuid:=gen_random_uuid(); external_id uuid; linked uuid; event_count bigint; second jsonb; authorized boolean;
 begin
  foreach uid in array array[owner_id,founder,writer,reviewer,manager,guest,senior] loop
   insert into auth.users(id,email) values(uid,uid::text||'@example.invalid');
@@ -23,27 +23,56 @@ begin
  begin update public.profiles set is_active=false where id=owner_id;raise exception 'Owner suspended';exception when insufficient_privilege then null;end;
  begin perform public.manage_staff_access(founder,reviewer,'super_admin',true);raise exception 'Founder promotion succeeded';exception when others then if sqlerrm not like 'Cannot manage equal%' then raise;end if;end;
  if has_table_privilege('authenticated','articles','update') or has_function_privilege('authenticated','public.hj_story(uuid,text,jsonb)','execute') then raise exception 'Direct write grants';end if;
+ -- Protect the founder's target even when there is another active Super Admin.
+ insert into auth.users(id,email) values(second_admin,second_admin::text||'@example.invalid');
+ update public.profiles set is_active=true where id=second_admin;
+ perform public.manage_staff_access(owner_id,second_admin,'super_admin',true);
+ if not exists (select from public.user_roles where user_id=second_admin and role='super_admin') then raise exception 'Developer cannot appoint super admin';end if;
+ begin perform public.manage_staff_access(founder,second_admin,'editor',false);raise exception 'Founder changed super admin';exception when others then if sqlerrm not like 'Cannot manage equal%' then raise;end if;end;
+ begin perform public.manage_staff_access(second_admin,owner_id,'editor',false);raise exception 'Developer removed owner';exception when insufficient_privilege then null;end;
+ begin delete from public.user_roles where user_id=owner_id;raise exception 'Owner role deleted';exception when insufficient_privilege then null;end;
+ begin update public.staff_bootstrap set completed_user_id=second_admin;raise exception 'Owner replaced';exception when others then if sqlerrm<>'Owner identity is permanent' then raise;end if;end;
  set local role service_role;
+ begin perform public.hj_save_profile(second_admin,owner_id,(select updated_at from public.profiles where id=owner_id),'Other name','','','','',null);raise exception 'Peer changed original owner';exception when insufficient_privilege then null;end;
+ perform public.hj_save_profile(owner_id,owner_id,(select updated_at from public.profiles where id=owner_id),'Developer profile','','','','',null);
+ if not exists (select from public.profiles where id=owner_id and full_name='Developer profile' and is_active) then raise exception 'Owner self service lost';end if;
  payload=jsonb_build_object('title','समाचार','language','hi','slug','first-story','category_id',cat,'author_id',author,'credits',jsonb_build_array(jsonb_build_object('id',author,'kind','primary','visible',true)),'content','{"version":1,"blocks":[{"type":"paragraph","content":[{"type":"text","text":"समाचार"}]}]}'::jsonb,'tags','[]'::jsonb,'media','[]'::jsonb,'editorial','{}'::jsonb);
  begin perform public.hj_story(writer,'save',payload||jsonb_build_object('author_id',other));raise exception 'Impersonation succeeded';exception when insufficient_privilege then null;end;
+ begin perform public.hj_story(reviewer,'save',payload);raise exception 'Editor used another byline';exception when insufficient_privilege then null;end;
+ begin perform public.hj_story(senior,'save',payload);raise exception 'Unlinked senior used another author';exception when others then if sqlerrm<>'Link an author first' then raise;end if;end;
+ begin perform public.hj_story(guest,'save',payload);raise exception 'Contributor without assignment';exception when others then if sqlerrm<>'Assignment required' then raise;end if;end;
  payload=payload||jsonb_build_object('featured_media_id',cover,'video_id',film,'editorial',jsonb_build_object('gallery',jsonb_build_array(photo)));
  result=public.hj_story(writer,'submit',payload);
  if public.hj_claim_media(founder,photo) is not null then raise exception 'Gallery image deletion was allowed';end if;
  sid=(result->>'id')::uuid;old_no=(result->>'article_number')::bigint;
  result=public.hj_story(manager,'assign',jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at','reviewer',reviewer));
+ result=public.hj_story(manager,'assign',jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at','reviewer',manager));
+ begin perform public.hj_story(reviewer,'review',jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at'));raise exception 'Former reviewer retained access';exception when insufficient_privilege then null;end;
+ result=public.hj_story(manager,'assign',jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at','reviewer',reviewer));
+ begin perform public.hj_story(reviewer,'save',payload||jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at','author_id',other));raise exception 'Reviewer changed public credit';exception when insufficient_privilege then null;end;
  result=public.hj_story(reviewer,'review',jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at'));
+ begin perform public.hj_story(reviewer,'changes',jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at','note','   '));raise exception 'Blank feedback accepted';exception when others then if sqlerrm<>'Feedback required' then raise;end if;end;
  result=public.hj_story(reviewer,'check',jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at'));
+ perform public.hj_permission(founder,reviewer,'approve',false);
+ begin perform public.hj_story(reviewer,'approve',jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at'));raise exception 'Revoked approval retained';exception when others then if sqlerrm<>'Independent approval required' then raise;end if;end;
+ perform public.hj_permission(founder,reviewer,'approve',true);
  result=public.hj_story(reviewer,'approve',jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at'));
  result=public.hj_story(founder,'publish',jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at'));
  if not exists(select from public.articles where id=sid and author_id=author and created_by=writer and article_number=old_no and status='published') then raise exception 'Wrong public version';end if;
+ select published_at into strict first_publication from public.articles where id=sid;
+ if first_publication is null or not exists(select from public.hj_desk d join public.hj_versions v on v.article_id=d.article_id and v.revision=d.approved_revision where d.article_id=sid and d.approved_revision=d.revision and d.reviewed_by=(select profile_id from public.authors where id=other) and d.approved_by=d.reviewed_by and d.published_by=founder and v.actor=(select profile_id from public.authors where id=author)) then raise exception 'Participants or approval revision lost';end if;
  result=public.hj_story(writer,'save',payload||jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at','title','नया संस्करण'));
  if (select title from public.articles where id=sid)<>'समाचार' or exists(select from public.hj_desk where article_id=sid and approved_revision is not null) then raise exception 'Draft leaked';end if;
+ begin perform public.hj_story(founder,'publish',jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at'));raise exception 'Blank override accepted';exception when others then if sqlerrm<>'Approval or recorded override required' then raise;end if;end;
  result=public.hj_story(founder,'schedule',jsonb_build_object('id',sid,'expected_updated_at',result->>'updated_at','release_at',now()+interval '1 hour','note','Breaking update'));
  update public.hj_desk set release_at=now()-interval '1 second' where article_id=sid;
  if public.publish_due_articles()<>1 then raise exception 'Schedule failed';end if;
  if public.publish_due_articles()<>0 then raise exception 'Double publication';end if;
  if (select count(*) from public.article_media where article_id=sid and purpose in ('gallery','video'))<>2 then raise exception 'Missing video or gallery';end if;
  if (select title from public.articles where id=sid)<>'नया संस्करण' then raise exception 'Wrong replacement';end if;
+
+ if not exists(select from public.articles where id=sid and published_at=first_publication and article_number=old_no) then raise exception 'Publication date or number changed';end if;
+ if not exists(select from public.hj_events where article_id=sid and kind='published' and note='Breaking update') then raise exception 'Override reason lost';end if;
 
  -- Additional authors, translation identity, denial of self approval, stale writes and consent.
  external_id=public.hj_author(founder,jsonb_build_object('name_hi','अतिथि','name_en','Guest','slug','guest-author','is_active',true,'public_profile','{}'::jsonb,'email','external@example.invalid','show_email',false,'verified',false));
