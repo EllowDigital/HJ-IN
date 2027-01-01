@@ -1,12 +1,16 @@
 import { provider, providerResponse, sameIdentity, type Identity } from "./cleanup.server";
 import type { NewsClient } from "./control.server";
-import type { MediaHealth, MediaScanPage } from "./media";
+import type { MediaHealth, MediaScanPage,MediaInventory } from "./media";
+import {z} from "zod";
 
 type Row = Identity & { id: string };
 type Result = Omit<MediaHealth, "history">;
 type Group = { results: Result[]; warning: string };
 const batchSize = 10;
-const recent = new Map<string, { at: number; result: Result }>();
+const recent=new Map<string,{identity:string;result:Result}>();
+function identity(row:Row){
+  return JSON.stringify([row.cloudinary_asset_id,row.cloudinary_public_id,row.delivery_type,row.resource_type,row.version]);
+}
 const checking = new Map<string, Promise<Group>>();
 let retryAfter = 0;
 const unavailable = "Could not verify with Cloudinary. Check access or retry.";
@@ -99,8 +103,8 @@ async function requestGroup(rows: Row[]): Promise<Group> {
   }
 }
 
-// A warm-instance cache limits automatic repeat scans. Destructive actions
-// never trust this cache and always perform fresh provider and database checks.
+// Compatibility for older projects. Durable claims are authoritative when
+// installed. No successful check has a time-based expiration.
 export async function inspectBatch(rows: Row[], force: boolean): Promise<Group> {
   if (rows.length > batchSize) throw new Error("Verification batch too large.");
   const results: Result[] = [];
@@ -115,13 +119,7 @@ export async function inspectBatch(rows: Row[], force: boolean): Promise<Group> 
       continue;
     }
     const cached = recent.get(row.id);
-    if (
-      !force &&
-      cached &&
-      cached.result.version === row.version &&
-      Date.now() - cached.at < 180_000
-    )
-      results.push(cached.result);
+    if(!force && cached?.identity===identity(row)) results.push(cached.result);
     else needed.push(row);
   }
   if (!needed.length) return { results, warning: "" };
@@ -134,9 +132,9 @@ export async function inspectBatch(rows: Row[], force: boolean): Promise<Group> 
   const group = await running;
   for (const item of group.results) {
     recent.delete(item.id);
-    if (item.status !== "failed") {
+    if (item.status === "present") {
       if (recent.size >= 3000) recent.delete(recent.keys().next().value!);
-      recent.set(item.id, { at: Date.now(), result: item });
+      recent.set(item.id, { identity:identity(needed.find(row=>row.id===item.id)!), result: item });
     }
   }
   return {
@@ -145,7 +143,7 @@ export async function inspectBatch(rows: Row[], force: boolean): Promise<Group> 
   };
 }
 
-async function revisionLink(db: NewsClient, id: string) {
+export async function revisionLink(db: NewsClient, id: string) {
   const history = await db
     .from("article_revisions")
     .select("revision,articles(article_number)")
@@ -161,53 +159,86 @@ async function revisionLink(db: NewsClient, id: string) {
     : "";
 }
 
-// A stable keyset over the entire ready inventory, independent of the UI's
-// search, 20-row pagination and usage filters. Tombstones stay in cleanup.
-export async function scanMedia(
-  db: NewsClient,
-  after: string | null,
-  force: boolean,
-  admin: boolean,
-): Promise<MediaScanPage> {
-  let query = db
-    .from("media_assets")
-    .select(
-      "id,cloudinary_asset_id,cloudinary_public_id,secure_url,version,resource_type,delivery_type,media_catalog(filename)",
-      after ? {} : { count: "exact" },
-    )
-    .eq("status", "ready")
-    .order("id")
-    .limit(batchSize + 1);
-  if (after) query = query.gt("id", after);
-  const { data, error, count } = await query;
-  if (error || !data) throw new Error("Unable to read the media inventory.");
-  const rows = data.slice(0, batchSize);
-  const [group, jobs] = await Promise.all([
-    inspectBatch(rows, admin && force),
-    admin && rows.length
-      ? (db.rpc(
-          "hj_pending_images" as never,
-          { _ids: rows.map((row) => row.id) } as never,
-        ) as unknown as PromiseLike<{ data: string[] | null; error: unknown }>)
-      : null,
+
+const states=z.array(z.object({
+  id:z.string(), version:z.number(),status:z.enum(["present","missing","failed","unchecked","busy"]), reason:z.string()
+}));
+type Scope={db:NewsClient;service:NewsClient;actor:string;admin:boolean};
+type Item={id:string;version:number};
+async function savedChecks(
+  scope:Scope,action:"read"|"claim"|"save",items:Item[],run:string,force=false,results:Result[]=[]
+){
+  if(!items.length)return [];
+  const {data,error}=await scope.service.rpc("hj_media_verification" as never,{
+    _actor:scope.actor,_action:action,_ids:items.map(row=>row.id),_force:force,_run:run,_results:results,
+  } as never);
+  // Missing function means the legacy contract. Never interpret a database
+  // outage or permission failure as permission to rescan the entire cloud.
+  if(error){
+    if(action!=="save"&&(error.code==="PGRST202"||error.code==="42883"))return null;
+    throw new Error("The verification history is unavailable.");
+  }
+  const parsed=states.parse(data);
+  if(parsed.length!==items.length||items.some(row=>!parsed.some(item=>item.id===row.id&&item.version===row.version)))
+    throw new Error("Media changed. Reload the inventory.");
+  return parsed;
+}
+async function withHistory(scope:Scope,item:Result):Promise<MediaHealth>{
+  return {...item,history:scope.admin&&item.status==="missing"?
+    await revisionLink(scope.db,item.id).catch(()=>"unknown"):""};
+}
+const inventorySize=100;
+// Fetch a compact inventory first. Loading an already verified library costs
+// no verification requests, even after navigation or a server cold start.
+export async function loadMediaInventory(scope:Scope,after:string|null):Promise<MediaInventory>{
+  let query=scope.db.from("media_assets")
+    .select("id,version,media_catalog(filename)",after?{}:{count:"exact"})
+    .eq("status","ready").order("id").limit(inventorySize+1);
+  if(after)query=query.gt("id",after);
+  const {data,error,count}=await query;
+  if(error||!data)throw new Error("Unable to read the media inventory.");
+  const rows=data.slice(0,inventorySize);
+  const [saved,jobs]=await Promise.all([
+    savedChecks(scope,"read",rows,crypto.randomUUID()),
+    scope.admin&&rows.length?(scope.db.rpc("hj_pending_images" as never,{_ids:rows.map(row=>row.id)} as never) as unknown as PromiseLike<{data:string[]|null;error:unknown}>):null
   ]);
-  const pending = new Set(jobs?.data ?? []);
-  const results = await Promise.all(
-    group.results.map(async (item) => ({
-      ...item,
-      filename: rows.find((row) => row.id === item.id)?.media_catalog?.filename ?? "",
-      pending: pending.has(item.id),
-      history:
-        admin && item.status === "missing"
-          ? await revisionLink(db, item.id).catch(() => "unknown")
-          : "",
-    })),
-  );
+  const pending=new Set(jobs?.data??[]);
+  const index=new Map(saved?.map(item=>[item.id,item]));
   return {
-    results,
-    total: count,
-    next: data.length > batchSize ? rows.at(-1)!.id : null,
-    warning: group.warning,
-    replacementReady: !!jobs && !jobs.error && Array.isArray(jobs.data),
+    rows:await Promise.all(rows.map(async row=>{
+      const value=index.get(row.id);
+      const status=value?.status;
+      return {id:row.id,version:row.version,filename:row.media_catalog?.filename??"",pending:pending.has(row.id),
+        busy:status==="busy",
+        saved:value&&status&&status!=="busy"&&status!=="unchecked"?await withHistory(scope,{...value,status}):null};
+    })),
+    total:count,next:data.length>inventorySize?rows.at(-1)!.id:null,shared:saved!==null,
+    replacementReady:!!jobs&&!jobs.error&&Array.isArray(jobs.data),
   };
+}
+
+// Reread the scoped identities and atomically claim only work that is still
+// necessary. Another tab or worker may have completed it since the inventory read.
+export async function scanMedia(scope:Scope,files:Item[],force:boolean):Promise<MediaScanPage>{
+  if(force&&!scope.admin)throw new Error("Administrator access required.");
+  if(!files.length||files.length>batchSize||new Set(files.map(f=>f.id)).size!==files.length)
+    throw new Error("Invalid verification batch.");
+  const {data:rows,error}=await scope.db.from("media_assets")
+    .select("id,cloudinary_asset_id,cloudinary_public_id,secure_url,version,resource_type,delivery_type")
+    .eq("status","ready").in("id",files.map(f=>f.id)).order("id");
+  if(error||!rows||rows.length!==files.length||rows.some(row=>!files.some(f=>f.id===row.id&&f.version===row.version)))
+    throw new Error("Refresh the media inventory.");
+  const run=crypto.randomUUID();
+  const statuses=await savedChecks(scope,"claim",rows,run,force);
+  const needed=statuses?rows.filter(row=>statuses.some(s=>s.id===row.id&&s.status==="unchecked")):rows;
+  const group=await inspectBatch(needed,force||statuses!==null);
+  if(statuses&&group.results.length)await savedChecks(scope,"save",needed,run,force,group.results);
+  const values:Result[]=[...group.results];
+  let warning=group.warning;
+  for(const saved of statuses??[]){
+    const status=saved.status;
+    if(status==="busy")warning||="Another session is verifying these files. Refresh to load its results.";
+    else if(status!=="unchecked")values.push({...saved,status});
+  }
+  return {results:await Promise.all(values.map(item=>withHistory(scope,item))),warning};
 }

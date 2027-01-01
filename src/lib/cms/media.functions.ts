@@ -13,7 +13,7 @@ import {
   mediaDeliveryUrl,
 } from "./cloudinary.server";
 import { removeFile, CleanupIssue } from "./cleanup.server";
-import { scanMedia, forgetVerification } from "./media-verification.server";
+import { scanMedia, forgetVerification,loadMediaInventory,revisionLink } from "./media-verification.server";
 import { canAdminister, isReviewer, validateMedia } from "./permissions";
 import { uploadPresets } from "./media";
 import { setResponseHeader } from "@tanstack/react-start/server";
@@ -312,19 +312,33 @@ export const pendingMedia = createServerFn({ method: "GET" })
       .order("updated_at", { ascending: false })
       .limit(100);
     if (error) throw new Error("Unable to check incomplete deletions.");
-    return data.map((row) => ({
+    // Deleted entries retained solely for revision history are complete.
+    // Keep the interrupted queue for real retries, including legacy orphans.
+    const history=await Promise.all(data.map(async row=>row.status==="deleted"?
+      await revisionLink(context.supabase,row.id).catch(()=>"unknown"):""));
+    return data.filter((_,i)=>!history[i]).map((row) => ({
       id: row.id,
       legacy: row.status === "deleted",
       name: row.cloudinary_public_id.split("/").pop() + "." + row.format,
     }));
   });
+export const mediaInventory=createServerFn({method:"POST"})
+  .middleware([requireSupabaseAuth])
+  .validator(z.object({after:z.string().uuid().nullable()}))
+  .handler(async({context,data})=>{
+    const role=await requireStaff(context.supabase,context.userId);
+    setResponseHeader("Cache-Control","private, no-store");
+    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+    return loadMediaInventory({db:context.supabase,service:supabaseAdmin,actor:context.userId,admin:canAdminister(role)},data.after);
+  });
 export const verifyMediaBatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({ after: z.string().uuid().nullable(), force: z.boolean() }))
+  .validator(z.object({files:z.array(z.object({id:z.string().uuid(),version:z.number().int().positive().safe()})).min(1).max(10),force:z.boolean()}))
   .handler(async ({ context, data }) => {
     const role = await requireStaff(context.supabase, context.userId, data.force);
     setResponseHeader("Cache-Control", "private, no-store");
-    return scanMedia(context.supabase, data.after, data.force, canAdminister(role));
+    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
+    return scanMedia({db:context.supabase,service:supabaseAdmin,actor:context.userId,admin:canAdminister(role)},data.files,data.force);
   });
 
 export const replaceMediaImage = createServerFn({ method: "POST" })

@@ -40,10 +40,11 @@ export function VerificationPanel({
           </h2>
           <div className="media-counts" aria-live="polite" aria-atomic>
             <span>
-              {scan.running ? "Checking " : "Checked "}
+              {scan.running?"Reviewing ":"Files "}
               {scan.done} of {scan.total}
             </span>
             <span data-health="present">{scan.present} verified</span>
+            {!!scan.reused&&<span>{scan.reused} saved · {scan.done-scan.reused} checked now</span>}
             <span data-health="missing">{scan.missing} missing</span>
             <span data-health="failed">{scan.failed} failed</span>
             {!scan.running && left > 0 && <span>{left} unchecked</span>}
@@ -106,6 +107,7 @@ export function VerificationPanel({
           {scan.warning}
         </p>
       )}
+      {scan.localOnly&&<p className="text-xs text-muted-foreground">Checks are saved in this browser. Shared history needs the managed verification update.</p>}
       {admin && scan.done > 0 && !scan.replacementReady && !scan.warning && (
         <p className="text-xs text-muted-foreground">
           Image replacement needs the managed media update. Contact the developer to enable it.

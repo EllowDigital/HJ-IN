@@ -146,7 +146,7 @@ export function MediaLibrary({
     retry: false,
   });
   const [unavailable, setUnavailable] = useState<Record<string, boolean>>({});
-  const verification = useMediaVerification(!onSelect && !!assets.data);
+  const verification = useMediaVerification(!onSelect && !!assets.data,!!assets.data?.canDelete);
   const { scan } = verification;
   function status(a: Asset) {
     const check = scan.results.get(a.id);

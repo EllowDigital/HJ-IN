@@ -70,7 +70,7 @@ create function public.hj_pending_images(_ids uuid[])
 returns uuid[] language sql stable security definer set search_path='' as $$
   select array(select media_id from private.hj_image_changes
     where private.has_staff_role(array['admin','super_admin']::public.app_role[])
-    and cardinality(_ids)<=10 and media_id=any(_ids))
+    and cardinality(_ids)<=100 and media_id=any(_ids))
 $$;
 revoke all on function public.hj_pending_images(uuid[]) from public,anon;
 grant execute on function public.hj_pending_images(uuid[]) to authenticated;
