@@ -79,11 +79,28 @@ export const authorizeUpload = createServerFn({ method: "POST" })
       folder: destination.asset_folder,
       expires_at: new Date(Date.now() + 3600000).toISOString(),
     });
-    if (error?.code === "HJ409")
-      throw new Error(
-        "File already uploaded or being transferred. Check the library before retrying.",
-      );
-    if (error) throw new Error("Upload authorization could not be saved.");
+    let requestId: string = id;
+    if (error?.code === "HJ409") {
+      // An interrupted transfer may still have a live, non-overwriting reservation.
+      // Only its uploader may resume that exact destination.
+      const retry = await supabaseAdmin
+        .from("media_upload_requests")
+        .select("id,expected_public_id,folder")
+        .eq("requested_by", context.userId)
+        .eq("content_hash", data.hash)
+        .eq("resource_type", data.type)
+        .is("media_asset_id", null)
+        .gt("expires_at", new Date().toISOString())
+        .limit(1)
+        .maybeSingle();
+      if (retry.error || !retry.data)
+        throw new Error(
+          "File already uploaded or being transferred. Check the library before retrying.",
+        );
+      requestId = retry.data.id;
+      destination.public_id = retry.data.expected_public_id;
+      destination.asset_folder = retry.data.folder;
+    } else if (error) throw new Error("Upload authorization could not be saved.");
     const params = {
       ...destination,
       type: "authenticated",
@@ -92,7 +109,7 @@ export const authorizeUpload = createServerFn({ method: "POST" })
       allowed_formats: data.type === "image" ? "jpg,jpeg,png,webp,avif" : "mp4,webm,mov",
     };
     return {
-      requestId: id,
+      requestId,
       cloud: config.cloud,
       apiKey: config.key,
       type: data.type,

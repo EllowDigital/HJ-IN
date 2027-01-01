@@ -125,7 +125,13 @@
 .media-library .asset-actions button {
   max-width: 100%;
 }
-.media-library .asset-actions button[data-size="sm"] {
+.media-library
+  .asset-actions
+  button:is(
+    [aria-label="Delete record"],
+    [aria-label="Restore image"],
+    [aria-label="Resume replacement"]
+  ) {
   white-space: normal;
   height: auto;
 }
@@ -288,7 +294,6 @@
   .media-health-head > button {
     width: 100%;
   }
-  .asset-card .asset-actions button:has(svg + *),
   .media-library
     .asset-actions
     button:is(

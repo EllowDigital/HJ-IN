@@ -60,6 +60,15 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       eq() {
         return this;
       },
+      is() {
+        return this;
+      },
+      gt() {
+        return this;
+      },
+      limit() {
+        return this;
+      },
       maybeSingle: calls.read,
     }),
   },
@@ -176,6 +185,23 @@ describe("signed media workflow", () => {
     calls.staff.mockRejectedValueOnce(new Error("Staff required"));
     await expect(authorizeUpload({ data })).rejects.toThrow("Staff required");
     expect(calls.api).not.toHaveBeenCalled();
+  });
+  it("resumes an interrupted transfer with the same non-overwriting destination", async () => {
+    preset("image");
+    calls.insert.mockResolvedValueOnce({ error: { code: "HJ409" } });
+    calls.read.mockResolvedValueOnce({
+      data: {
+        id: "previous",
+        expected_public_id: "HindustanJanmat/2026/December/existing",
+        folder: "HindustanJanmat/2026/December",
+      },
+    });
+    const retry = await authorizeUpload({ data });
+    expect(retry.requestId).toBe("previous");
+    expect(retry.params).toMatchObject({
+      public_id: "HindustanJanmat/2026/December/existing",
+      overwrite: false,
+    });
   });
   it("refuses duplicates before reserving another ID", async () => {
     preset("image");
