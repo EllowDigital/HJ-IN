@@ -1,5 +1,5 @@
 // Server-only policy for both the newsroom and Supabase Auth.
-export const domain = "mail.hindustanjanmat.com";
+export const domain = "hindustanjanmat.com";
 export const senders = {
   general: "Hindustan Janmat <notifications@" + domain + ">",
   authentication: "Hindustan Janmat <accounts@" + domain + ">",

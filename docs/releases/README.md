@@ -2,7 +2,17 @@
 
 Local verification report and release checklist · 1 January 2027
 
-**Release decision — keep the upgrade switches off until staging passes.** The application contains a legacy path and a staged newsroom path. The eleven SQL files in this directory describe the proposed database release. They are outside the managed migration history. A successful build or a passing SQL fixture cannot activate these features on a hosted database.
+**Release decision — keep the upgrade switches off until staging passes.** The application contains a legacy path and a staged newsroom path. The twelve SQL files in this directory describe the proposed database release. They are outside the managed migration history. A successful build or a passing SQL fixture cannot activate these features on a hosted database.
+
+## Current audit
+
+| Area | Findings and local implementation | Release check |
+| --- | --- | --- |
+| Media | The previous list covered Hindi references but cleanup also checked history. The media screen now distinguishes thumbnail failures, protected references, provider absence, identity changes and interrupted cleanup. Step 12 includes both editions and protected uses before pagination. The older database supports administrator verification and retains the final reference check. | Check the reported January cover by immutable ID in a restored environment. Its CDN 404 cannot establish provider absence. No live assets were deleted. |
+| Social sharing | Current URLs avoid the short-link redirect. The SSR head supplies edition-specific metadata, a versioned image, dimensions and alternate links. Anonymous image lookup selects only a published story, with social, cover and branded fallback renditions. The article list preserves the public title even while a replacement draft is private. | Fetch the signed crop from the target account and test actual preview caches. |
+| SEO | Added image sitemap, paginated XML indexes, consistent canonical filtering, publisher and WebSite markup, crawl directives, on-demand generation and an optional XML snapshot command. | Inspect a hosted crawl, indexes and Search Console. |
+| Recovery | Both CMS reset paths use Supabase Admin link generation and Resend only. Added account checks, hourly request limits, an idempotent transient retry, safe callback cleanup and MFA challenge tests. | Verify the configured sender domain, provider permissions, Auth allowlist, link expiry, monitored inbox and the signed hook for separate Auth events. |
+| Maintenance | Combined the former roadmap, architecture, first-setup, routing, analytics and phase notes into the main guides. Retained the versioned SQL records used by the rehearsal. | Keep the historical evidence separate from current provider status. |
 
 See the [author photograph and email delivery report](author-photos-and-email.md) for the latest verification, DNS inventory, mail workflows and manual release steps.
 
@@ -79,6 +89,7 @@ No SQL was applied to a hosted project. The project reserves schema changes and 
 | [09 desk tools](09_desk_tools.sql)           | Bounded bulk operations, scoped counts, activation events and assignment policies.                                                                                                                                          |
 | [10 planning](10_planning.sql)               | Working titles, India-time editorial calendar, announcements and unique engagement counts.                                                                                                                                  |
 | [11 mail operations](11_mail_operations.sql) | Story context, receipts, invitation and deadline reminders, scheduled delivery, Vault access for the signed Auth hook and event reconciliation.                                                                             |
+| [12 media usage](12_media_usage.sql) | Extends the existing media search without changing record IDs. Adds an attachment index and an administrator-only retention reason. No provider calls or data deletion. |
 
 ### Activation and recovery
 
@@ -105,7 +116,7 @@ Use a separate Cloudinary test folder or test cloud with dynamic folders. Check 
 
 ## Mail and newsletters
 
-Use the [current mail guide](author-photos-and-email.md) for setup and provider checks. Preserve the current Supabase Auth delivery path until the replacement passes a staging invitation, password reset and email change. The application never needs SMTP credentials. No outbound mail or production database mutation is part of local verification.
+Use the [current mail guide](author-photos-and-email.md) for setup and provider checks. The two CMS reset actions require the server Resend key even on the legacy schema. Configure the signed Supabase hook separately for provider-originated events. The application never needs SMTP credentials. No outbound mail or production database mutation is part of local verification.
 
 ## Verification
 
@@ -149,12 +160,18 @@ The database runner substitutes local Auth and cron fixtures, adapts historical 
 
 This list groups the resulting local changes by directory. It includes changes that were separately recorded in the checkout while the review was running.
 
-- Root and documentation — `.gitattributes`, `.gitignore`, `.env.example`, `package.json`, `package-lock.json`, `bun.lock`, `README.md`, `roadmap.md`, `docs/newsroom.md`, `docs/staff-auth.md` and this report.
-- Verification — `scripts/test-newsroom.mjs`, `scripts/test-local-build.mjs`, `scripts/fixtures/newsroom.sql` and `scripts/fixtures/mail.sql`. Fixture SQL is test-only and must never be loaded into a hosted database.
-- Server and domain logic in `src/lib/cms` — `articles.functions.ts`, `classification.ts`, `desk.functions.ts`, `permissions.ts`, `people.ts`, `people.functions.ts`, `mail.ts`, `mail.functions.ts`, `mail.server.ts` and `media.ts`.
+- Root and documentation — `.gitattributes`, `.gitignore`, `.env.example`, `package.json`, `package-lock.json`, `bun.lock`, `README.md`, `docs/netlify-deployment.md`, `docs/newsroom.md`, `docs/staff-auth.md` and this report.
+- Verification — `scripts/generate-sitemaps.mjs`, `scripts/fixtures/media.sql`, `scripts/test-newsroom.mjs`, `scripts/test-local-build.mjs`, `scripts/fixtures/newsroom.sql` and `scripts/fixtures/mail.sql`. Fixture SQL is test-only and must never be loaded into a hosted database.
+- Server and domain logic in `src/lib/cms` — `cleanup.server.ts`, `cloudinary.server.ts`, `media.functions.ts`, `access.functions.ts`, `recovery.server.ts`, `staff.functions.ts`, `records.functions.ts`, `articles.functions.ts`, `classification.ts`, `desk.functions.ts`, `permissions.ts`, `people.ts`, `people.functions.ts`, `mail.ts`, `mail.functions.ts`, `mail.server.ts` and `media.ts`.
 - CMS components — `ArticleEditor.tsx`, `ArticlePreview.tsx`, `Bylines.tsx`, `FeedbackPanel.tsx`, `ReviewQueue.tsx`, `AuthorDirectory.tsx`, `Security.tsx`, `AdminWorkspace.tsx`, `Notices.tsx`, `PlatformHealth.tsx`, `Composer.tsx`, `MailCentre.tsx`, `MediaLibrary.tsx`, `MediaPicker.tsx` and `src/hooks/useWorkspacePreference.ts`.
-- Public data and UI — `authors.functions.ts`, `edition-links.ts`, `feeds.server.ts`, `locations.ts`, `public-filters.ts`, `publication.server.ts`, `AuthorFilter.tsx`, `HeroNews.tsx`, `TrendingList.tsx`, `author.$slug.tsx`, `category.$slug.tsx`, `news.$slug.tsx` and `search.tsx`.
-- Tests in `src/test` — `cms-article-update.test.tsx`, `cms-media-ui.test.tsx`, `edition-output.test.ts`, `mail-worker.test.ts`, `newsroom-boundaries.test.ts`, `newsroom-views.test.tsx` and `review-notes.test.tsx`.
+- Public data and UI — `share.ts`, `share-image.server.ts`, `share.$image.ts`, `image-sitemap[.]xml.ts`, `press-card.jpg`, `PublicationImage.tsx`, `ShareButton.tsx`, `public/robots.txt`, `authors.functions.ts`, `edition-links.ts`, `feeds.server.ts`, `locations.ts`, `public-filters.ts`, `publication.server.ts`, `AuthorFilter.tsx`, `HeroNews.tsx`, `TrendingList.tsx`, `author.$slug.tsx`, `category.$slug.tsx`, `news.$slug.tsx` and `search.tsx`.
+- Tests in `src/test` — `media-removal.test.ts`, `cms-auth.test.tsx`, `recovery.test.ts`, `public-sharing.test.ts`, `cms-article-update.test.tsx`, `cms-media-ui.test.tsx`, `edition-output.test.ts`, `mail-worker.test.ts`, `newsroom-boundaries.test.ts`, `newsroom-views.test.tsx` and `review-notes.test.tsx`.
+
+### Earlier operational evidence
+
+The November baseline tracked `20261120023433`, `20261120023455`, `20261120023923`, `20261121033012`, `20261121033031`, `20261122062116`, `20261123033244`, `20261123033426`, `20261125024051`, `20261126134237` and `20261126134259`. At that time the 18 original public tables had RLS, anonymous contact, profile and audit reads were denied, and a public contact write was verified and cleaned up. The earlier controls report records a separate rollback rehearsal. Keep the historical SQL in the two linked baseline records. Replaying the repository migrations alone does not establish a complete database.
+
+Earlier checks recorded signed image and video upload restrictions, authenticated-original denial, gallery delivery, indexed search beyond 100 stories, aggregate activity counters and successful sign-out page layouts. Search uses a simple-language index. Reader activity logs exclude query text and visitor histories. The earlier review flagged breached-password protection and multiple permissive policies. Recheck those settings, the current cron state, audit growth, provider limits and signed-media usage on staging. An older report recorded the hourly job paused. A later runbook describes its schedule. Only a current job inspection establishes whether it runs.
 
 ## Open work
 

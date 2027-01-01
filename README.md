@@ -1,6 +1,6 @@
 <div align="center">
 
-<img width="180" height="180" alt="Hindustan Janmat Logo" src="https://github.com/user-attachments/assets/d364fddc-423a-4cf3-9d9c-7cb599879dae" />
+  <img width="120" height="120" alt="Hindustan Janmat" src="public/web-app-manifest-512x512.png">
 
 <h1>Hindustan Janmat</h1>
 
@@ -32,28 +32,26 @@ The [newsroom upgrade report and runbook](docs/releases/README.md) covers seven 
 
 ## Quick start
 
-Use Bun and the committed `bun.lock` as the dependency source of truth.
+Use the project root and Node 22.18 or later in the Node 22 line for parity with Netlify. Supply development values from [.env.example](.env.example) through local secrets. Use the committed npm lockfile for Netlify and keep the Bun lockfile in sync for Lovable.
 
-```bash
-git clone https://github.com/EllowDigital/hindustan-janmat.git
-cd hindustan-janmat
-git switch dev
-bun install
-bun run dev
+```sh
+npm ci
+npm run dev
 ```
 
 ## Developer commands
 
 | Command                          | Purpose                                                                 |
 | :------------------------------- | :---------------------------------------------------------------------- |
-| `bun run test -- --maxWorkers=2` | Regression tests                                                        |
-| `bun run lint`                   | Lint checks                                                             |
-| `bun run typecheck`              | Type checking                                                           |
+| `npm run test -- --maxWorkers=2` | Regression tests                                                        |
+| `npm run lint`                   | Lint checks                                                             |
+| `npm run typecheck`              | Type checking                                                           |
 | `npm run test:newsroom`          | In-memory SQL migration and policy tests                                |
+| `npm run seo:generate` | Regenerate XML review copies from the configured anonymous publication view |
 | `npm run test:build`             | Offline Netlify route and client bundle checks after a production build |
-| `bun run format`                 | Format source                                                           |
-| `bun run build`                  | Production build                                                        |
-| `bun run preview`                | Preview build                                                           |
+| `npm run format`                 | Format source                                                           |
+| `npm run build`                  | Production build                                                        |
+| `npm run preview`                | Preview build                                                           |
 
 Lovable manages editor preview builds automatically. Review [package.json](package.json) for current scripts. The verification commands use the committed npm lockfile and include local development dependencies. Run `npm run test:build -- <build-directory>` when the Netlify build is in a separate copy. These local checks do not need production credentials. See [verification scope and pending work](docs/releases/README.md#verification).
 
@@ -74,21 +72,24 @@ Lovable manages editor preview builds automatically. Review [package.json](packa
 
 ## Configuration and operations
 
-Use project Secrets for private credentials. Supabase stores media references, not media binaries. Keep credentials out of Git and documentation; use non-production services and synthetic content when testing.
+| Guide | Use it for |
+| --- | --- |
+| [Newsroom](docs/newsroom.md) | Editing, credits, author photos, Cloudinary verification, missing files and restoration |
+| [Staff and Auth](docs/staff-auth.md) | First setup, invitations, account protection, password reset and MFA |
+| [Hosting and search](docs/netlify-deployment.md) | Netlify, routes, social images, XML generation, SEO and maintenance |
+| [Newsroom release](docs/releases/README.md) | Role matrix, SQL order, audit, tests, pending work and recovery |
+| [Email and photographs](docs/releases/author-photos-and-email.md) | Provider setup, delivery checks, templates and photo workflows |
+| [Database baseline](docs/supabase-newsroom-release.md) and [access controls](docs/newsroom-controls-release.md) | Recorded SQL used by the isolated database rehearsal |
 
-| Guide                                                                        | Purpose                     |
-| :--------------------------------------------------------------------------- | :-------------------------- |
-| [First-admin setup](docs/first-admin-setup.md)                               | Invitation and access setup |
-| [Phase 2/3 status](docs/phase-2-3-status.md)                                 | Implementation limitations  |
-| [Search, analytics, SEO and media](docs/news-search-analytics-seo-status.md) | Verification status         |
-| [Project structure](docs/project-structure.md)                               | Maintenance guidance        |
-| [Roadmap](roadmap.md)                                                        | Remaining work              |
-
-See the [release verification checklist](docs/releases/README.md#verification) for database replay, account tests, delivery checks and outstanding sign-off.
+Public URLs use `/news/<slug>-<number>`. The short and historical paths remain valid. The public server reads only published records with anonymous Supabase access. XML routes regenerate from those records on demand. Never deploy a static sitemap snapshot or a catch-all SPA rewrite over the server.
 
 ## Development workflow
 
-Work on `dev` and open a pull request to `main`. Keep changes focused, document validation and protect unpublished stories, staff data and service credentials. Internal repository; confirm access and reuse rights with the maintainer.
+Keep local edits separate from release operations. Changes on a connected branch can trigger hosting and Lovable synchronization. Leave commits, pushes and deployment to the maintainer unless explicitly requested.
+
+TanStack Start discovers files in `src/routes`. Keep the root outlet and authenticated layout mounted. Use `*.functions.ts` for validated server handlers and `*.server.ts` for private implementation. Run Vite to regenerate route types. Preserve generated integrations, historical SQL, operational records, diagnostics and security tests.
+
+Keep filters in the URL before pagination. Scope display preferences to the signed-in account and screen. Preserve a form on failed writes and close dialogs only after successful saves. Recheck phone and desktop layouts after navigation changes.
 
 ---
 

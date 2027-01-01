@@ -15,6 +15,9 @@ Object.assign(process.env, {
   SUPABASE_URL: api,
   SUPABASE_PUBLISHABLE_KEY: "sb_publishable_local_test",
   SERVICE_ROLE_KEY: "",
+  CLOUDINARY_CLOUD_NAME: "fixture",
+  CLOUDINARY_API_KEY: "local",
+  CLOUDINARY_API_SECRET: "test-signatures-only",
   NEWSROOM_V2: "true",
   MAIL_ENABLED: "false",
   NEWSLETTERS_ENABLED: "false",
@@ -43,6 +46,17 @@ const rows = ["hi", "en"].map((language, i) => ({
   content: { blocks: [{ type: "paragraph", content: [{ text: "News", type: "text" }] }] },
   featured_media_id: i ? null : "cover",
 }));
+const rendition = (id) => ({
+  resource_type: "image",
+  secure_url:
+    "https://res.cloudinary.com/fixture/image/authenticated/v42/HindustanJanmat/2027/January/" +
+    id +
+    ".jpg",
+});
+rows[0].social = rendition("missing");
+rows[0].cover = rendition("cover");
+const sample = readFileSync("src/assets/press-card.jpg");
+const requested = [];
 let inventory = rows;
 const calls = [];
 const unexpected = [];
@@ -50,6 +64,17 @@ globalThis.fetch = async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
   const p = url.searchParams;
+  if (request.method === "GET" && url.origin === "https://res.cloudinary.com") {
+    requested.push(url.pathname);
+    if (
+      request.redirect !== "error" ||
+      !url.pathname.includes("c_fill,g_auto,h_630,w_1200,f_jpg,q_82") ||
+      !url.pathname.includes("/s--")
+    )
+      unexpected.push(url.pathname);
+    if (url.pathname.endsWith("/missing.jpg")) return new Response(null, { status: 404 });
+    return new Response(sample, { headers: { "Content-Type": "image/jpeg" } });
+  }
   if (request.method === "GET" && url.origin === api) {
     const table = url.pathname.replace("/rest/v1/", "");
     if (table === "categories")
@@ -161,6 +186,16 @@ for (const agent of [
     dom.window.close();
   }
 }
+assert.equal(requested.filter((path) => path.endsWith("missing.jpg")).length, 5);
+assert.equal(requested.filter((path) => path.endsWith("cover.jpg")).length, 5);
+assert.deepEqual(requested[0].endsWith("missing.jpg"), true);
+assert.deepEqual(requested[1].endsWith("cover.jpg"), true);
+const mainPage = new JSDOM(await (await route("/", 200)).text());
+const structured = [
+  ...mainPage.window.document.querySelectorAll('script[type="application/ld+json"]'),
+].flatMap((s) => JSON.parse(s.textContent)["@type"]);
+assert.ok(["WebSite", "Organization"].every((schema) => structured.includes(schema)));
+mainPage.window.close();
 await route("/share/8888.jpg", 404);
 await route("/share/invalid.jpg", 404);
 await route("/share/1007.jpg", 200, "HEAD");

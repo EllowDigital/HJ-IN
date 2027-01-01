@@ -55,7 +55,7 @@ See [the full newsroom audit, role matrix, workflow and 28 release checks](READM
 
 ## Domain evidence
 
-Read-only Resend domain metadata reported `mail.hindustanjanmat.com` verified in `ap-northeast-1`, sending and receiving enabled, with open and click tracking enabled. Provider status does not establish actual inbox delivery or a monitored reply address. The following records are the values returned by Resend. Hostnames are relative to `hindustanjanmat.com`. TTL was Auto.
+Read-only Resend domain metadata reported `hindustanjanmat.com` verified in `ap-northeast-1`, sending and receiving enabled, with open and click tracking enabled. Provider status does not establish actual inbox delivery or a monitored reply address. The following records are the values returned by Resend. Hostnames are relative to `hindustanjanmat.com`. TTL was Auto.
 
 | Record                  | Host                                 | Required value from Resend                  | Existing value evidence        | Status                                        | Manual action                                                                                   |
 | ----------------------- | ------------------------------------ | ------------------------------------------- | ------------------------------ | --------------------------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -76,7 +76,7 @@ No authoritative DNS zone was edited or independently read. A provider verificat
 
 ## Sender and API inventory
 
-Sender names use the common suffix `@mail.hindustanjanmat.com`. General notifications use `notifications`, authentication uses `accounts`, security uses `security`, editorial news uses `editorial`, administrative messages use `admin` and automatic receipts use `noreply`. No sender is configured through a client form.
+Sender names use the common suffix `@hindustanjanmat.com`. General notifications use `notifications`, authentication uses `accounts`, security uses `security`, editorial news uses `editorial`, administrative messages use `admin` and automatic receipts use `noreply`. No sender is configured through a client form.
 
 | Resend method                                       | Local connection and scope                                                                           | Evidence                                                                    |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |

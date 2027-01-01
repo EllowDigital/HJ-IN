@@ -1,50 +1,30 @@
-# Netlify deployment
+# Hosting, discovery and maintenance
 
-The site is a server-rendered TanStack Start app. Nitro's official `netlify` preset (set in `vite.config.ts`) produces both parts of the deployment:
+## Netlify
 
-- `dist/` — browser files (`assets/`, `favicon.ico`, `robots.txt`, `_headers`, `_redirects`), published by Netlify's CDN.
-- `.netlify/functions-internal/server/` — one Netlify Function (path `/*`, static files preferred) that serves page rendering, server functions and every nested or refreshed URL. No SPA redirect file is needed.
+Build the repository root with `npm ci` and `npm run build` using the Node 22 runtime in `netlify.toml`. The Nitro Netlify preset emits `dist` and `.netlify/functions-internal/nitro.json` with a server function. Keep the standard functions directory for the scheduled newsroom worker. Prefer static assets and send unmatched routes to Nitro. A catch-all HTML fallback breaks XML, images, Auth and deep links. Lovable preview builds can select another preset. Check Netlify output in a fresh copy outside that environment before any authorized release.
 
-Builds run inside Lovable ignore the preset and target Lovable hosting instead; that is expected and does not affect Netlify.
+Use the [configuration list](releases/README.md#configuration) and [.env.example](../.env.example). Keep secret scanning enabled. Only public project configuration belongs in Vite variables. Configure Netlify functions and the Supabase Auth hook separately. The CMS needs neither a direct database password nor a JWT signing key. Use the [staff guide](staff-auth.md) and [mail guide](releases/author-photos-and-email.md) for callback, scheduler, consent and domain checks. Keep publication and mail jobs isolated from real recipients during rehearsal.
 
-## Netlify site settings
+## Search and feeds
 
-### Connect and configure the site
+- `/sitemap.xml` contains the public article URLs and the active edition homepages. `/news-sitemap.xml` uses the last 48 hours. `/image-sitemap.xml` links published stories with dedicated or featured photos to their public renditions. All three are listed in `public/robots.txt`.
+- `/rss.xml` and `/rss.xml?lang=en` publish up to 50 entries in one language. English remains empty before the edition release. Permanent story numbers supply stable RSS identifiers.
+- `src/data/feeds.server.ts` generates each response at request time using the anonymous Supabase client, active sections, release date and edition visibility. Publishing, corrections, scheduled releases, withdrawals and deletions appear on the next read. There is no mutable sitemap cache or second publishing job to keep in sync. Never serve stale static copies from the CDN.
+- Above 500 records a sitemap becomes an index. Each child at `?part=N` uses a bounded database range with deterministic ordering. A database error returns 503. Check the API row cap is at least 500. The News window uses the original publication date. Other maps use the latest valid modification date. Links with an external editorial canonical are excluded from the local article maps.
+- Run `npm run seo:generate` with a review project's `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and matching `NEWSROOM_V2` exported in the process. It uses the same generator, validates XML and writes review copies under `.output/sitemaps`. Child files use numeric suffixes. The index links to the actual hosted routes. The exporter replaces current files and cleans obsolete numbered parts after success. Do not copy these snapshots into `public`.
+- Section and search results use indexed story text, article numbers, region and language filters. A filtered query runs before pagination. Search queries have noindex metadata. Submitted searches increment aggregate counters without saving search phrases. AI SEO suggestions use the authorized gateway, consume credits and require a deliberate language-specific Apply and Save. Do not include confidential source material.
 
-1. Push this project to a GitHub, GitLab or Bitbucket repository.
-2. In Netlify, choose **Add new site → Import an existing project**, select the Git provider and repository, then authorize Netlify if asked.
-3. In the build settings, leave **Base directory** blank (this uses the repository root), set **Build command** to `npm run build` and **Publish directory** to `dist`, and leave **Functions directory** and **Package directory** blank. These values are already in `netlify.toml`, so Netlify normally detects them automatically; if the setup form shows different values, use the ones above. Do not set the functions directory to `dist` or `.netlify/functions-internal`.
-4. Before the first deploy, open **Site configuration → Environment variables** and add the variables the app needs (see below). Use the same names as shown; do not add `VITE_` to server-only secrets.
-5. Choose **Deploy site**. For later updates, push or merge to the connected production branch; Netlify will run `npm run build` and publish `dist/` on each deploy.
-6. Open the deploy's **Deploy log** if it fails. A successful build should contain both `dist/` and `.netlify/functions-internal/server/`; test the site's home page and refresh a nested route such as `/admin/login` directly.
+## Article sharing
 
-No manual redirect or serverless-function configuration is needed: the Nitro Netlify preset creates the function and routing configuration as part of the build.
+New shares go directly to `/news/<slug>-<number>`. Older number, UUID and slug links resolve through published-record checks. The story head supplies canonical, language alternates, Open Graph, Twitter Card, NewsArticle and breadcrumb metadata. The homepage provides Organization and WebSite data. Author pages use Person data.
 
-| Setting             | Value                                                               |
-| ------------------- | ------------------------------------------------------------------- |
-| Runtime             | Not set (auto-detected; Node 22 from `netlify.toml`)                |
-| Base directory      | Leave empty (repository root)                                       |
-| Package directory   | Leave empty                                                         |
-| Build command       | `npm run build`                                                     |
-| Publish directory   | `dist`                                                              |
-| Functions directory | Leave empty (the build writes `.netlify/functions-internal` itself) |
+`/share/<number>.jpg?v=<modified>` accepts only a number, checks anonymous visibility and signs a 1200 × 630 JPEG transformation for the matching Cloudinary image. A missing social image falls back to the cover, then the local branded card. There is no arbitrary URL input or public access to originals. A missing story returns 404. A failed database lookup returns 503. The version hint changes on revision and never authorizes a read.
 
-`netlify.toml` already carries the build command, publish directory and Node version.
+## Release checks
 
-## Environment variables (Site configuration → Environment variables)
+1. Run the verification commands in the [release report](releases/README.md#verification). Check a production build with `npm run test:build -- <build-directory>`. The harness blocks external fetches, requests the built SSR pages with five crawler identities and tests XML expansion and contraction.
+2. On an authorized staging site, check direct article URLs, outdated aliases, inactive sections, missing translations, withdrawn images, RSS, child sitemaps, staff sign-in and callback routes. Confirm valid JPEG bytes from an unauthenticated client. Verify a published story's title, image, locale and URL using actual platform preview tools and private test shares. Clear platform caches for corrected previews where supported.
+3. Check Core Web Vitals and server timings on representative mobile connections. Test the hourly database job and inspect scheduled mail independently. Compare the current article numbers and account owners to the pre-release inventory. Follow [activation and recovery](releases/README.md#activation-and-recovery) for rollback.
 
-Browser configuration uses only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. `VITE_SUPABASE_PROJECT_ID` is platform metadata and is not read directly by application code. These values are public Supabase project configuration, not credentials.
-
-Server-side Supabase reads use `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`; privileged CMS operations additionally require `SERVICE_ROLE_KEY`. Keep all three out of browser-prefixed variables. Cloudinary operations use `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`. `FIRST_ADMIN_EMAIL` is needed only for first-admin bootstrap, and `LOVABLE_API_KEY` is needed for AI SEO suggestions.
-
-`JWT_SECRET` and `DATABASE_URL` are optional and currently unused: authentication remains Supabase-managed, and database access goes through Supabase APIs. Do not configure them unless a future server feature explicitly needs them. The application uses the server publishable-key setting for anonymous server-side Supabase reads.
-
-Secret scanning stays on. `SECRETS_SCAN_OMIT_KEYS` in `netlify.toml` lists only public Supabase configuration values. Service-role keys, JWT secrets, database passwords and Cloudinary API secrets must never use a `VITE_` prefix or appear in browser assets. The Netlify publish directory remains `dist/`.
-
-## After the first deploy
-
-Add `https://<your-site>/admin/reset-password` to the allowed redirect addresses in Supabase Auth, so invitation and password emails open the Netlify site.
-
-## Verification record
-
-Checked from a copy built without the Lovable environment: `npm ci` and `npm run build` succeed; `dist/` and the function are generated; the function returns the homepage, contact and sign-in pages, redirects section/search URLs to their paged form and returns 404 pages for unknown addresses; no service-role, Cloudinary or gateway key value appears in `dist/` or the function files. A live Netlify deploy, signed-in CMS use and uploads on Netlify were not tested.
+The old Google Tag Manager guide described an installation that the current root no longer mounts. The path-only helper in `src/lib/gtm.ts` has tests but does not load a container. The former container reference was `GTM-PFNQ8RV5`. If explicitly reactivated, verify consent, one event per public navigation and exclusion of query strings, fragments, private CMS paths and Auth callbacks before enabling tags.

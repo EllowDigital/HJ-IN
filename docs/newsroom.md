@@ -36,7 +36,7 @@ Subscribers can request different language or category preferences by submitting
 
 ## Existing release
 
-The publication uses Hindi content and an English staff interface. The persistent share URL is `/n/<article_number>`. The current canonical URL is `/news/<slug>-<article_number>`. Historical slugs, UUIDs and obsolete canonical slugs resolve through a published-story check. Private drafts and scheduled stories remain protected. Article numbers start at 1001 and can contain gaps. They are permanent identifiers, not a count of published stories.
+The publication uses Hindi content and an English staff interface. Share buttons use the current `/news/<slug>-<article_number>` address. The permanent shortcut `/n/<article_number>` remains available. Historical slugs, UUIDs and obsolete canonical slugs resolve through a published-story check. Private drafts and scheduled stories remain protected. Article numbers start at 1001 and can contain gaps. They are permanent identifiers, not a count of published stories.
 
 ## Database and recovery
 
@@ -54,6 +54,15 @@ All signed CMS uploads pass through `authorizeUpload` and `finalizeUpload`. The 
 
 Use dynamic folders. In the Media Library, look under `HindustanJanmat/YYYY/Month`, using the full English month name. Older public IDs can still contain the previous prefix. These identifiers are part of existing signed delivery URLs. Changing them to match the folder would break those URLs.
 
+### Missing previews and deletion
+
+1. In **Admin → Media**, find the filename or article number. A failed preview can mean a missing rendition, incorrect access or an unavailable original. Choose **Verify file** as an administrator. The server checks the immutable Cloudinary asset ID and the saved resource type, public ID, version and folder. A browser 404 never initiates deletion.
+2. **No listed use** only describes the current search. The staged [media usage update](releases/12_media_usage.sql) includes both editions, historical article versions, profile photos, branding and mail attachments in the admin filter. On the existing schema, Verify file also checks visible historical snapshots. The database independently checks all protected references before removal. Keep records for a missing photo in a story or revision. Restore the original from an authorized backup and check its ID and signed derivatives. Do not discard revisions to unblock a deletion.
+3. For an unreferenced file confirmed missing, select the trash icon and confirm. The server locks the record, checks for absence again and removes only the matching database inventory, upload association and catalog row. If the file is present again, this record-only action will refuse to destroy it. A standard deletion of an existing file requests invalidation and verifies absence.
+4. If the database confirmation or Cloudinary check fails, resolve any configuration or identity warning and review **Incomplete deletions**. A retry checks provider state before requesting removal. Refresh to check the result. A missing cleanup function requires reconciliation with the recorded [newsroom controls](newsroom-controls-release.md). Never remove a database row just because a network request failed.
+
+Use JPEG, PNG, WebP or AVIF images up to 10 MB and MP4, WebM or MOV video up to 50 MB and 120 seconds. Configure signed-only authenticated presets with overwrite disabled and the exact guards in [media.ts](../src/lib/cms/media.ts). Protect private originals. A previously shared signed rendition can remain accessible outside the site.
+
 ### Audit and reconciliation
 
 Run the maintenance command on a trusted server with Node 22.18 or later and the installed project dependencies. Supply `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, `SUPABASE_URL` and `SERVICE_ROLE_KEY` from server secrets. The command also accepts `SUPABASE_SERVICE_ROLE_KEY` for the service role. Never set private credentials in browser variables.
@@ -69,4 +78,4 @@ The command scans all resource types and delivery modes before making any update
 
 The initial inventory contained 1,454 assets in the shared environment. All 15 active Hindustan Janmat images were created in December 2026. The post-move scan found all 15 in `HindustanJanmat/2026/December` and none outside. All 106 previously listed derived assets were retained. All 15 upload requests and 22 application references were checked. No unrelated assets or historical deletion records were moved.
 
-The production homepage loaded all 24 image placements and the tested article loaded both images. The production application still needs the development branch changes for the new upload policy. Run the audit again following the production release. Direct console uploads are outside the application's control.
+That earlier check loaded all 24 homepage placements and both tested article images. Repeat the inventory and signed delivery checks on the target environment after an authorized release. Direct console uploads are outside the application's control.
