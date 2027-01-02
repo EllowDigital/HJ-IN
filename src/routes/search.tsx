@@ -4,6 +4,7 @@ import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
+import { TagFilter } from "@/components/news/TagFilter";
 import { AuthorFilter } from "@/components/news/AuthorFilter";
 import { NewsCard } from "@/components/news/NewsCard";
 import { publishedListOptions } from "@/data/publication";
@@ -30,6 +31,7 @@ export const Route = createFileRoute("/search")({
     district: search.district,
     coverage: search.coverage,
     category: search.category,
+    tag: search.tag,
     state: search.state,
     city: search.city,
   }),
@@ -46,6 +48,7 @@ export const Route = createFileRoute("/search")({
           q: deps.q.trim().slice(0, 120),
           page: Math.max(1, Math.floor(deps.page)),
           ...cleanGeographicFilter(deps),
+          ...(deps.tag ? { tag: deps.tag } : {}),
           ...(deps.category ? { category: deps.category } : {}),
         }),
       ),
@@ -87,7 +90,7 @@ function SearchPage() {
     category = "",
   } = Route.useSearch();
   const current = Route.useSearch();
-  const { lang, from, until, author, sort } = current;
+  const { lang, from, until, author, sort, tag } = current;
   const english = lang === "en";
   const q = String(rawTerm);
   const { categories, upgraded } = usePublication(english);
@@ -105,6 +108,7 @@ function SearchPage() {
     country ||
     coverage ||
     category ||
+    tag ||
     author ||
     from ||
     until
@@ -127,6 +131,7 @@ function SearchPage() {
         country: country || undefined,
         district: district || undefined,
         coverage: coverage || undefined,
+        tag,
         category: category || undefined,
         state: state || undefined,
         city: city || undefined,
@@ -167,7 +172,7 @@ function SearchPage() {
             <option value="hi">हिन्दी</option>
             <option value="en">English</option>
           </select>
-          {q && (
+          {q && !tag && (
             <select
               aria-label={english ? "Sort results" : "क्रम बदलें"}
               value={sort ?? "latest"}
@@ -242,6 +247,7 @@ function SearchPage() {
                 q,
                 page: 1,
                 ...cleanGeographicFilter({ state, city, country, district, coverage }),
+                tag,
                 category: e.target.value || undefined,
               },
             })
@@ -255,6 +261,13 @@ function SearchPage() {
           ))}
         </select>
       </label>
+      <TagFilter
+        english={english}
+        selected={tag}
+        onPick={(slug) =>
+          navigate({ to: "/search", search: { ...current, tag: slug, sort: undefined, page: 1 } })
+        }
+      />
       <LocationFilter
         english={english}
         state={state}
@@ -273,6 +286,7 @@ function SearchPage() {
               sort,
               q,
               page: 1,
+              tag,
               category: category || undefined,
               state: next.state || undefined,
               city: next.city || undefined,
@@ -320,6 +334,7 @@ function SearchPage() {
                 country: country || undefined,
                 district: district || undefined,
                 coverage: coverage || undefined,
+                tag,
                 category: category || undefined,
                 state: state || undefined,
                 city: city || undefined,
@@ -350,6 +365,7 @@ function SearchPage() {
                 country: country || undefined,
                 district: district || undefined,
                 coverage: coverage || undefined,
+                tag,
                 category: category || undefined,
                 state: state || undefined,
                 city: city || undefined,

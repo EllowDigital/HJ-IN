@@ -66,6 +66,9 @@ export const articleInputSchema = z
     content: z.object({
       version: z.literal(1),
       summary: z.string().max(3000).optional(),
+      focusKeyword: z.string().trim().max(100).optional(),
+      coverAlt: z.string().max(250).optional(),
+      coverCaption: z.string().max(500).optional(),
       blocks: z.array(z.record(z.string(), z.unknown())).max(2000),
     }),
     category_id: z.string().uuid(),

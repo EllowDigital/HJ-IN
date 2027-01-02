@@ -108,4 +108,24 @@ create trigger hj_verified_upload after update of media_asset_id on public.media
  execute function private.hj_media_receipt();
 create trigger hj_verified_replacement after update of version on public.media_assets for each row
  when (new.version<>old.version) execute function private.hj_media_receipt();
+-- Resolve retained history for a whole inventory page in a single request.
+-- Use the administrator's existing read policies. Never return snapshot content.
+create function public.hj_media_revision_links(_ids uuid[]) returns jsonb
+language plpgsql stable security invoker set search_path='' as $$
+begin
+ if not coalesce(private.has_staff_role(array['admin','super_admin']::public.app_role[]),false)
+ then raise exception 'Active admin required' using errcode='42501';end if;
+ if _ids is null or cardinality(_ids) not between 1 and 100 then raise exception 'Invalid selection';end if;
+ return (select coalesce(jsonb_object_agg(i.id::text,coalesce(link.label,'')),'{}'::jsonb)
+   from unnest(_ids) i(id)
+   left join lateral (
+     select 'Revision '||r.revision||coalesce(' of #'||a.article_number,'') label
+     from public.article_revisions r left join public.articles a on a.id=r.article_id
+     where r.snapshot->>'featured_media_id'=i.id::text or r.snapshot->>'social_media_id'=i.id::text
+        or (r.snapshot->'media') ? i.id::text
+     order by r.saved_at,r.revision limit 1
+   ) link on true);
+end $$;
+revoke all on function public.hj_media_revision_links(uuid[]) from public,anon;
+grant execute on function public.hj_media_revision_links(uuid[]) to authenticated;
 notify pgrst,'reload schema';

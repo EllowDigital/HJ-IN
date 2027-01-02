@@ -1,6 +1,7 @@
 import { PublicationImage } from "@/components/news/PublicationImage";
 import { Fragment, type ReactNode } from "react";
 import type { ArticleNode } from "@/lib/cms/content";
+import { isSecureArticleLink } from "@/lib/cms/article-links";
 type Node = {
   type?: string;
   text?: string;
@@ -23,11 +24,7 @@ export function ArticleBody({ blocks }: { blocks: ArticleNode[] }) {
         if (mark.type === "underline") value = <u key={id}>{value}</u>;
         if (mark.type === "strike") value = <s key={id}>{value}</s>;
         if (mark.type === "code") value = <code key={id}>{value}</code>;
-        if (
-          mark.type === "link" &&
-          typeof mark.attrs?.["href"] === "string" &&
-          mark.attrs["href"].startsWith("https://")
-        )
+        if (mark.type === "link" && isSecureArticleLink(mark.attrs?.["href"]))
           value = (
             <a
               key={id}

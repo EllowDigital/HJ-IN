@@ -13,7 +13,12 @@ import {
   mediaDeliveryUrl,
 } from "./cloudinary.server";
 import { removeFile, CleanupIssue } from "./cleanup.server";
-import { scanMedia, forgetVerification,loadMediaInventory,revisionLink } from "./media-verification.server";
+import {
+  scanMedia,
+  forgetVerification,
+  loadMediaInventory,
+  revisionLinks,
+} from "./media-verification.server";
 import { canAdminister, isReviewer, validateMedia } from "./permissions";
 import { uploadPresets } from "./media";
 import { setResponseHeader } from "@tanstack/react-start/server";
@@ -52,10 +57,6 @@ export const authorizeUpload = createServerFn({ method: "POST" })
       (data.type === "video" && data.purpose !== "articles/videos")
     )
       throw new Error("Choose an allowed media type and size.");
-    const config = cloudinaryConfig();
-    await verifyUploadPreset(data.type);
-    const id = crypto.randomUUID();
-
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: existing, error: checkError } = await context.supabase
       .from("media_catalog")
@@ -66,6 +67,10 @@ export const authorizeUpload = createServerFn({ method: "POST" })
       .maybeSingle();
     if (checkError) throw new Error("Unable to check the file.");
     if (existing) throw new Error("File already uploaded. Look for " + existing.filename);
+    // A duplicate or a failed catalog read does not need a Cloudinary request.
+    const config = cloudinaryConfig();
+    await verifyUploadPreset(data.type);
+    const id = crypto.randomUUID();
     const { data: serial, error: serialError } = await supabaseAdmin.rpc("next_upload_serial");
     if (serialError || !serial) throw new Error("Could not assign a filename.");
     const destination = uploadDestination(mediaStem(data.title, data.number, data.kind, serial));
@@ -151,7 +156,7 @@ export const finalizeUpload = createServerFn({ method: "POST" })
       _asset: asset as unknown as Json,
     });
     if (error || !id) throw new Error("Media metadata could not be finalized.");
-    return { id };
+    return { id, version: asset.version };
   });
 export const mediaPreview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -314,31 +319,62 @@ export const pendingMedia = createServerFn({ method: "GET" })
     if (error) throw new Error("Unable to check incomplete deletions.");
     // Deleted entries retained solely for revision history are complete.
     // Keep the interrupted queue for real retries, including legacy orphans.
-    const history=await Promise.all(data.map(async row=>row.status==="deleted"?
-      await revisionLink(context.supabase,row.id).catch(()=>"unknown"):""));
-    return data.filter((_,i)=>!history[i]).map((row) => ({
-      id: row.id,
-      legacy: row.status === "deleted",
-      name: row.cloudinary_public_id.split("/").pop() + "." + row.format,
-    }));
+    const history = await revisionLinks(
+      context.supabase,
+      data.filter((row) => row.status === "deleted").map((row) => row.id),
+    );
+    if ([...history.values()].includes("unknown"))
+      throw new Error("Unable to check deletion history.");
+    return data
+      .filter((row) => !history.get(row.id))
+      .map((row) => ({
+        id: row.id,
+        legacy: row.status === "deleted",
+        name: row.cloudinary_public_id.split("/").pop() + "." + row.format,
+      }));
   });
-export const mediaInventory=createServerFn({method:"POST"})
+export const mediaInventory = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({after:z.string().uuid().nullable()}))
-  .handler(async({context,data})=>{
-    const role=await requireStaff(context.supabase,context.userId);
-    setResponseHeader("Cache-Control","private, no-store");
-    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
-    return loadMediaInventory({db:context.supabase,service:supabaseAdmin,actor:context.userId,admin:canAdminister(role)},data.after);
+  .validator(z.object({ after: z.string().uuid().nullable() }))
+  .handler(async ({ context, data }) => {
+    const role = await requireStaff(context.supabase, context.userId);
+    setResponseHeader("Cache-Control", "private, no-store");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return loadMediaInventory(
+      {
+        db: context.supabase,
+        service: supabaseAdmin,
+        actor: context.userId,
+        admin: canAdminister(role),
+      },
+      data.after,
+    );
   });
 export const verifyMediaBatch = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator(z.object({files:z.array(z.object({id:z.string().uuid(),version:z.number().int().positive().safe()})).min(1).max(10),force:z.boolean()}))
+  .validator(
+    z.object({
+      files: z
+        .array(z.object({ id: z.string().uuid(), version: z.number().int().positive().safe() }))
+        .min(1)
+        .max(10),
+      force: z.boolean(),
+    }),
+  )
   .handler(async ({ context, data }) => {
     const role = await requireStaff(context.supabase, context.userId, data.force);
     setResponseHeader("Cache-Control", "private, no-store");
-    const {supabaseAdmin}=await import("@/integrations/supabase/client.server");
-    return scanMedia({db:context.supabase,service:supabaseAdmin,actor:context.userId,admin:canAdminister(role)},data.files,data.force);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    return scanMedia(
+      {
+        db: context.supabase,
+        service: supabaseAdmin,
+        actor: context.userId,
+        admin: canAdminister(role),
+      },
+      data.files,
+      data.force,
+    );
   });
 
 export const replaceMediaImage = createServerFn({ method: "POST" })

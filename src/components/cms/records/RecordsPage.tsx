@@ -17,6 +17,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   listRecords,
   listCategoryOptions,
+  reorderCategories,
   saveRecord,
   deleteRecord,
   updateContact,
@@ -54,6 +55,10 @@ import {
   Pencil,
   Trash2,
   Plus,
+  Copy,
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
   ChevronLeft,
   ChevronRight,
   Search,
@@ -63,6 +68,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CoverageFilter } from "@/components/news/CoverageFilter";
+import { termSlug } from "@/lib/cms/taxonomy";
 import { categoryDescendants, categoryPath, cleanGeographicFilter } from "@/lib/cms/classification";
 import { useWorkspaceLayout } from "@/hooks/useWorkspacePreference";
 import {
@@ -125,6 +131,12 @@ export function RecordsPage({
   articleFilters?: ArticleListFilters;
   onArticleFiltersChange?: (next: Partial<ArticleListFilters>) => void;
 }) {
+  const taxonomy = table === "categories" || table === "tags";
+  const reorder = useServerFn(reorderCategories);
+  const [termSort, setTermSort] = useState<"manual" | "name" | "used">(
+    table === "categories" ? "manual" : "name",
+  );
+  const [moving, setMoving] = useState<string | null>(null);
   const categoryFn = useServerFn(listCategoryOptions);
   const list = useServerFn(listRecords),
     save = useServerFn(saveRecord),
@@ -156,6 +168,8 @@ export function RecordsPage({
   const page = articleFilters ? articleFilters.page - 1 : localPage;
   const status = articleStatuses.find((s) => s === articleFilters?.status) ?? "";
   const extra = {
+    ...(articleFilters?.tag ? { tag: articleFilters.tag } : {}),
+    ...(articleFilters?.flag ? { flag: articleFilters.flag } : {}),
     ...(articleFilters?.author ? { author: articleFilters.author } : {}),
     ...(articleFilters?.from ? { from: articleFilters.from } : {}),
     ...(articleFilters?.to ? { to: articleFilters.to } : {}),
@@ -184,13 +198,14 @@ export function RecordsPage({
   const trash = useServerFn(changeArticleTrash);
   const restore = useMutation({
     mutationFn: (input: Parameters<typeof trash>[0]["data"]) => trash({ data: input }),
-    onSuccess: async () => {
+    onSuccess: async (_, input) => {
       setSelected([]);
-      toast.success("Restored as a draft.");
+      toast.success(input.restore ? "Restored as a draft." : "Moved to Trash.");
       await refresh();
       await client.invalidateQueries({ queryKey: ["editorial-article"] });
     },
-    onError: () => toast.error("Unable to restore. Reload the list and check your permissions."),
+    onError: () =>
+      toast.error("Unable to move the article. Reload the list and check your permissions."),
   });
   const [selected, setSelected] = useState<string[]>([]);
   const [quick, setQuick] = useState<{
@@ -218,9 +233,13 @@ export function RecordsPage({
   const search = routeTerm ?? debounced;
   const client = useQueryClient();
   const [record, setRecord] = useState<Record<string, unknown> | null>(null);
-  const [deleting, setDeleting] = useState<{ id: string; label: string; version: string } | null>(
-    null,
-  );
+  const [deleting, setDeleting] = useState<{
+    id: string;
+    label: string;
+    version: string;
+    usage: number;
+    children: number;
+  } | null>(null);
   const [error, setError] = useState("");
   const categoryOptions = useQuery({
     queryKey: ["cms-category-options"],
@@ -231,13 +250,24 @@ export function RecordsPage({
   const categoryFilter = articleFilters?.category ?? "";
   const geography = cleanGeographicFilter(articleFilters ?? {});
   const rows = useQuery({
-    queryKey: ["cms-records", table, page, search, status, extra, categoryFilter, geography],
+    queryKey: [
+      "cms-records",
+      table,
+      page,
+      search,
+      status,
+      extra,
+      categoryFilter,
+      geography,
+      termSort,
+    ],
     queryFn: () =>
       list({
         data: {
           table,
           page,
           q: search,
+          ...(taxonomy ? { termSort } : {}),
           ...(table === "articles"
             ? {
                 status,
@@ -264,6 +294,38 @@ export function RecordsPage({
     if (table === "articles")
       keys.push(["desk"], ["cms-media"], ["article-history"], ["cms-analytics"], ["cms-cleanup"]);
     await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
+  }
+  const reorderMutation = useMutation({
+    mutationFn: (items: { id: string; version: string }[]) => reorder({ data: { items } }),
+    onSuccess: async () => {
+      await refresh();
+      toast.success("Category order saved.");
+    },
+    onError: (err) => toast.error(err.message || "Refresh and try moving the category again."),
+  });
+  const sortable =
+    table === "categories" &&
+    termSort === "manual" &&
+    !q &&
+    !search &&
+    !rows.isFetching &&
+    !rows.isPlaceholderData &&
+    !reorderMutation.isPending &&
+    canEdit;
+  function moveCategory(source: string, target: number) {
+    setMoving(null);
+    if (!sortable || !rows.data) return;
+    const items = rows.data.rows.map((row) => ({
+      id: String(row["id"]),
+      version: String(row["updated_at"]),
+    }));
+    const i = items.findIndex((item) => item.id === source);
+    if (i < 0 || target === i || target < 0 || target >= items.length) return;
+    const [item] = items.splice(i, 1);
+    if (item) {
+      items.splice(target, 0, item);
+      reorderMutation.mutate(items);
+    }
   }
   const saveMutation = useMutation({
     mutationFn: (input: Parameters<typeof save>[0]) => save(input),
@@ -354,6 +416,8 @@ export function RecordsPage({
     status,
     categoryFilter,
     extra.author,
+    extra.flag,
+    extra.tag,
     extra.from,
     extra.to,
     extra.sort && extra.sort !== "updated",
@@ -452,6 +516,21 @@ export function RecordsPage({
               {selectedFilterCount > 0 && <strong>{selectedFilterCount}</strong>}
             </Button>
           )}
+          {taxonomy && (
+            <select
+              aria-label="Sort records"
+              className="min-h-11 rounded-sm border bg-background px-3 text-sm"
+              value={termSort}
+              onChange={(e) => {
+                setTermSort(e.target.value as typeof termSort);
+                setPage(0);
+              }}
+            >
+              {table === "categories" && <option value="manual">Manual order</option>}
+              <option value="name">Alphabetical</option>
+              <option value="used">Most used</option>
+            </select>
+          )}
           <div className="record-selects" id="record-selects">
             {articleFilters && onArticleFiltersChange && (
               <>
@@ -482,6 +561,37 @@ export function RecordsPage({
                         {articleStatusLabels[s]}
                       </option>
                     ))}
+                </select>
+                <select
+                  aria-label="Article tag"
+                  className="min-h-11 min-w-0 flex-1 border bg-background px-2"
+                  value={extra.tag ?? ""}
+                  onChange={(e) => onArticleFiltersChange({ tag: e.target.value, page: 1 })}
+                >
+                  <option value="">All tags</option>
+                  {choices?.tags?.map((t) => (
+                    <option key={t.id} value={t.id} lang="hi">
+                      {t.name_hi}
+                    </option>
+                  ))}
+                  {extra.tag && !choices?.tags?.some((t) => t.id === extra.tag) && (
+                    <option value={extra.tag}>Selected tag</option>
+                  )}
+                </select>
+                <select
+                  aria-label="Article highlight"
+                  className="min-h-11 min-w-0 flex-1 border bg-background px-2"
+                  value={extra.flag ?? ""}
+                  onChange={(e) =>
+                    onArticleFiltersChange({
+                      flag: (e.target.value as ArticleListFilters["flag"]) || undefined,
+                      page: 1,
+                    })
+                  }
+                >
+                  <option value="">All highlights</option>
+                  <option value="featured">Featured</option>
+                  <option value="breaking">Breaking News</option>
                 </select>
                 <select
                   aria-label="Author"
@@ -609,6 +719,8 @@ export function RecordsPage({
                   q: "",
                   status: "",
                   author: "",
+                  tag: "",
+                  flag: undefined,
                   from: "",
                   to: "",
                   sort: undefined,
@@ -785,14 +897,43 @@ export function RecordsPage({
                 </tr>
               </thead>
               <tbody className="record-rows">
-                {rows.data.rows.map((raw) => {
+                {rows.data.rows.map((raw, index) => {
                   const row = raw as unknown as Record<string, unknown>,
                     id = String(row["id"]),
                     label = recordLabel(row);
                   return (
-                    <tr key={id} className="record-row" data-selected={selected.includes(id)}>
+                    <tr
+                      key={id}
+                      className="record-row"
+                      data-selected={selected.includes(id) || moving === id}
+                      onDragOver={(e) => {
+                        if (moving && sortable) e.preventDefault();
+                      }}
+                      onDrop={(e) => {
+                        if (moving && sortable) {
+                          e.preventDefault();
+                          moveCategory(moving, index);
+                        }
+                      }}
+                    >
                       <td>
                         <div className="record-identity">
+                          {sortable && (
+                            <span
+                              aria-hidden
+                              className="cursor-grab p-1 text-muted-foreground"
+                              title="Drag to reorder"
+                              draggable
+                              onDragStart={(e) => {
+                                e.dataTransfer.setData("text/plain", id);
+                                e.dataTransfer.effectAllowed = "move";
+                                setMoving(id);
+                              }}
+                              onDragEnd={() => setMoving(null)}
+                            >
+                              <GripVertical size={18} />
+                            </span>
+                          )}
                           {table === "articles" && (
                             <div className="record-identifiers">
                               {(canEdit || (canTrash && inTrash)) && (
@@ -849,8 +990,27 @@ export function RecordsPage({
                                 {label}
                               </p>
                             )}
-                            {table === "categories" && Boolean(row["parent_id"]) && (
-                              <p className="mt-1 text-xs text-muted-foreground">Subcategory</p>
+                            {taxonomy && (
+                              <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+                                {table === "categories" && (
+                                  <>
+                                    <span>Order {Number(row["display_order"] ?? 0)}</span>
+                                    {!!row["parent"] && (
+                                      <span>Parent · {String(row["parent"])}</span>
+                                    )}
+                                    {Number(row["children"]) > 0 && (
+                                      <span>Subcategories · {Number(row["children"])}</span>
+                                    )}
+                                  </>
+                                )}
+                                <Link
+                                  to="/admin/articles"
+                                  search={table === "tags" ? { tag: id } : { category: id }}
+                                  className="font-semibold text-primary hover:underline"
+                                >
+                                  {Number(row["usage"] ?? 0)} linked articles
+                                </Link>
+                              </div>
                             )}
                             {table === "articles" && (
                               <div className="record-metadata">
@@ -941,6 +1101,70 @@ export function RecordsPage({
                       </td>
                       <td>
                         <div className="record-actions">
+                          {sortable && (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                title="Move up"
+                                aria-label={"Move up " + label}
+                                disabled={index === 0}
+                                onClick={() => moveCategory(id, index - 1)}
+                              >
+                                <ArrowUp />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                title="Move down"
+                                aria-label={"Move down " + label}
+                                disabled={index + 1 === rows.data?.rows.length}
+                                onClick={() => moveCategory(id, index + 1)}
+                              >
+                                <ArrowDown />
+                              </Button>
+                            </>
+                          )}
+                          {table === "articles" &&
+                            !inTrash &&
+                            access &&
+                            access.role !== "contributor" && (
+                              <Button variant="ghost" size="icon" asChild>
+                                <Link
+                                  to="/admin/articles/new"
+                                  search={{ duplicate: id }}
+                                  aria-label="Duplicate article"
+                                  title="Duplicate as a new draft"
+                                >
+                                  <Copy />
+                                </Link>
+                              </Button>
+                            )}
+                          {table === "articles" && !inTrash && canTrash && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label="Move article to Trash"
+                              title="Move to Trash"
+                              disabled={restore.isPending || rows.isFetching}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    "Move “" +
+                                      label +
+                                      "” to Trash? It will no longer be publicly available.",
+                                  )
+                                )
+                                  restore.mutate({
+                                    id,
+                                    version: String(row["updated_at"]),
+                                    restore: false,
+                                  });
+                              }}
+                            >
+                              <Trash2 />
+                            </Button>
+                          )}
                           {table === "articles" && (
                             <>
                               {access?.newsroom && !inTrash && (
@@ -1072,7 +1296,13 @@ export function RecordsPage({
                               disabled={busy || rows.isPlaceholderData}
                               onClick={() => {
                                 deleteMutation.reset();
-                                setDeleting({ id, label, version: String(row["updated_at"]) });
+                                setDeleting({
+                                  id,
+                                  label,
+                                  usage: Number(row["usage"] ?? 0),
+                                  children: Number(row["children"] ?? 0),
+                                  version: String(row["updated_at"]),
+                                });
                               }}
                             >
                               <Trash2 />
@@ -1205,6 +1435,14 @@ export function RecordsPage({
                         onChange={(e) =>
                           setRecord({
                             ...record,
+                            ...(record &&
+                            taxonomy &&
+                            field === "name_hi" &&
+                            !record["id"] &&
+                            (!record["slug"] ||
+                              record["slug"] === termSlug(String(record["name_hi"] ?? "")))
+                              ? { slug: termSlug(e.target.value) }
+                              : {}),
                             [field]:
                               field.endsWith("_at") && e.target.value
                                 ? new Date(e.target.value).toISOString()
@@ -1286,7 +1524,9 @@ export function RecordsPage({
           <DialogHeader>
             <DialogTitle>Permanently delete this record?</DialogTitle>
             <DialogDescription>
-              This cannot be undone. Linked records may prevent deletion.
+              {deleting && (deleting.usage || deleting.children)
+                ? `This record is used by ${deleting.usage} articles and ${deleting.children} subcategories. Reassign them or deactivate the record to preserve existing links.`
+                : "This cannot be undone. Linked records may prevent deletion."}
             </DialogDescription>
           </DialogHeader>
           <p className="break-words border-l-2 border-destructive pl-3 text-sm font-semibold">
@@ -1309,7 +1549,7 @@ export function RecordsPage({
             </Button>
             <Button
               variant="destructive"
-              disabled={deleteMutation.isPending}
+              disabled={deleteMutation.isPending || Boolean(deleting?.usage || deleting?.children)}
               onClick={() => {
                 if (deleting && canDelete)
                   deleteMutation.mutate({

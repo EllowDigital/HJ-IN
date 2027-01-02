@@ -62,7 +62,7 @@ export async function providerResponse(
     const body = await response.text();
     if (
       (!body && allowEmpty) ||
-      /(?:resource|asset|image|video|public id)[^\n]*(?:not found|does not exist)|^not found[.: ]*$/i.test(
+      /(?:resource|asset|image|video|public id)[^\n]*(?:not found|does not exist)/i.test(
         (body ? JSON.parse(body)?.error?.message : "") ?? "",
       )
     )
@@ -75,8 +75,8 @@ export async function providerResponse(
     throw new CleanupIssue("Cloudinary returned an invalid response.");
   return found;
 }
-export async function verifyProvider(asset: Identity) {
-  const found = await providerResponse(await provider(asset).read(), true);
+export async function verifyProvider(asset: Identity, allowEmpty = false) {
+  const found = await providerResponse(await provider(asset).read(), allowEmpty);
   if (!found) return "missing";
   if (!sameIdentity(asset, found))
     throw new CleanupIssue(
@@ -86,7 +86,7 @@ export async function verifyProvider(asset: Identity) {
 }
 
 export async function removeFromProvider(asset: Identity, missingOnly = false) {
-  if ((await verifyProvider(asset)) === "missing") return "missing";
+  if ((await verifyProvider(asset, !missingOnly)) === "missing") return "missing";
   if (missingOnly)
     throw new CleanupIssue("The file is present again. No Cloudinary deletion was requested.");
   const { id, base, headers } = provider(asset);
@@ -97,7 +97,10 @@ export async function removeFromProvider(asset: Identity, missingOnly = false) {
     headers,
     signal: AbortSignal.timeout(8000),
   });
-  if ((!response.ok && response.status !== 404) || (await verifyProvider(asset)) !== "missing")
+  if (
+    (!response.ok && response.status !== 404) ||
+    (await verifyProvider(asset, true)) !== "missing"
+  )
     throw new CleanupIssue(
       "Cleanup incomplete. Cloudinary removal is unconfirmed. Retry under Incomplete deletions.",
     );
@@ -118,6 +121,7 @@ export async function removeFile(
   expectedVersion?: number,
 ) {
   let claimed: Awaited<ReturnType<typeof control>> | undefined;
+  let confirmedMissing: Identity | undefined;
   if (missingOnly || expectedVersion !== undefined) {
     const current = await db
       .from("media_assets")
@@ -142,6 +146,7 @@ export async function removeFile(
           (await providerResponse(await provider(row).byPublicId()))
         )
           throw new CleanupIssue("The file or public ID is present again. Nothing removed.");
+        confirmedMissing = row;
       } catch (error) {
         if (error instanceof CleanupIssue) throw error;
         throw new CleanupIssue("Absence could not be confirmed. No record removed.");
@@ -201,7 +206,21 @@ export async function removeFile(
   )
     throw new Error("The media record changed.");
   try {
-    const resultAtProvider = await removeFromProvider(asset, missingOnly);
+    // On the legacy two-phase path, reuse the two fresh absence checks only
+    // for this exact locked target. Never fall through to a provider DELETE.
+    if (
+      confirmedMissing &&
+      (confirmedMissing.cloudinary_asset_id !== asset.cloudinary_asset_id ||
+        confirmedMissing.cloudinary_public_id !== asset.cloudinary_public_id ||
+        confirmedMissing.delivery_type !== asset.delivery_type ||
+        confirmedMissing.resource_type !== asset.resource_type ||
+        confirmedMissing.secure_url !== asset.secure_url ||
+        confirmedMissing.version !== asset.version)
+    )
+      throw new CleanupIssue("The media identity changed. No record removed.");
+    const resultAtProvider = confirmedMissing
+      ? ("missing" as const)
+      : await removeFromProvider(asset, missingOnly);
     const result = await control(db, "hj_finish_media", {
       _actor: actor,
       _id: id,

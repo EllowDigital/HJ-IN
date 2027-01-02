@@ -1,10 +1,20 @@
 import { useEditor, useEditorState, EditorContent, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Image from "@tiptap/extension-image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { articleLinkHref, articleLinkOptions, prepareEditorLinks } from "@/lib/cms/article-links";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MediaLibrary } from "@/components/cms/media/MediaLibrary";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
   Bold,
@@ -32,10 +42,13 @@ export function RichEditor({
   uploadContext?: import("@/lib/cms/media").UploadContext;
 }) {
   const [mediaOpen, setMediaOpen] = useState(false);
+  const [link, setLink] = useState<string | null>(null);
+  const [linkError, setLinkError] = useState(false);
+  const linkId = useId();
   const outgoing = useRef<JSONContent | null>(null);
   const editor = useEditor({
     extensions: [
-      StarterKit,
+      StarterKit.configure({ link: articleLinkOptions }),
       Image.extend({
         addAttributes() {
           return {
@@ -52,7 +65,7 @@ export function RichEditor({
     shouldRerenderOnTransaction: false,
     editable: !readOnly,
     onUpdate: ({ editor }) => {
-      const next = editor.getJSON();
+      const next = prepareEditorLinks(editor.getJSON());
       outgoing.current = next;
       onChange(next);
     },
@@ -125,8 +138,9 @@ export function RichEditor({
       label: "Link",
       icon: Link2,
       run: () => {
-        const url = window.prompt("HTTPS link");
-        if (url && /^https:\/\//.test(url)) editor.chain().focus().setLink({ href: url }).run();
+        const current = editor.getAttributes("link")["href"];
+        setLinkError(false);
+        setLink(articleLinkHref(current) ?? "");
       },
     },
   ];
@@ -183,6 +197,84 @@ export function RichEditor({
         </div>
       )}
       <EditorContent className="editor-scroll" editor={editor} />
+      <Dialog
+        open={link !== null && !readOnly}
+        onOpenChange={(open) => {
+          if (!open) setLink(null);
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{active?.Link ? "Edit article link" : "Add article link"}</DialogTitle>
+            <DialogDescription>
+              Web addresses use HTTPS. Email addresses and phone numbers stay as text.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="grid gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const href = articleLinkHref(link);
+              if (!href) {
+                setLinkError(true);
+                return;
+              }
+              const chain = editor.chain().focus();
+              const applied =
+                editor.state.selection.empty && !editor.isActive("link")
+                  ? chain
+                      .insertContent({
+                        type: "text",
+                        text: href,
+                        marks: [{ type: "link", attrs: { href } }],
+                      })
+                      .run()
+                  : chain.extendMarkRange("link").setLink({ href }).run();
+              if (applied) setLink(null);
+              else setLinkError(true);
+            }}
+          >
+            <Label htmlFor={linkId}>Web address</Label>
+            <Input
+              id={linkId}
+              inputMode="url"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="https://example.com/news"
+              value={link ?? ""}
+              aria-invalid={linkError}
+              aria-describedby={linkError ? linkId + "-error" : undefined}
+              onChange={(event) => {
+                setLink(event.target.value);
+                setLinkError(false);
+              }}
+            />
+            {linkError && (
+              <p role="alert" id={linkId + "-error"} className="text-sm text-destructive">
+                Enter a valid web address, such as https://example.com/news.
+              </p>
+            )}
+            <DialogFooter className="flex-wrap gap-2">
+              {active?.Link && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    editor.chain().focus().extendMarkRange("link").unsetLink().run();
+                    setLink(null);
+                  }}
+                >
+                  Remove link
+                </Button>
+              )}
+              <Button type="button" variant="outline" onClick={() => setLink(null)}>
+                Cancel
+              </Button>
+              <Button type="submit">Apply link</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
       <Dialog open={mediaOpen} onOpenChange={setMediaOpen}>
         <DialogContent className="max-h-[85vh] max-w-5xl overflow-y-auto">
           <DialogHeader>

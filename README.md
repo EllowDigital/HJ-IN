@@ -26,7 +26,7 @@
 
 Only staff-published stories appear publicly. An empty database deliberately produces empty news pages, not sample reporting.
 
-See the [newsroom guide](docs/newsroom.md) for database versions, Cloudinary folder verification and recovery.
+The Media Library reuses saved checks for unchanged images and videos. Administrators can run **Verify All Media** for a fresh check. Shared results and image replacement require the managed database updates described in the [newsroom guide](docs/newsroom.md). The guide also covers Cloudinary folders, deletion safeguards and recovery.
 
 The [newsroom upgrade report and runbook](docs/releases/README.md) covers seven roles, linked bylines, approvals, editions, the publishing calendar, notifications and Resend. The newsroom switch in `.env.example` defaults to off. The [author photo and mail report](docs/releases/author-photos-and-email.md) explains both Authors screens, the single `RESEND_API_KEY` setting, installation, the signed Auth hook, DNS evidence and remaining live checks. Stage the SQL and application together. Later grants close the legacy write path, so do not run the scripts against an active legacy editor.
 

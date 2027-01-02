@@ -1,7 +1,7 @@
 import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { searchPublication } from "./search.server";
+import { searchPublication, publicTags } from "./search.server";
 
 export const listPublished = createServerFn({ method: "GET" })
   .validator(
@@ -12,6 +12,11 @@ export const listPublished = createServerFn({ method: "GET" })
       until: z.iso.date().optional(),
       sort: z.enum(["latest", "relevance"]).optional(),
       q: z.string().max(120).optional(),
+      tag: z
+        .string()
+        .max(300)
+        .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+        .optional(),
       category: z.string().max(300).optional(),
 
       coverage: z.string().max(80).optional(),
@@ -36,8 +41,22 @@ export const listPublished = createServerFn({ method: "GET" })
       sort: data.sort,
 
       ...(data.q?.trim() ? { q: data.q.trim() } : {}),
+      ...(data.tag ? { tag: data.tag } : {}),
       ...(data.category ? { category: data.category } : {}),
       ...cleanGeographicFilter(data),
     });
     return { articles: result.articles, total: result.total, pageSize: 12 };
   });
+
+export const listPublicTags = createServerFn({ method: "GET" })
+  .validator(
+    z.object({
+      slug: z
+        .string()
+        .max(300)
+        .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+        .optional(),
+      q: z.string().trim().max(120).optional(),
+    }),
+  )
+  .handler(({ data }) => publicTags(data));

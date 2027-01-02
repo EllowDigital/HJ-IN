@@ -14,6 +14,7 @@ const api = vi.hoisted(() => ({
   updateMediaMetadata: vi.fn(),
   mediaPreview: vi.fn(),
   deleteMedia: vi.fn(),
+  mediaInventory: vi.fn(),
   verifyMediaBatch: vi.fn(),
   replaceMediaImage: vi.fn(),
   authorizeUpload: vi.fn(),
@@ -59,6 +60,7 @@ beforeEach(() => {
     canDelete: false,
   });
   api.mediaPreview.mockResolvedValue({ url: "/preview.jpg" });
+  api.mediaInventory.mockResolvedValue(inventory());
   api.verifyMediaBatch.mockResolvedValue(scanPage("present"));
   api.pendingMedia.mockResolvedValue([]);
 });
@@ -70,6 +72,17 @@ afterEach(() => {
   localStorage.clear();
 });
 
+function inventory() {
+  return {
+    total: 1,
+    next: null,
+    shared: true,
+    replacementReady: true,
+    rows: [
+      { id: "one", version: 7, filename: "cover.jpg", saved: null, pending: false, busy: false },
+    ],
+  };
+}
 function scanPage(status: string, history = "", pending = false) {
   return {
     results: [{ id: "one", version: 7, status, history, reason: "", pending }],
@@ -85,32 +98,94 @@ async function admin() {
   return mount();
 }
 
-it("runs a single scan across pages, reports progress and allows a forced refresh", async () => {
-  const first = scanPage("present");
+it("loads saved results from Supabase and contacts the provider only for new files until manual verification", async () => {
+  const base = inventory();
+  const existing = { ...base.rows[0], saved: scanPage("present").results[0] };
+  const second = { ...base.rows[0], filename: "clip.mp4", id: "two" };
+  api.mediaInventory
+    .mockResolvedValueOnce({ ...base, total: 2, next: "one", rows: [existing] })
+    .mockResolvedValueOnce({ ...base, total: null, rows: [second] })
+    .mockResolvedValue({ ...base, total: 2, rows: [existing, second] });
+  const failed = { ...scanPage("failed").results[0], id: "two" };
   api.verifyMediaBatch
-    .mockResolvedValueOnce({ ...first, total: 2, next: "one" })
-    .mockResolvedValueOnce({
-      ...first,
-      total: null,
-      results: [{ ...first.results[0], id: "two", status: "failed" }],
-    });
+    .mockResolvedValueOnce({ results: [failed], warning: "" })
+    .mockResolvedValueOnce({ results: [existing.saved, failed], warning: "" });
   await admin();
-  expect(await screen.findByText("Checking 1 of 2")).toBeVisible();
-  const button = screen.getByRole("button", { name: "Verify All Media" });
-  expect(button).toBeDisabled();
+  const button = await screen.findByRole("button", { name: "Verify All Media" });
   expect(screen.queryByRole("button", { name: "Verify file" })).toBeNull();
-  await screen.findByText("Checked 2 of 2");
+  await screen.findByText("Files 2 of 2");
   expect(screen.getByText("1 verified")).toBeVisible();
   expect(screen.getByText("1 failed")).toBeVisible();
+  expect(screen.getByText(/1 saved.*1 checked now/)).toBeVisible();
+  expect(api.mediaInventory.mock.calls.map((c) => c[0].data)).toEqual([
+    { after: null },
+    { after: "one" },
+  ]);
   expect(api.verifyMediaBatch.mock.calls.map((c) => c[0].data)).toEqual([
-    { after: null, force: false },
-    { after: "one", force: false },
+    { files: [{ id: "two", version: 7 }], force: false },
   ]);
   fireEvent.click(button);
-  await waitFor(() => expect(api.verifyMediaBatch).toHaveBeenCalledTimes(3));
-  expect(api.verifyMediaBatch.mock.calls[2]?.[0].data).toEqual({ after: null, force: true });
+  await waitFor(() => expect(api.verifyMediaBatch).toHaveBeenCalledTimes(2));
+  expect(api.verifyMediaBatch.mock.calls[1]?.[0].data).toEqual({
+    files: [
+      { id: "one", version: 7 },
+      { id: "two", version: 7 },
+    ],
+    force: true,
+  });
 });
-
+it("retains verified status across remounts, searches, view changes and time without automatic rechecks", async () => {
+  const base = inventory();
+  api.mediaInventory.mockResolvedValue({ ...base, shared: false });
+  const first = await admin();
+  await screen.findByText("Verified");
+  first.unmount();
+  vi.spyOn(Date, "now").mockReturnValue(Date.now() + 365 * 86400000);
+  const second = await admin();
+  await screen.findByText(/1 saved.*0 checked now/);
+  fireEvent.click(screen.getByRole("radio", { name: "Table" }));
+  expect(api.verifyMediaBatch).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "Verify All Media" }));
+  await waitFor(() => expect(api.verifyMediaBatch).toHaveBeenCalledTimes(2));
+  second.unmount();
+  api.mediaInventory.mockResolvedValue({
+    ...base,
+    shared: false,
+    rows: [{ ...base.rows[0], version: 8 }],
+  });
+  api.verifyMediaBatch.mockResolvedValue({
+    results: [{ ...scanPage("present").results[0], version: 8 }],
+    warning: "",
+  });
+  await admin();
+  await waitFor(() => expect(api.verifyMediaBatch).toHaveBeenCalledTimes(3));
+  expect(api.verifyMediaBatch.mock.calls[2]?.[0].data).toEqual({
+    files: [{ id: "one", version: 8 }],
+    force: false,
+  });
+});
+it("does not start automatic checks for a fully verified shared inventory, even in a fresh session", async () => {
+  const base = inventory();
+  api.mediaInventory.mockResolvedValue({
+    ...base,
+    rows: [{ ...base.rows[0], saved: scanPage("present").results[0] }],
+  });
+  const first = await admin();
+  await screen.findByText("Verified");
+  first.unmount();
+  localStorage.clear();
+  mount(undefined, "another");
+  await screen.findByText(/1 saved.*0 checked now/);
+  expect(api.verifyMediaBatch).not.toHaveBeenCalled();
+});
+it("handles another tab checking a file without issuing verification or deletion requests", async () => {
+  const base = inventory();
+  api.mediaInventory.mockResolvedValue({ ...base, rows: [{ ...base.rows[0], busy: true }] });
+  await admin();
+  await screen.findByText(/Another session/);
+  expect(api.verifyMediaBatch).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Delete file" })).toBeDisabled();
+});
 it("rechecks a missing record without authorizing a provider delete, even after cancel", async () => {
   api.verifyMediaBatch.mockResolvedValue(scanPage("missing"));
   api.deleteMedia.mockResolvedValue({ ok: false, message: "Protected by another revision." });

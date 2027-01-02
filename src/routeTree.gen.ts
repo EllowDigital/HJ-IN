@@ -31,6 +31,7 @@ import { Route as CategorySlugRouteImport } from './routes/category.$slug'
 import { Route as NIdRouteImport } from './routes/n.$id'
 import { Route as NewsSlugRouteImport } from './routes/news.$slug'
 import { Route as ShareImageRouteImport } from './routes/share.$image'
+import { Route as TagSlugRouteImport } from './routes/tag.$slug'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated.admin.index'
 import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authenticated.admin.analytics'
 import { Route as AuthenticatedAdminArticlesRouteImport } from './routes/_authenticated.admin.articles'
@@ -159,6 +160,11 @@ const ShareImageRoute = ShareImageRouteImport.update({
   path: '/share/$image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const TagSlugRoute = TagSlugRouteImport.update({
+  id: '/tag/$slug',
+  path: '/tag/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -284,6 +290,7 @@ export interface FileRoutesByFullPath {
   '/n/$id': typeof NIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/share/$image': typeof ShareImageRoute
+  '/tag/$slug': typeof TagSlugRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/articles': typeof AuthenticatedAdminArticlesRouteWithChildren
   '/admin/authors': typeof AuthenticatedAdminAuthorsRoute
@@ -324,6 +331,7 @@ export interface FileRoutesByTo {
   '/n/$id': typeof NIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/share/$image': typeof ShareImageRoute
+  '/tag/$slug': typeof TagSlugRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/authors': typeof AuthenticatedAdminAuthorsRoute
   '/admin/breaking-news': typeof AuthenticatedAdminBreakingNewsRoute
@@ -366,6 +374,7 @@ export interface FileRoutesById {
   '/n/$id': typeof NIdRoute
   '/news/$slug': typeof NewsSlugRoute
   '/share/$image': typeof ShareImageRoute
+  '/tag/$slug': typeof TagSlugRoute
   '/_authenticated/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/_authenticated/admin/articles': typeof AuthenticatedAdminArticlesRouteWithChildren
   '/_authenticated/admin/authors': typeof AuthenticatedAdminAuthorsRoute
@@ -409,6 +418,7 @@ export interface FileRouteTypes {
     | '/n/$id'
     | '/news/$slug'
     | '/share/$image'
+    | '/tag/$slug'
     | '/admin/analytics'
     | '/admin/articles'
     | '/admin/authors'
@@ -449,6 +459,7 @@ export interface FileRouteTypes {
     | '/n/$id'
     | '/news/$slug'
     | '/share/$image'
+    | '/tag/$slug'
     | '/admin/analytics'
     | '/admin/authors'
     | '/admin/breaking-news'
@@ -490,6 +501,7 @@ export interface FileRouteTypes {
     | '/n/$id'
     | '/news/$slug'
     | '/share/$image'
+    | '/tag/$slug'
     | '/_authenticated/admin/analytics'
     | '/_authenticated/admin/articles'
     | '/_authenticated/admin/authors'
@@ -532,6 +544,7 @@ export interface RootRouteChildren {
   NIdRoute: typeof NIdRoute
   NewsSlugRoute: typeof NewsSlugRoute
   ShareImageRoute: typeof ShareImageRoute
+  TagSlugRoute: typeof TagSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -688,6 +701,13 @@ declare module '@tanstack/react-router' {
       path: '/share/$image'
       fullPath: '/share/$image'
       preLoaderRoute: typeof ShareImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tag/$slug': {
+      id: '/tag/$slug'
+      path: '/tag/$slug'
+      fullPath: '/tag/$slug'
+      preLoaderRoute: typeof TagSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/admin/': {
@@ -911,6 +931,7 @@ const rootRouteChildren: RootRouteChildren = {
   NIdRoute: NIdRoute,
   NewsSlugRoute: NewsSlugRoute,
   ShareImageRoute: ShareImageRoute,
+  TagSlugRoute: TagSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

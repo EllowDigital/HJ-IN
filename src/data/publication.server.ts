@@ -77,6 +77,7 @@ export async function readPublication(
     coverage?: string;
     q?: string;
     category?: string;
+    tag?: string;
     page?: number;
     pageSize?: number;
   } = {},
@@ -93,6 +94,7 @@ export async function readPublication(
     .select("id,slug,name_hi,name_en,parent_id")
     .eq("is_active", true)
     .order("display_order")
+    .order("id")
     .limit(1000);
   // Only a section filter needs the category tree before the story query can be written.
   const tree = byCategory ? await categoryQuery : null;
@@ -116,13 +118,17 @@ export async function readPublication(
     "section:categories!articles_category_id_fkey!inner(is_active),id,language,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,location_scope,location_state,location_city,coverage_level,published_at,updated_at,is_featured,is_breaking,article_popularity(views),article_categories(category_id),article_locations(country,state,district,city),article_media(media_asset_id,purpose)" +
     (multi ? ",translation_group_id,editorial,article_authors(author_id,position,credit)" : "") +
     (byAuthor ? ",matches_author:article_authors!inner(author_id)" : "") +
-    (filter.number ? ",content,social_media_id,seo_title,seo_description" : "") +
+    (filter.number
+      ? ",content,social_media_id,seo_title,seo_description,article_tags(tags(name_hi,slug,is_active))"
+      : "") +
+    (filter.tag ? ",matches_tags:article_tags!inner(tags!inner(slug,is_active))" : "") +
     (category ? ",matches_categories:article_categories!inner(category_id)" : "") +
     (geo ? ",matches_locations:article_locations!inner(country,state,district,city)" : "");
   type PublicationRow = Database["public"]["Tables"]["articles"]["Row"] & {
     editorial?: Partial<Editorial>;
     article_authors?: { author_id: string; position: number; credit: string }[];
     article_popularity?: { views: number } | null;
+    article_tags?: { tags: { name_hi: string; slug: string; is_active: boolean } | null }[];
     article_categories?: { category_id: string }[];
     article_media?: { media_asset_id: string; purpose: string }[];
     article_locations?: {
@@ -152,6 +158,10 @@ export async function readPublication(
       "matches_author.author_id",
       filter.authorIds ?? [filter.author!],
     );
+  if (filter.tag)
+    articleQuery = articleQuery
+      .eq("matches_tags.tags.slug", filter.tag)
+      .eq("matches_tags.tags.is_active", true);
   if (filter.from) articleQuery = articleQuery.gte("published_at", filter.from + "T00:00:00+05:30");
   if (filter.until)
     articleQuery = articleQuery.lt(
@@ -186,6 +196,7 @@ export async function readPublication(
   let ranked: { total: number; ids: string[] } | null = null;
   if (
     upgraded &&
+    !filter.tag &&
     filter.sort === "relevance" &&
     filter.q?.trim() &&
     !isArticleNumber(filter.q.trim())
@@ -390,7 +401,15 @@ export async function readPublication(
     if (!category || !a.published_at) return [];
     const author = authorsById.get(a.author_id ?? "");
     const image = assets.get(a.featured_media_id ?? "");
-    const content = a.content as { blocks?: unknown[]; summary?: unknown };
+    const content = a.content as {
+      blocks?: unknown[];
+      summary?: unknown;
+      coverAlt?: unknown;
+      coverCaption?: unknown;
+    };
+    const topics = (a.article_tags ?? [])
+      .flatMap(({ tags: t }) => (t?.is_active ? [{ slug: t.slug, name_hi: t.name_hi }] : []))
+      .sort((a, b) => a.name_hi.localeCompare(b.name_hi, "hi"));
     const linked = assets.get(videos.get(a.id) ?? "");
     const video = linked?.resource_type === "video" ? linked : undefined;
     const body = (content?.blocks ?? []).map(text).filter(Boolean);
@@ -486,12 +505,21 @@ export async function readPublication(
       )
         .map((id) => categoriesById.get(id)?.slug)
         .filter((slug): slug is string => Boolean(slug)),
-      tags: [],
+      tags: topics.map((t) => t.name_hi),
+      ...(topics.length ? { topics } : {}),
       image: image ? (delivery.get(image.id) ?? "") : "",
       ...(image && imageSets.has(image.id) ? { imageSet: imageSets.get(image.id)! } : {}),
-      imageCaption: a.editorial?.caption || (a.language === "hi" && image?.caption_hi) || "",
+      imageCaption:
+        a.editorial?.caption ||
+        (typeof content?.coverCaption === "string" && content.coverCaption) ||
+        (a.language === "hi" && image?.caption_hi) ||
+        "",
       imageCredit: image?.credit ?? "",
-      imageAlt: a.editorial?.alt || (a.language === "hi" && image?.alt_text_hi) || a.title,
+      imageAlt:
+        a.editorial?.alt ||
+        (typeof content?.coverAlt === "string" && content.coverAlt) ||
+        (a.language === "hi" && image?.alt_text_hi) ||
+        a.title,
       author: localName(author) ?? "",
       ...(author?.photo ? { authorPhoto: author.photo } : {}),
       location: a.article_locations?.length

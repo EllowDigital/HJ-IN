@@ -55,12 +55,19 @@ await run(
     read("scripts/fixtures/image-replacement.sql"),
   true,
 );
-console.log("Baseline, legacy cleanup and standalone image replacement passed");
+await run(
+  "Standalone verification ledger",
+  read("docs/releases/14_media_verification.sql") +
+    "\n" +
+    read("scripts/fixtures/media-verification.sql"),
+  true,
+);
+console.log("Baseline, legacy cleanup, standalone verification and image replacement passed");
 const releases = readdirSync("docs/releases")
   .filter((f) => f.endsWith(".sql"))
   .sort();
 if (
-  releases.length < 13 ||
+  releases.length < 14 ||
   releases.some((name, i) => !name.startsWith(String(i + 1).padStart(2, "0") + "_"))
 )
   throw new Error("Missing or out-of-order newsroom release file.");
@@ -74,7 +81,8 @@ await run(
   read("scripts/fixtures/image-replacement.sql"),
   true,
 );
-console.log("Media references, replacement, retry and orphan checks passed.");
+await run("Shared media verification", read("scripts/fixtures/media-verification.sql"), true);
+console.log("Media verification, concurrent claims, replacement, retry and orphan checks passed.");
 await run("verification", read("scripts/fixtures/newsroom.sql"));
 await run("mail verification", read("scripts/fixtures/mail.sql"));
 console.log("Editorial workflow, delivery and consent checks passed.");
