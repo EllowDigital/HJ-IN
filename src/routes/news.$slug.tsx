@@ -9,7 +9,7 @@ import { CategoryLabel } from "@/components/news/CategoryLabel";
 import { NewsCard } from "@/components/news/NewsCard";
 import { SectionHeader } from "@/components/news/SectionHeader";
 import { StoryPicks } from "@/components/news/StoryPicks";
-import { storyPicks } from "@/data/recommendations";
+import { recommendationArchive, storyPicks } from "@/data/recommendations";
 import { termLanguage } from "@/lib/cms/taxonomy";
 import { formatDate, shortPlace } from "@/data/news";
 import { publicationOptions, publishedListOptions, usePublication } from "@/data/publication";
@@ -56,21 +56,20 @@ export const Route = createFileRoute("/news/$slug")({
       .slice(0, 10);
     // Older topics may be absent from the recent edition. Limit the fallback to
     // one cached public query and keep the story readable if it fails.
-    const topic = article.topics?.[0]?.slug;
-    const needsArchive = home.truncated && storyPicks(article, home.articles).related.length < 3;
+    const archiveFilter = home.truncated && recommendationArchive(article, home.articles);
     const [selected, archive] = await Promise.all([
       numbers.length
         ? getRelatedStories({
             data: { numbers, lang: article.language === "en" ? "en" : "hi" },
           }).catch(() => [])
         : [],
-      needsArchive
+      archiveFilter
         ? context.queryClient
             .fetchQuery(
               publishedListOptions({
                 lang: article.language === "en" ? "en" : "hi",
                 page: 1,
-                ...(topic ? { tag: topic } : { category: article.category }),
+                ...archiveFilter,
               }),
             )
             .then((result) => result.articles)
@@ -285,8 +284,7 @@ function ArticlePage() {
     }
   }, [a.id, record]);
   const { related, latest, popular, more } = storyPicks(a, articles);
-  const first = related.length ? related : latest;
-  const columns = Number(first.length > 0) + Number(popular.length > 0);
+  const columns = [related, latest, popular].filter((list) => list.length > 0).length;
   return (
     <div lang={a.language ?? "hi"} className="container-news edition-page py-6">
       <nav
@@ -497,11 +495,8 @@ function ArticlePage() {
         </article>
         {columns > 0 && (
           <div className="reader-rails">
-            <StoryPicks
-              kind={related.length ? "related" : "latest"}
-              stories={first}
-              section={a.category}
-            />
+            <StoryPicks kind="related" stories={related} section={a.category} />
+            <StoryPicks kind="latest" stories={latest} />
             <StoryPicks kind="popular" stories={popular} />
           </div>
         )}

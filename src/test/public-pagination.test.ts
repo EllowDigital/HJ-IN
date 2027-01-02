@@ -12,6 +12,12 @@ const fixture = vi.hoisted(() => ({
     excerpt: "Published article",
     content: { blocks: [] },
     category_id: "cat",
+    article_locations:
+      i === 0
+        ? [{ country: "India", state: "Uttar Pradesh", district: "Lucknow", city: null }]
+        : [],
+    location_city: i === 1 ? "Lucknow" : null,
+    location_state: i === 1 ? "Uttar Pradesh" : null,
     author_id: null,
     featured_media_id: null,
     social_media_id: null,
@@ -73,6 +79,16 @@ describe("Complete published-news pagination", () => {
     vi.stubEnv("SUPABASE_URL", "https://test.example");
     vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "public-test");
     fixture.term = "";
+  });
+  it("retains new and legacy public coverage for nearby story selection", async () => {
+    const { articles } = await readPublication({ page: 1, pageSize: 3 });
+    expect(articles[0]?.coverageLocations).toEqual([
+      { country: "India", state: "Uttar Pradesh", district: "Lucknow", city: "" },
+    ]);
+    expect(articles[1]?.coverageLocations).toEqual([
+      { country: "", state: "Uttar Pradesh", district: "", city: "Lucknow" },
+    ]);
+    expect(articles[2]?.coverageLocations).toBeUndefined();
   });
   it("returns stories beyond the former latest-100 boundary", async () => {
     const page = await readPublication({ page: 9, pageSize: 12 });

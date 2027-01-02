@@ -19,10 +19,16 @@ async function copyText(text: string) {
     field.style.position = "fixed";
     field.style.opacity = "0";
     document.body.appendChild(field);
-    field.select();
-    const done = document.execCommand?.("copy") ?? false;
-    field.remove();
-    return done;
+    const previous = document.activeElement;
+    try {
+      field.select();
+      return document.execCommand?.("copy") ?? false;
+    } catch {
+      return false;
+    } finally {
+      field.remove();
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+    }
   }
 }
 
@@ -111,7 +117,9 @@ function ShareActions({
     try {
       await navigator.share({ title, url });
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) await copy();
+      if (error && typeof error === "object" && "name" in error && error.name === "AbortError")
+        return;
+      await copy();
     }
   }
   const copyLabel = english ? "Copy link" : "लिंक कॉपी करें";
@@ -123,43 +131,47 @@ function ShareActions({
       className={cn("share-actions flex items-center gap-2 flex-wrap", className)}
     >
       {!compact && <span className="kicker mr-1">{label}</span>}
-      {networks.map((key) => {
-        const name = platformName(key, english);
-        return (
-          <a
-            key={key}
-            href={targets[key]}
-            aria-label={name}
-            title={name}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="social-icon"
-            data-platform={key}
-          >
-            <SocialIcon platform={key} />
-          </a>
-        );
-      })}
-      <button
-        type="button"
-        aria-label={copyLabel}
-        title={copyLabel}
-        className="social-icon"
-        onClick={copy}
-      >
-        <Link2 size={20} aria-hidden />
-      </button>
-      {native && (
+      <div className="flex flex-wrap items-center gap-1.5">
+        {networks.map((key) => {
+          const name = platformName(key, english);
+          return (
+            <a
+              key={key}
+              href={targets[key]}
+              aria-label={name}
+              title={name}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="social-icon"
+              data-platform={key}
+            >
+              <SocialIcon platform={key} />
+            </a>
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
-          aria-label={more}
-          title={more}
+          aria-label={copyLabel}
+          title={copyLabel}
           className="social-icon"
-          onClick={share}
+          onClick={copy}
         >
-          <Share2 size={19} aria-hidden />
+          <Link2 size={20} aria-hidden />
         </button>
-      )}
+        {native && (
+          <button
+            type="button"
+            aria-label={more}
+            title={more}
+            className="social-icon"
+            onClick={share}
+          >
+            <Share2 size={19} aria-hidden />
+          </button>
+        )}
+      </div>
     </div>
   );
 }

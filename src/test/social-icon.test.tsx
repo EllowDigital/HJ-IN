@@ -49,6 +49,30 @@ describe("Platform icons", () => {
       url: "https://hindustanjanmat.com/category/local",
     });
   });
+  it("restores focus to the story when a reader dismisses the share dialog with Escape", async () => {
+    render(<ShareButton path="/news/current-2001" title="SBI" english />);
+    const trigger = screen.getByRole("button", { name: "Share · SBI" });
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
+  it("leaves the clipboard alone when the native sheet is cancelled", async () => {
+    const share = vi.fn().mockRejectedValue({ name: "AbortError" });
+    const writeText = vi.fn();
+    vi.stubGlobal(
+      "navigator",
+      Object.create(navigator, {
+        share: { value: share },
+        clipboard: { value: { writeText } },
+      }),
+    );
+    render(<ShareButton path="/category/local" title="Local" english variant="bar" />);
+    fireEvent.click(await screen.findByRole("button", { name: "More sharing options" }));
+    await waitFor(() => expect(share).toHaveBeenCalledOnce());
+    expect(writeText).not.toHaveBeenCalled();
+  });
   it.each([
     ["wa.me", "whatsapp"],
     ["chat.whatsapp.com", "whatsapp"],

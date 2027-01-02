@@ -415,6 +415,18 @@ export async function readPublication(
     const topics = (a.article_tags ?? [])
       .flatMap(({ tags: t }) => (t?.is_active ? [{ slug: t.slug, name_hi: t.name_hi }] : []))
       .sort((a, b) => a.name_hi.localeCompare(b.name_hi, "hi"));
+    // Keep the public coverage fields available for matching related stories.
+    // Older articles store their city and state on the article itself.
+    const locations = a.article_locations?.length
+      ? a.article_locations.map((l) => ({
+          country: l.country,
+          state: l.state ?? "",
+          district: l.district ?? "",
+          city: l.city ?? "",
+        }))
+      : a.location_city
+        ? [{ country: "", state: a.location_state ?? "", district: "", city: a.location_city }]
+        : [];
     const linked = assets.get(videos.get(a.id) ?? "");
     const video = linked?.resource_type === "video" ? linked : undefined;
     const body = (content?.blocks ?? []).map(text).filter(Boolean);
@@ -527,16 +539,9 @@ export async function readPublication(
         a.title,
       author: localName(author) ?? "",
       ...(author?.photo ? { authorPhoto: author.photo } : {}),
-      location: a.article_locations?.length
-        ? coverageSummary(
-            a.article_locations.map((l) => ({
-              country: l.country,
-              state: l.state ?? "",
-              district: l.district ?? "",
-              city: l.city ?? "",
-            })),
-            a.language === "en",
-          )
+      ...(locations.some((l) => l.district || l.city) ? { coverageLocations: locations } : {}),
+      location: locations.length
+        ? coverageSummary(locations, a.language === "en")
         : [a.location_city, a.location_state]
             .filter(Boolean)
             .map((v) => (a.language === "en" ? placeKey(v ?? "") : placeLabel(v)))

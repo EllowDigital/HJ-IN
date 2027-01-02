@@ -28,6 +28,15 @@ Object.assign(process.env, {
 });
 const now = new Date(Date.now() - 60000).toISOString();
 const topic = { name_hi: "लखनऊ", slug: "lucknow", is_active: true };
+const profiles = {
+  whatsapp: "https://wa.me/0000000000",
+  x: "https://x.com/fixture",
+  instagram: "https://www.instagram.com/fixture",
+  facebook: "https://www.facebook.com/fixture",
+  youtube: "https://www.youtube.com/@fixture",
+  telegram: "https://t.me/fixture",
+  linkedin: "https://www.linkedin.com/company/fixture",
+};
 const rows = ["hi", "en"].map((language, i) => ({
   id: "00000000-0000-4000-8000-00000000000" + (i + 1),
   article_number: 1007 + i,
@@ -91,8 +100,24 @@ globalThis.fetch = async (input, init) => {
       return Response.json([
         { id: "cat", name_en: "Local", name_hi: "स्थानीय", slug: "local", is_active: true },
       ]);
-    if (["breaking_news", "site_settings", "media_assets"].includes(table))
-      return Response.json([]);
+    if (table === "site_settings")
+      return Response.json([
+        {
+          setting_value: {
+            name_hi: "हिन्दुस्तान जनमत",
+            tagline: "",
+            social_links: profiles,
+            contact_email: "",
+            contact_phone: "",
+            address: "",
+            seo_description: "",
+            footer: "",
+          },
+          logo_media_id: null,
+          favicon_media_id: null,
+        },
+      ]);
+    if (["breaking_news", "media_assets"].includes(table)) return Response.json([]);
     if (table === "articles") {
       calls.push(p);
       const filtered = inventory.filter(
@@ -100,6 +125,8 @@ globalThis.fetch = async (input, init) => {
           (!p.has("matches_tags.tags.slug") ||
             p.get("matches_tags.tags.slug") === "eq." + topic.slug) &&
           (!p.has("language") || p.get("language") === "eq." + a.language) &&
+          (!p.has("translation_group_id") ||
+            p.get("translation_group_id") === "eq." + a.translation_group_id) &&
           (!p.has("article_number") || p.get("article_number") === "eq." + a.article_number) &&
           p.get("id") !== "neq." + a.id,
       );
@@ -190,6 +217,23 @@ for (const agent of [
     assert.equal(tag("og:type"), "article");
     assert.equal(tag("twitter:card"), "summary_large_image");
     assert.equal(tag("og:url"), "https://hindustanjanmat.com" + path);
+    const bars = [...doc.querySelectorAll("main .share-actions")];
+    assert.equal(bars.length, 2);
+    const actions = bars.flatMap((bar) => [...bar.querySelectorAll("a[data-platform]")]);
+    const accounts = [...doc.querySelectorAll("footer .social-links a[data-platform]")];
+    for (const bar of bars)
+      assert.deepEqual(
+        [...bar.querySelectorAll("a")].map((a) => a.dataset.platform),
+        ["whatsapp", "facebook", "x", "telegram", "linkedin"],
+      );
+    assert.equal(accounts.length, Object.keys(profiles).length);
+    for (const a of [...actions, ...accounts]) {
+      assert.ok(a.querySelector('svg[aria-hidden="true"]'));
+      assert.ok(a.getAttribute("aria-label"));
+      assert.equal(a.textContent.trim(), "");
+    }
+    for (const a of accounts) assert.equal(a.href, profiles[a.dataset.platform]);
+    for (const a of actions) assert.ok(decodeURIComponent(a.href).includes(tag("og:url")));
     assert.equal(doc.querySelector('link[rel="canonical"]').href, tag("og:url"));
     assert.equal(doc.querySelectorAll("link[hreflang]").length, 2);
     const image = new URL(tag("og:image"));
@@ -280,6 +324,37 @@ await route("/api/mail-worker", 401, "POST");
 await route("/api/resend", 503, "POST");
 await route("/api/subscription", 400);
 await route("/api/subscription", 400, "POST");
+// Exercise the final reader layout with more coverage than fits in the related list.
+const englishTag = { tags: { slug: "sbi", name_hi: "SBI", is_active: true } };
+inventory = [
+  { ...rows[0], article_tags: [englishTag] },
+  rows[1],
+  ...Array.from({ length: 10 }, (_, i) => ({
+    ...rows[0],
+    id: "00000000-0000-4000-8000-00000000001" + i,
+    article_number: 1100 + i,
+    slug: "coverage",
+    title: "समाचार " + i,
+    translation_group_id: "story-" + i,
+    article_tags: i === 0 ? [englishTag] : [],
+    article_popularity: { views: 10 + i },
+  })),
+];
+const reader = new JSDOM(await (await route("/news/fixture-1007", 200)).text());
+const page = reader.window.document;
+assert.equal(page.querySelector('main nav a[href="/tag/sbi"]')?.getAttribute("lang"), "en");
+assert.equal(page.querySelector(".reader-layout")?.dataset.rails, "2");
+assert.equal(
+  page.querySelector(".picks-related h3 a")?.getAttribute("href"),
+  "/news/coverage-1100",
+);
+const picks = [...page.querySelectorAll(".reader-picks h3 a, .story-deck h3 a")].map((a) =>
+  a.getAttribute("href"),
+);
+assert.equal(picks.length, 10);
+assert.equal(new Set(picks).size, 10);
+assert.ok(picks.every((href) => href.startsWith("/news/coverage-")));
+reader.window.close();
 const snapshots = resolve(output, ".output", "sitemap-test");
 inventory = Array.from({ length: 505 }, (_, i) => ({ ...rows[0], article_number: 2000 + i }));
 await exportSitemaps(snapshots);
