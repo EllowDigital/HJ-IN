@@ -1,5 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { NewsCard } from "@/components/news/NewsCard";
+import {SectionFeed} from "@/components/news/SectionFeed";
+import {termLanguage} from "@/lib/cms/taxonomy";
 import { editionLinks } from "@/data/edition-links";
 import { publicFilters } from "@/data/public-filters";
 import { publishedListOptions, publicationOptions } from "@/data/publication";
@@ -61,9 +62,9 @@ function TagArchive() {
   const edition = english ? { lang: "en" as const } : {};
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
-    <section className="container-news py-8" lang={english ? "en" : "hi"}>
+    <section className="container-news edition-page py-6" lang={english ? "en" : "hi"}>
       <div className="section-rule mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold leading-relaxed sm:text-3xl" lang="hi">
+        <h1 className="text-2xl font-extrabold leading-relaxed sm:text-3xl" lang={termLanguage(topic.name_hi)}>
           {topic.name_hi}
         </h1>
         <Link
@@ -78,11 +79,7 @@ function TagArchive() {
         {total} {english ? "stories" : "ख़बरें"}
       </p>
       {articles.length ? (
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {articles.map((a, i) => (
-            <NewsCard key={a.id} article={a} showExcerpt priority={i === 0} />
-          ))}
-        </div>
+        <SectionFeed stories={articles} english={english}/>
       ) : (
         <p>
           {english
