@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import {SectionFeed} from "@/components/news/SectionFeed";
-import {termLanguage} from "@/lib/cms/taxonomy";
+import { SectionFeed } from "@/components/news/SectionFeed";
+import { termLanguage } from "@/lib/cms/taxonomy";
 import { editionLinks } from "@/data/edition-links";
 import { publicFilters } from "@/data/public-filters";
 import { publishedListOptions, publicationOptions } from "@/data/publication";
@@ -64,7 +64,10 @@ function TagArchive() {
   return (
     <section className="container-news edition-page py-6" lang={english ? "en" : "hi"}>
       <div className="section-rule mb-5 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold leading-relaxed sm:text-3xl" lang={termLanguage(topic.name_hi)}>
+        <h1
+          className="text-2xl font-extrabold leading-relaxed sm:text-3xl"
+          lang={termLanguage(topic.name_hi)}
+        >
           {topic.name_hi}
         </h1>
         <Link
@@ -79,7 +82,7 @@ function TagArchive() {
         {total} {english ? "stories" : "ख़बरें"}
       </p>
       {articles.length ? (
-        <SectionFeed stories={articles} english={english}/>
+        <SectionFeed stories={articles} english={english} />
       ) : (
         <p>
           {english

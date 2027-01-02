@@ -9,16 +9,7 @@ import { getSectionLinks } from "@/data/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { publicationOptions } from "@/data/publication";
 
-const socialLabels: Record<string, string> = {
-  facebook: "फ़ेसबुक",
-  instagram: "इंस्टाग्राम",
-  youtube: "यूट्यूब",
-  whatsapp: "व्हाट्सऐप",
-  telegram: "टेलीग्राम",
-  x: "एक्स",
-  twitter: "एक्स",
-  linkedin: "लिंक्डइन",
-};
+import { SocialProfileLink } from "@/components/ui/SocialIcon";
 export function Footer() {
   const edition = useEdition();
   const publication = useQuery(publicationOptions(edition === "en")).data;
@@ -62,15 +53,7 @@ export function Footer() {
           {settings?.address && <p className="mt-2 text-sm">{settings.address}</p>}
           <div className="social-links mt-5 flex flex-wrap gap-2">
             {Object.entries(settings?.social_links ?? {}).map(([name, url]) => (
-              <a
-                key={name}
-                href={url}
-                rel="noopener noreferrer"
-                target="_blank"
-                className="text-sm capitalize hover:underline"
-              >
-                {socialLabels[name.toLowerCase()] ?? name}
-              </a>
+              <SocialProfileLink key={name} url={url} english={english} />
             ))}
           </div>
         </div>

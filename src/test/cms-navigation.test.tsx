@@ -182,6 +182,25 @@ describe("CMS list navigation", () => {
     });
   });
 
+  it("creates an English tag in administration and preserves a manual slug", async () => {
+    calls.list.mockResolvedValue({ rows: [], count: 0 });
+    calls.save.mockResolvedValueOnce({ id: "sbi" });
+    render(wrap(new QueryClient(), "tags"));
+    fireEvent.click(await screen.findByRole("button", { name: "Add tag" }));
+    const name = screen.getByLabelText("Name · Hindi or English");
+    const slug = screen.getByLabelText("URL slug");
+    fireEvent.change(name, { target: { value: "SBI डेटा लीक" } });
+    expect(slug).toHaveValue("sbi-data-leak");
+    fireEvent.change(slug, { target: { value: "sbi-news" } });
+    fireEvent.change(name, { target: { value: "SBI" } });
+    expect(slug).toHaveValue("sbi-news");
+    fireEvent.click(screen.getByRole("button", { name: "Save record" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls.save.mock.calls[0]?.[0].data.record).toMatchObject({
+      name_hi: "SBI",
+      slug: "sbi-news",
+    });
+  });
   it("closes a successful tag form, then preserves edits and version when a later save fails", async () => {
     const row = { id: "saved-tag", name_hi: "नगर", slug: "nagar", updated_at: "returned" };
     calls.list
@@ -190,7 +209,9 @@ describe("CMS list navigation", () => {
     calls.save.mockResolvedValueOnce(row).mockRejectedValueOnce(new Error("Tag is taken."));
     render(wrap(new QueryClient(), "tags"));
     fireEvent.click(await screen.findByRole("button", { name: "Add tag" }));
-    fireEvent.change(screen.getByLabelText("Name · Hindi or English"), { target: { value: "नगर" } });
+    fireEvent.change(screen.getByLabelText("Name · Hindi or English"), {
+      target: { value: "नगर" },
+    });
     expect(screen.getByLabelText("URL slug")).toHaveValue("nagar");
     fireEvent.click(screen.getByLabelText("Active and available"));
     fireEvent.click(screen.getByRole("button", { name: "Save record" }));

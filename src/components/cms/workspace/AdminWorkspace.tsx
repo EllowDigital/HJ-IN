@@ -210,7 +210,7 @@ export function AdminWorkspace({
           },
         ]
       : []),
-    { title:"Workspace",items:[{to:"/admin/about",label:"About",icon:Info}] },
+    { title: "Workspace", items: [{ to: "/admin/about", label: "About", icon: Info }] },
   ];
   const all = groups.flatMap((g) => g.items);
   const isActive = (to: To) => {

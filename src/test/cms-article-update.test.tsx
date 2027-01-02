@@ -401,6 +401,27 @@ describe("Compact article workspace", () => {
       secondary_categories: [child.id],
     });
   });
+  it("submits English acronyms once from Coverage with mixed Hindi tags", async () => {
+    calls.term
+      .mockResolvedValueOnce({ id: "sbi", kind: "term", name_hi: "SBI", is_active: true })
+      .mockResolvedValueOnce({
+        id: "mixed",
+        kind: "term",
+        name_hi: "SBI डेटा लीक",
+        is_active: true,
+      });
+    openEditor(true);
+    await screen.findByRole("textbox", { name: "Article Title" });
+    click(/^Settings/);
+    click("Coverage");
+    const input = screen.getByLabelText("समाचार टैग (Article Tags)");
+    fireEvent.paste(input, { clipboardData: { getData: () => "SBI, SBI डेटा लीक, SBI" } });
+    expect(await screen.findByRole("button", { name: "Remove SBI डेटा लीक" })).toBeVisible();
+    expect(calls.term.mock.calls.map(([args]) => args.data.record.slug)).toEqual([
+      "sbi",
+      "sbi-data-leak",
+    ]);
+  });
   it("keeps pending and failed Hindi tags across tabs and retries only the remaining tag", async () => {
     calls.term
       .mockResolvedValueOnce({ kind: "term", is_active: true, id: "t1", name_hi: "शिक्षा" })

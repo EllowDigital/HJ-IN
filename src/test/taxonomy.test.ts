@@ -4,6 +4,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { searchFilters } from "@/data/public-filters";
 import { normalizeArticleFilters } from "@/lib/cms/listing";
 import {
+  tagSlug,
   termName,
   termKey,
   termSlug,
@@ -27,6 +28,23 @@ describe("Newsroom names and filters", () => {
     for (const invalid of ["English only", "   ", "खेल,शिक्षा", "खेल <img>", "अ".repeat(201)])
       expect(validateTermName(invalid)).toBeTruthy();
     expect(validateTermName("खेल 2027")).toBe("");
+  });
+  it("accepts English and mixed tags, keeps Hindi categories and creates readable slugs", () => {
+    for (const [label, slug] of [
+      ["SBI", "sbi"],
+      ["S.B.I.", "sbi"],
+      ["SBI डेटा लीक", "sbi-data-leak"],
+      ["एसबीआई", "sbi"],
+      ["साइबर सुरक्षा", "cyber-security"],
+      ["शिक्षा २०२७", "shiksha-2027"],
+      ["UPI Fraud", "upi-fraud"],
+    ] as const) {
+      expect(validateTermName(label, "tags")).toBe("");
+      expect(tagSlug(label)).toBe(slug);
+    }
+    expect(validateTermName("SBI", "categories")).toBeTruthy();
+    expect(validateTermName("123", "tags")).toBeTruthy();
+    expect(splitTags("SBI, sbi, SBI,लखनऊ")).toEqual(["SBI", "लखनऊ"]);
   });
   it("orders ties deterministically and counts publication days at midnight in India", () => {
     const rows = [
@@ -108,6 +126,19 @@ describe("Central tag storage", () => {
       true,
     );
     await expect(readTerms(db, "tags", "manage")).rejects.toThrow(/Unable to load tags/);
+  });
+  it("saves an English acronym and reuses its case-insensitive match", async () => {
+    const saved = { ...row, name_hi: "SBI", slug: "sbi" };
+    const { db, writes } = client(
+      Response.json([]),
+      Response.json([saved]),
+      Response.json([saved]),
+    );
+    await storeTerm(db, "tags", { name_hi: "SBI", slug: "sbi", inline: true });
+    expect(
+      await storeTerm(db, "tags", { name_hi: "sbi", slug: "sbi", inline: true }),
+    ).toMatchObject({ id: row.id, name_hi: "SBI", reused: true });
+    expect(writes).toEqual([{ name_hi: "SBI", name_en: "SBI", slug: "sbi", is_active: true }]);
   });
   it("reuses the winner when another writer created the same name", async () => {
     const { db, writes } = client(

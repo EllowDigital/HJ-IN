@@ -1,7 +1,7 @@
 import { publicFilters } from "@/data/public-filters";
 import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
-import {SectionFeed} from "@/components/news/SectionFeed";
+import { SectionFeed } from "@/components/news/SectionFeed";
 import { ShareButton } from "@/components/news/ShareButton";
 import { editionLinks, editionPath, regionTitle } from "@/data/edition-links";
 import { publicationOptions } from "@/data/publication";

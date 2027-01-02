@@ -69,7 +69,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CoverageFilter } from "@/components/news/CoverageFilter";
-import { tagSlug, termSlug,validateTermName } from "@/lib/cms/taxonomy";
+import { tagSlug, termSlug, validateTermName } from "@/lib/cms/taxonomy";
 import { categoryDescendants, categoryPath, cleanGeographicFilter } from "@/lib/cms/classification";
 import { useWorkspaceLayout } from "@/hooks/useWorkspacePreference";
 import {
@@ -133,7 +133,7 @@ export function RecordsPage({
   onArticleFiltersChange?: (next: Partial<ArticleListFilters>) => void;
 }) {
   const taxonomy = table === "categories" || table === "tags";
-  const suggestSlug=table==="tags"?tagSlug:termSlug;
+  const suggestSlug = table === "tags" ? tagSlug : termSlug;
   const reorder = useServerFn(reorderCategories);
   const [termSort, setTermSort] = useState<"manual" | "name" | "used">(
     table === "categories" ? "manual" : "name",
@@ -377,10 +377,10 @@ export function RecordsPage({
     try {
       const payload = { ...record };
       if (editable === "authors") delete payload["photo"];
-      if(editable==="tags"){
-        const problem=validateTermName(String(payload["name_hi"]??""),"tags");
-        if(problem)throw new Error(problem);
-      }else if (
+      if (editable === "tags") {
+        const problem = validateTermName(String(payload["name_hi"] ?? ""), "tags");
+        if (problem) throw new Error(problem);
+      } else if (
         !/[ऄ-ह]/.test(String(payload[editable === "breaking_news" ? "text_hi" : "name_hi"] ?? ""))
       )
         throw new Error("Enter the public name or headline in Hindi.");
@@ -1394,7 +1394,9 @@ export function RecordsPage({
             <DialogDescription>
               {editable === "breaking_news"
                 ? "Write the alert in Hindi. Start and expiry times use your local time zone."
-                : editable==="tags"?"Use Hindi, English or both. Review the suggested URL slug before saving.": "Write public names and descriptions in Hindi. Use lowercase Roman letters and hyphens for slugs."}
+                : editable === "tags"
+                  ? "Use Hindi, English or both. Review the suggested URL slug before saving."
+                  : "Write public names and descriptions in Hindi. Use lowercase Roman letters and hyphens for slugs."}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -1420,7 +1422,11 @@ export function RecordsPage({
               {editable &&
                 fields[editable].map((field) => (
                   <div key={field} className="space-y-1.5">
-                    <Label htmlFor={field}>{editable==="tags"&&field==="name_hi"?"Name · Hindi or English":fieldLabels[field] ?? field}</Label>
+                    <Label htmlFor={field}>
+                      {editable === "tags" && field === "name_hi"
+                        ? "Name · Hindi or English"
+                        : (fieldLabels[field] ?? field)}
+                    </Label>
                     {/description|bio|text_/.test(field) ? (
                       <Textarea
                         id={field}

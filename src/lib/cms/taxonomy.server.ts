@@ -66,9 +66,14 @@ export async function storeTerm(db: NewsClient, table: TermTable, record: Record
   const inline = record["inline"] === true;
   const schema = table === "categories" ? category : tag;
   const parsed = schema.safeParse(record);
-  if (!parsed.success) throw new Error(table==="tags"?"Check the tag and lowercase URL slug.":"Check the Hindi name, lowercase slug and display order.");
+  if (!parsed.success)
+    throw new Error(
+      table === "tags"
+        ? "Check the tag and lowercase URL slug."
+        : "Check the Hindi name, lowercase slug and display order.",
+    );
   const item = parsed.data;
-  const invalid = validateTermName(item.name_hi,table);
+  const invalid = validateTermName(item.name_hi, table);
   if (invalid) throw new Error(invalid);
   if (
     "description_hi" in item &&
@@ -105,7 +110,7 @@ export async function storeTerm(db: NewsClient, table: TermTable, record: Record
   }
   const duplicate = await existing();
   if (duplicate) return duplicate;
-  const automatic = !id && item.slug === (table==="tags"?tagSlug:termSlug)(item.name_hi);
+  const automatic = !id && item.slug === (table === "tags" ? tagSlug : termSlug)(item.name_hi);
   for (let attempt = 0; attempt < 12; attempt++) {
     const slug = attempt ? item.slug + "-" + (attempt + 1) : item.slug;
     const write = id

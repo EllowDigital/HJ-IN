@@ -176,7 +176,7 @@ export function useArticleTaxonomy(
     }
     for (const item of incoming)
       if (!item.option) {
-        const issue = validateTermName(item.name,"tags");
+        const issue = validateTermName(item.name, "tags");
         if (issue || !canCreate) {
           setTagError(issue || "Choose an existing tag from the suggestions.");
           return;
@@ -236,7 +236,7 @@ export function useArticleTaxonomy(
           aria-busy={busy}
           aria-invalid={!!tagError}
           aria-label="समाचार टैग (Article Tags)"
-          lang={text ? termLanguage(text):"hi"}
+          lang={text ? termLanguage(text) : "hi"}
           readOnly={busy}
           autoComplete="off"
           placeholder="लखनऊ, शिक्षा, SBI"
@@ -282,7 +282,9 @@ export function useArticleTaxonomy(
         </Button>
       </div>
       <small className="text-muted-foreground">
-        {canCreate ? "Hindi or English · Press Enter or comma to add." : "Search and select an existing tag."}
+        {canCreate
+          ? "Hindi or English · Press Enter or comma to add."
+          : "Search and select an existing tag."}
       </small>
       {tagError && (
         <p role="alert" className="text-destructive text-sm">

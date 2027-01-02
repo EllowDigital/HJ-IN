@@ -8,10 +8,10 @@ import { StoryImage } from "@/components/news/StoryImage";
 import { CategoryLabel } from "@/components/news/CategoryLabel";
 import { NewsCard } from "@/components/news/NewsCard";
 import { SectionHeader } from "@/components/news/SectionHeader";
-import {StoryPicks} from "@/components/news/StoryPicks";
-import {storyPicks} from "@/data/recommendations";
-import {termLanguage} from "@/lib/cms/taxonomy";
-import {formatDate,shortPlace} from "@/data/news";
+import { StoryPicks } from "@/components/news/StoryPicks";
+import { storyPicks } from "@/data/recommendations";
+import { termLanguage } from "@/lib/cms/taxonomy";
+import { formatDate, shortPlace } from "@/data/news";
 import { publicationOptions, publishedListOptions, usePublication } from "@/data/publication";
 import { getPublishedArticle, getRelatedStories } from "@/data/publication.functions";
 import { ArticleBody } from "@/components/news/ArticleBody";
@@ -56,17 +56,28 @@ export const Route = createFileRoute("/news/$slug")({
       .slice(0, 10);
     // Older topics may be absent from the recent edition. Limit the fallback to
     // one cached public query and keep the story readable if it fails.
-    const topic=article.topics?.[0]?.slug;
-    const needsArchive=home.truncated&&storyPicks(article,home.articles).related.length<3;
-    const [selected,archive]=await Promise.all([numbers.length
-      ? getRelatedStories({
-          data: { numbers, lang: article.language === "en" ? "en" : "hi" },
-        }).catch(() => [])
-      : [], needsArchive ? context.queryClient.fetchQuery(publishedListOptions({
-          lang:article.language==="en"?"en":"hi",page:1,
-          ...(topic?{tag:topic}:{category:article.category})
-        })).then(result=>result.articles).catch(()=>[]):[]]);
-    return {article, selected:[...selected,...archive]};
+    const topic = article.topics?.[0]?.slug;
+    const needsArchive = home.truncated && storyPicks(article, home.articles).related.length < 3;
+    const [selected, archive] = await Promise.all([
+      numbers.length
+        ? getRelatedStories({
+            data: { numbers, lang: article.language === "en" ? "en" : "hi" },
+          }).catch(() => [])
+        : [],
+      needsArchive
+        ? context.queryClient
+            .fetchQuery(
+              publishedListOptions({
+                lang: article.language === "en" ? "en" : "hi",
+                page: 1,
+                ...(topic ? { tag: topic } : { category: article.category }),
+              }),
+            )
+            .then((result) => result.articles)
+            .catch(() => [])
+        : [],
+    ]);
+    return { article, selected: [...selected, ...archive] };
   },
   head: ({ loaderData }) => {
     const a = loaderData?.article;
@@ -273,13 +284,13 @@ function ArticlePage() {
       /* Storage may be disabled; do not count repeatedly. */
     }
   }, [a.id, record]);
-  const {related,latest,popular,more}=storyPicks(a,articles);
-  const first=related.length?related:latest;
-  const columns=Number(first.length>0)+Number(popular.length>0);
+  const { related, latest, popular, more } = storyPicks(a, articles);
+  const first = related.length ? related : latest;
+  const columns = Number(first.length > 0) + Number(popular.length > 0);
   return (
     <div lang={a.language ?? "hi"} className="container-news edition-page py-6">
       <nav
-        aria-label={english?"Breadcrumb":"ख़बर का स्थान"}
+        aria-label={english ? "Breadcrumb" : "ख़बर का स्थान"}
         className="mb-6 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
       >
         <Link to="/" search={english ? { lang: "en" } : {}} className="hover:text-primary">
@@ -484,17 +495,31 @@ function ArticlePage() {
             ← {english ? "Back to home" : "होम पर लौटें"}
           </Link>
         </article>
-        {columns>0&&<div className="reader-rails">
-          <StoryPicks kind={related.length?"related":"latest"} stories={first} section={a.category}/>
-          <StoryPicks kind="popular" stories={popular}/>
-        </div>}
+        {columns > 0 && (
+          <div className="reader-rails">
+            <StoryPicks
+              kind={related.length ? "related" : "latest"}
+              stories={first}
+              section={a.category}
+            />
+            <StoryPicks kind="popular" stories={popular} />
+          </div>
+        )}
       </div>
-      {!!more.length&&<section className="mt-10">
-        <SectionHeader title={english?"More from Hindustan Janmat":"और ख़बरें"} english={english} slug="latest" />
-        <div className="story-deck" data-count={more.length}>
-          {more.map(r=><NewsCard key={r.id} article={r} variant="compact"/>)}
-        </div>
-      </section>}
+      {!!more.length && (
+        <section className="mt-10">
+          <SectionHeader
+            title={english ? "More from Hindustan Janmat" : "और ख़बरें"}
+            english={english}
+            slug="latest"
+          />
+          <div className="story-deck" data-count={more.length}>
+            {more.map((r) => (
+              <NewsCard key={r.id} article={r} variant="compact" />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

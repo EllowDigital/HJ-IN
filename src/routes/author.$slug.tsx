@@ -1,3 +1,4 @@
+import { SocialProfileLink } from "@/components/ui/SocialIcon";
 import { AuthorPhoto } from "@/components/news/AuthorPhoto";
 import { createFileRoute, notFound, Link, redirect } from "@tanstack/react-router";
 import { authorPage } from "@/data/authors.functions";
@@ -85,12 +86,10 @@ function Profile() {
           <strong>{f.intro}</strong>
           <p className="whitespace-pre-wrap leading-8">{a.bio}</p>
           <p>{[f.expertise, f.beats, f.languages].filter(Boolean).join(" · ")}</p>
-          <div className="flex gap-4 flex-wrap">
+          <div className="social-links flex items-center gap-2 flex-wrap">
             {f.email && <a href={"mailto:" + f.email}>{f.email}</a>}
             {f.social.map((url) => (
-              <a key={url} className="underline" href={url} rel="me noreferrer">
-                {new URL(url).hostname}
-              </a>
+              <SocialProfileLink key={url} url={url} english={en} author />
             ))}
           </div>
         </div>

@@ -1,4 +1,4 @@
-import {termLanguage} from "@/lib/cms/taxonomy";
+import { termLanguage } from "@/lib/cms/taxonomy";
 import { X } from "lucide-react";
 type Option = { id: string; name_hi: string };
 export function TermChips({
