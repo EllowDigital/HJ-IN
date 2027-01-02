@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NewsClient } from "@/lib/cms/control.server";
-import { inspectBatch, scanMedia, forgetVerification } from "@/lib/cms/media-verification.server";
+import {
+  inspectBatch,
+  loadMediaInventory,
+  scanMedia,
+  forgetVerification,
+} from "@/lib/cms/media-verification.server";
 import { replaceImage, validatedReceipt } from "@/lib/cms/media-replacement.server";
 import { removeFile } from "@/lib/cms/cleanup.server";
 import { uploadGuard } from "@/lib/cms/media";
@@ -93,10 +98,12 @@ describe("Cloudinary inventory checks", () => {
       .mockResolvedValueOnce(Response.json({ resources: [current] }))
       .mockResolvedValueOnce(absent())
       .mockResolvedValueOnce(absent());
-    const [a, b] = await Promise.all([
+    const [a, b, overlap] = await Promise.all([
       inspectBatch([row, other], false),
       inspectBatch([row, other], false),
+      inspectBatch([other], false),
     ]);
+    expect(overlap.results.map((item) => item.id)).toEqual(["two"]);
     expect(a).toEqual(b);
     expect(a.results).toEqual(
       expect.arrayContaining([
@@ -115,6 +122,9 @@ describe("Cloudinary inventory checks", () => {
     request.mockResolvedValueOnce(Response.json({ resources: [thumbnail] }));
     expect((await inspectBatch([row], true)).results[0]?.status).toBe("failed");
     expect(request).toHaveBeenCalledTimes(4);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 365 * 86400000);
+    await inspectBatch([row, other], false);
+    expect(request).toHaveBeenCalledTimes(4);
   });
   it("will not confuse reused public IDs, malformed results or access failures with missing files", async () => {
     request
@@ -128,20 +138,25 @@ describe("Cloudinary inventory checks", () => {
       expect((await inspectBatch([row], true)).results[0]?.status).toBe("failed");
     await expect(inspectBatch(Array(11).fill(row), false)).rejects.toThrow(/batch/);
   });
-  it("pages through all ready records and never trusts the current list filters", async () => {
-    const rows = Array.from({ length: 11 }, (_, i) => ({
-      ...row,
+  it("reads 100 saved results per page without contacting Cloudinary or using the current display filters", async () => {
+    const rows = Array.from({ length: 101 }, (_, i) => ({
       id: "r" + i,
-      cloudinary_asset_id: i.toString(16).padStart(32, "0"),
+      version: 1,
+      media_catalog: { filename: "photo-" + i + ".jpg" },
     }));
     let cursor = "";
+    const rpc = vi.fn((_name: string, params: { _ids: string[] }) => ({
+      data: params._ids.map((id) => ({ id, version: 1, status: "present", reason: "" })),
+      error: null,
+    }));
     const db = {
+      rpc,
       from: () => ({
         select() {
           return this;
         },
-        eq(field: string, status: string) {
-          expect([field, status]).toEqual(["status", "ready"]);
+        eq(key: string, value: string) {
+          expect([key, value]).toEqual(["status", "ready"]);
           return this;
         },
         order(key: string) {
@@ -149,7 +164,7 @@ describe("Cloudinary inventory checks", () => {
           return this;
         },
         limit(count: number) {
-          expect(count).toBe(11);
+          expect(count).toBe(101);
           return this;
         },
         gt(_key: string, id: string) {
@@ -157,27 +172,120 @@ describe("Cloudinary inventory checks", () => {
           return this;
         },
         get data() {
-          return cursor ? rows.slice(10) : rows;
+          return cursor ? rows.slice(100) : rows;
         },
         get count() {
-          return cursor ? null : 11;
+          return cursor ? null : 101;
         },
       }),
     } as unknown as NewsClient;
-    const all = rows.map((r) => ({ ...current, asset_id: r.cloudinary_asset_id }));
-    request
-      .mockResolvedValueOnce(Response.json({ resources: all.slice(0, 10) }))
-      .mockResolvedValueOnce(Response.json({ resources: all.slice(10) }));
-    const one = await scanMedia(db, null, false, false);
-    const two = await scanMedia(db, one.next, false, false);
-    expect([one.total, one.next, one.results.length, two.next, two.results.length]).toEqual([
-      11,
-      "r9",
-      10,
+    const scope = { db, service: db, admin: false, actor: "editor" };
+    const one = await loadMediaInventory(scope, null),
+      two = await loadMediaInventory(scope, one.next);
+    expect([one.total, one.next, one.rows.length, two.next, two.rows.length]).toEqual([
+      101,
+      "r99",
+      100,
       null,
       1,
     ]);
-    expect(request).toHaveBeenCalledTimes(2);
+    expect(one.rows.every((item) => item.saved?.status === "present")).toBe(true);
+    expect(request).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledTimes(2);
+  });
+  it("claims only unverified media and saves each provider result once", async () => {
+    const other = {
+      ...row,
+      id: "two",
+      cloudinary_asset_id: "b".repeat(32),
+      resource_type: "video",
+      secure_url: url.replace("/image/", "/video/") + "v1/clip.mp4",
+      cloudinary_public_id: "clip",
+    };
+    const video = {
+      ...current,
+      asset_id: other.cloudinary_asset_id,
+      resource_type: "video",
+      public_id: "clip",
+    };
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: [
+          { id: "one", status: "present", version: 1, reason: "" },
+          { id: "two", status: "unchecked", version: 1, reason: "" },
+        ],
+      })
+      .mockResolvedValueOnce({ data: [{ id: "two", status: "present", version: 1, reason: "" }] });
+    const db = {
+      rpc,
+      from: () => ({
+        select() {
+          return this;
+        },
+        eq() {
+          return this;
+        },
+        in() {
+          return this;
+        },
+        order: async () => ({ data: [row, other] }),
+      }),
+    } as unknown as NewsClient;
+    const scope = { db, service: db, admin: false, actor: "writer" };
+    const files = [
+      { id: "one", version: 1 },
+      { id: "two", version: 1 },
+    ];
+    request.mockResolvedValueOnce(Response.json({ resources: [video] }));
+    const scan = await scanMedia(scope, files, false);
+    expect(scan.results.map((item) => item.id).sort()).toEqual(["one", "two"]);
+    expect(new URL(request.mock.calls[0]![0]).searchParams.getAll("asset_ids[]")).toEqual([
+      video.asset_id,
+    ]);
+    expect(rpc.mock.calls[1]?.[1]).toMatchObject({
+      _action: "save",
+      _ids: ["two"],
+      _run: rpc.mock.calls[0]?.[1]._run,
+    });
+    rpc.mockResolvedValueOnce({
+      data: files.map((f) => ({ ...f, status: "present", reason: "" })),
+    });
+    const saved = await scanMedia(scope, files, false);
+    expect(saved.results).toHaveLength(2);
+    expect(request).toHaveBeenCalledOnce();
+    await expect(scanMedia(scope, files, true)).rejects.toThrow(/Administrator/);
+    rpc.mockResolvedValueOnce({ error: { code: "503" } });
+    await expect(scanMedia(scope, files, false)).rejects.toThrow(/history/);
+    expect(request).toHaveBeenCalledOnce();
+    await expect(scanMedia(scope, [files[0]!, files[0]!], false)).rejects.toThrow(/batch/);
+  });
+  it("does not start duplicate work for an active database reservation", async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValue({ data: [{ id: "one", status: "busy", version: 1, reason: "" }] });
+    const db = {
+      rpc,
+      from: () => ({
+        select() {
+          return this;
+        },
+        eq() {
+          return this;
+        },
+        in() {
+          return this;
+        },
+        order: async () => ({ data: [row] }),
+      }),
+    } as unknown as NewsClient;
+    const result = await scanMedia(
+      { db, service: db, admin: true, actor: "admin" },
+      [{ id: "one", version: 1 }],
+      true,
+    );
+    expect(result.warning).toMatch(/Another session/);
+    expect(request).not.toHaveBeenCalled();
   });
   it("treats empty verification errors as failed and pauses when the provider limits requests", async () => {
     request

@@ -175,6 +175,7 @@ describe("signed media workflow", () => {
     calls.api.mockResolvedValueOnce(Response.json(asset));
     expect(await finalizeUpload({ data: { requestId: auth.requestId } })).toEqual({
       id: "saved-id",
+      version: asset.version,
     });
     expect(calls.rpc).toHaveBeenCalledWith("finalize_news_upload", {
       _request: request.id,
@@ -200,7 +201,9 @@ describe("signed media workflow", () => {
     await expect(
       deleteMedia({ data: { id, confirmed: true, missingOnly: true, version: 1 } }),
     ).rejects.toThrow(/Admin/);
-    await expect(verifyMediaBatch({ data: { after: null, force: true } })).rejects.toThrow(/Admin/);
+    await expect(
+      verifyMediaBatch({ data: { files: [{ id, version: 1 }], force: true } }),
+    ).rejects.toThrow(/Admin/);
     expect(calls.staff.mock.calls.map((call) => call[2])).toEqual([true, true, true]);
     expect(calls.rpc).not.toHaveBeenCalled();
     expect(calls.api).not.toHaveBeenCalled();

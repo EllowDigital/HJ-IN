@@ -57,7 +57,7 @@ const lovableConfig = defineLovableConfig({
     plugins: [mkcert()],
 
     server: {
-      https: true,
+      https: {},
     },
 
     // Keep React and TanStack cacheable across releases.

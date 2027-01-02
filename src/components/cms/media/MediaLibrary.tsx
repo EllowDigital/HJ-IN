@@ -214,6 +214,12 @@ export function MediaLibrary({
       ].map((key) => client.invalidateQueries({ queryKey: [key] })),
     );
   }
+  async function completeTransfer(requestId: string) {
+    const result = await finalize({ data: { requestId } });
+    if ("version" in result && typeof result.version === "number")
+      verification.received(result.id, result.version);
+    return result.id;
+  }
   async function upload(files: File[], original?: string) {
     if (!files.length || lock.current) return false;
     lock.current = true;
@@ -240,7 +246,7 @@ export function MediaLibrary({
           hashes.add(hash);
           const retryId = pendingRequests.current.get(hash);
           if (retryId) {
-            uploadedId = (await finalize({ data: { requestId: retryId } })).id;
+            uploadedId = await completeTransfer(retryId);
             pendingRequests.current.delete(hash);
             done++;
             setProgress(Math.round((100 * (i + 1)) / files.length));
@@ -280,10 +286,10 @@ export function MediaLibrary({
           });
           pendingRequests.current.set(hash, auth.requestId);
           try {
-            uploadedId = (await finalize({ data: { requestId: auth.requestId } })).id;
+            uploadedId = await completeTransfer(auth.requestId);
           } catch {
             await new Promise((resolve) => setTimeout(resolve, 750));
-            uploadedId = (await finalize({ data: { requestId: auth.requestId } })).id;
+            uploadedId = await completeTransfer(auth.requestId);
           }
           pendingRequests.current.delete(hash);
           done++;
@@ -373,6 +379,7 @@ export function MediaLibrary({
     try {
       const result = await replace({ data });
       if (!result.ok) return result.message;
+      verification.received(replacement.id, result.version);
       setSelected([]);
       setUnavailable((old) => ({ ...old, [replacement.id]: false }));
       toast.success("Image saved. Existing references now use the new version.");

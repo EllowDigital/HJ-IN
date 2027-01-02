@@ -81,6 +81,18 @@ export function useMediaVerification(enabled: boolean, admin: boolean) {
     manual.current = force && admin;
     setIteration((n) => n + 1);
   }
+  const storageKey = [
+    "hj-media-v1",
+    import.meta.env["VITE_SUPABASE_PROJECT_ID"] ?? location.origin,
+    staffId,
+    admin ? "admin" : "staff",
+    "",
+  ].join(":");
+  // Both operations already validated a Cloudinary receipt. Reuse it on the
+  // compatibility path, including uploads made from the article picker.
+  function received(id: string, version: number) {
+    remember(storageKey, { id, version, status: "present", reason: "", history: "" });
+  }
   useEffect(() => {
     if (!enabled) {
       setScan(idle);
@@ -90,13 +102,6 @@ export function useMediaVerification(enabled: boolean, admin: boolean) {
     const controller = new AbortController();
     current.current = controller;
     const { signal } = controller;
-    const storageKey = [
-      "hj-media-v1",
-      import.meta.env.VITE_SUPABASE_PROJECT_ID ?? location.origin,
-      staffId,
-      admin ? "admin" : "staff",
-      "",
-    ].join(":");
     const progress = { ...idle, running: true, results: new Map<string, MediaHealth>() };
     const update = () => {
       if (!signal.aborted) setScan({ ...progress });
@@ -175,7 +180,7 @@ export function useMediaVerification(enabled: boolean, admin: boolean) {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [enabled, admin, staffId, iteration]);
-  return { scan, start };
+  }, [enabled, storageKey, iteration]);
+  return { scan, start, received };
 }
 export type MediaScan = typeof idle;

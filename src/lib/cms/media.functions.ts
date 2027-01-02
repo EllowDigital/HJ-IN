@@ -156,7 +156,7 @@ export const finalizeUpload = createServerFn({ method: "POST" })
       _asset: asset as unknown as Json,
     });
     if (error || !id) throw new Error("Media metadata could not be finalized.");
-    return { id };
+    return { id, version: asset.version };
   });
 export const mediaPreview = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

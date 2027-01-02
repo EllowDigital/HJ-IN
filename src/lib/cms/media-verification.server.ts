@@ -7,7 +7,10 @@ type Row = Identity & { id: string };
 type Result = Omit<MediaHealth, "history">;
 type Group = { results: Result[]; warning: string };
 const batchSize = 10;
-const recent = new Map<string, { identity: string; result: Result }>();
+const recent = new Map<
+  string,
+  { identity: string; result: Result; verifiedOnce: boolean; at: number }
+>();
 function identity(row: Row) {
   return JSON.stringify([
     row.cloudinary_asset_id,
@@ -113,43 +116,74 @@ async function requestGroup(rows: Row[]): Promise<Group> {
 // installed. No successful check has a time-based expiration.
 export async function inspectBatch(rows: Row[], force: boolean): Promise<Group> {
   if (rows.length > batchSize) throw new Error("Verification batch too large.");
+  if (new Set(rows.map((row) => row.id)).size !== rows.length)
+    throw new Error("Duplicate media in batch.");
   const results: Result[] = [];
   const needed: Row[] = [];
+  const waiting = new Set<Promise<Group>>();
+  const pending = new Set<string>();
+  const keyOf = (row: Row) => row.id + ":" + identity(row);
   for (const row of rows) {
+    pending.add(row.id);
+    const active = checking.get(keyOf(row));
+    if (active) {
+      waiting.add(active);
+      continue;
+    }
+    const cached = recent.get(row.id);
+    if (
+      !force &&
+      cached?.identity === identity(row) &&
+      (cached.result.status !== "failed" || cached.verifiedOnce || Date.now() - cached.at < 300000)
+    ) {
+      results.push(cached.result);
+      pending.delete(row.id);
+      continue;
+    }
     try {
       provider(row);
+      needed.push(row);
     } catch {
       results.push(
         result(row, "failed", "Check Cloudinary configuration and stored asset identity."),
       );
-      continue;
+      pending.delete(row.id);
     }
-    const cached = recent.get(row.id);
-    if (!force && cached?.identity === identity(row)) results.push(cached.result);
-    else needed.push(row);
   }
-  if (!needed.length) return { results, warning: "" };
-  const key = needed.map((r) => [r.id, r.cloudinary_asset_id, r.version].join(":")).join(",");
-  let running = checking.get(key);
-  if (!running) {
-    running = requestGroup(needed).finally(() => checking.delete(key));
-    checking.set(key, running);
-  }
-  const group = await running;
-  for (const item of group.results) {
-    recent.delete(item.id);
-    if (item.status === "present") {
-      if (recent.size >= 3000) recent.delete(recent.keys().next().value!);
-      recent.set(item.id, {
-        identity: identity(needed.find((row) => row.id === item.id)!),
-        result: item,
+  if (needed.length) {
+    // A second tab may ask for a different batch containing some of the same
+    // records. Share work per identity, and return only this caller's results.
+    const running = requestGroup(needed)
+      .then((group) => {
+        for (const row of needed) {
+          const item = group.results.find((v) => v.id === row.id);
+          if (!item) continue;
+          const prior = recent.get(row.id);
+          const verifiedOnce =
+            item.status === "present" || (prior?.identity === identity(row) && prior.verifiedOnce);
+          recent.delete(row.id);
+          if (recent.size >= 3000) recent.delete(recent.keys().next().value!);
+          recent.set(row.id, {
+            identity: identity(row),
+            result: item,
+            verifiedOnce,
+            at: Date.now(),
+          });
+        }
+        return group;
+      })
+      .finally(() => {
+        for (const row of needed) checking.delete(keyOf(row));
       });
-    }
+    for (const row of needed) checking.set(keyOf(row), running);
+    waiting.add(running);
   }
-  return {
-    results: [...results, ...group.results],
-    warning: group.warning,
-  };
+  let warning = "";
+  for (const group of await Promise.all(waiting)) {
+    for (const item of group.results) if (pending.delete(item.id)) results.push(item);
+    warning ||= group.warning;
+  }
+  return { results, warning };
 }
 
 export async function revisionLink(db: NewsClient, id: string) {
