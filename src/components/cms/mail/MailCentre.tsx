@@ -29,6 +29,7 @@ import {
   type Mail,
 } from "@/lib/cms/mail";
 import { Composer } from "./Composer";
+import { SubscriberExport } from "./SubscriberExport";
 const clearFilters: NonNullable<Parameters<typeof mailbox>[0]["data"]["filters"]> = {
   recipient: "",
   kind: "",
@@ -611,12 +612,10 @@ function Subscribers({
   const [raw, setRaw] = useState(""),
     [lang, setLang] = useState<"hi" | "en">("hi"),
     [consent, setConsent] = useState(false);
+  const filters = { filter, q, lang: edition, ...(category ? { category } : {}) };
   const list = useQuery({
     queryKey: ["subscribers", "list", page, filter, q, edition, category],
-    queryFn: () =>
-      subscriberList({
-        data: { page, filter, q, lang: edition, ...(category ? { category } : {}) },
-      }),
+    queryFn: () => subscriberList({ data: { page, ...filters } }),
   });
   const add = useMutation({
     mutationFn: () => importSubscribers({ data: { emails: addresses(raw), lang, consent: true } }),
@@ -633,22 +632,6 @@ function Subscribers({
     },
     onError: () => toast.error("Check addresses and delivery settings."),
   });
-  function download() {
-    if (!list.data) return;
-    const csv = [
-      "email,language,status,category_ids",
-      ...list.data.rows.map((s) =>
-        [s.email, s.lang, s.status, s.categories.join("|")]
-          .map((v) => '"' + v.replace(/^[=+@-]/, "'$&").replaceAll('"', '""') + '"')
-          .join(","),
-      ),
-    ].join("\r\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    a.download = "subscribers-" + (page + 1) + ".csv";
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  }
   return (
     <div className="p-4 hj-form">
       <details>
@@ -722,9 +705,15 @@ function Subscribers({
             </option>
           ))}
         </select>
-        <Button variant="outline" disabled={!list.data?.rows.length} onClick={download}>
-          Export this page
-        </Button>
+        {list.data && !list.error && list.data.total > 0 && (
+          <SubscriberExport
+            key={JSON.stringify([filters, list.data.total])}
+            filters={filters}
+            page={page}
+            rows={list.data.rows}
+            total={list.data.total}
+          />
+        )}
       </div>
       {list.error ? (
         <p role="alert">Subscribers unavailable.</p>

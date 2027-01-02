@@ -59,32 +59,60 @@ export const register = createServerFn({ method: "POST" })
     if (error) throw new Error("Try again later.");
     return true;
   });
+const subscriberFilters = z.object({
+  q: z.string().max(120),
+  filter: z.enum(["all", "active", "pending", "suppressed", "unsubscribed"]),
+  lang: z.enum(["all", "hi", "en"]).optional(),
+  category: uuid.optional(),
+});
+function matchingSubscribers(client: NewsClient, data: z.infer<typeof subscriberFilters>) {
+  let query = mailDb(client)
+    .from("hj_subscribers")
+    .select("id,email,lang,categories,status,created_at,updated_at", { count: "exact" });
+  if (data.q) query = query.ilike("email", "%" + data.q.replace(/[_%]/g, "") + "%");
+  if (data.filter !== "all") query = query.eq("status", data.filter);
+  if (data.lang && data.lang !== "all") query = query.eq("lang", data.lang);
+  if (data.category) query = query.contains("categories", [data.category]);
+  return query;
+}
 export const subscriberList = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator(
-    z.object({
-      q: z.string().max(120),
-      page,
-      filter: z.enum(["all", "active", "pending", "suppressed", "unsubscribed"]),
-      lang: z.enum(["all", "hi", "en"]).optional(),
-      category: uuid.optional(),
-    }),
-  )
+  .validator(subscriberFilters.extend({ page }))
   .handler(async ({ context, data }) => {
-    const db = mailDb(await authorized(context));
-    let query = db
-      .from("hj_subscribers")
-      .select("id,email,lang,categories,status,created_at,updated_at", { count: "exact" });
-    if (data.q) query = query.ilike("email", "%" + data.q.replace(/[_%]/g, "") + "%");
-    if (data.filter !== "all") query = query.eq("status", data.filter);
-    if (data.lang && data.lang !== "all") query = query.eq("lang", data.lang);
-    if (data.category) query = query.contains("categories", [data.category]);
-    const result = await query
+    const result = await matchingSubscribers(await authorized(context), data)
       .order("created_at", { ascending: false })
       .order("id")
       .range(data.page * 50, data.page * 50 + 49);
     if (result.error) throw new Error("Unable to load subscribers.");
     return { rows: result.data, total: result.count ?? 0 };
+  });
+// Read bounded batches in primary key order. Recheck staff access on every
+// request and keep email addresses and search text out of the audit record.
+export const exportSubscriberBatch = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(subscriberFilters.extend({ after: uuid.optional() }))
+  .handler(async ({ context, data }) => {
+    const client = await authorized(context);
+    let query = matchingSubscribers(client, data);
+    if (data.after) query = query.gt("id", data.after);
+    const result = await query.order("id").limit(500);
+    if (result.error || result.count == null) throw new Error("Unable to export subscribers.");
+    const rows = result.data.map(({ id, email, lang, status, categories }) => ({
+      id,
+      email,
+      lang,
+      status,
+      categories,
+    }));
+    const audit = await deskDb(client)
+      .from("hj_events")
+      .insert({
+        actor: context.userId,
+        kind: "subscriber_export_batch",
+        details: { rows: String(rows.length), continuation: !!data.after },
+      });
+    if (audit.error) throw new Error("Could not record subscriber export.");
+    return { rows, remaining: result.count };
   });
 export const consentHistory = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])

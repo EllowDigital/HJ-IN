@@ -26,7 +26,9 @@
 
 Only staff-published stories appear publicly. An empty database deliberately produces empty news pages, not sample reporting.
 
-In the [article editor](docs/newsroom.md#writing-and-classifying-a-story), use **Details** for the primary category and **Coverage** for more categories, locations and Hindi tags. The same tags link to edition-specific public archives. [Database step 15](docs/releases/15_editor_taxonomy.sql) adds category ordering, duplicate protections, revision safeguards and the upgraded editor creation policy. It needs managed review and installation. No additional environment variable is required.
+In the [article editor](docs/newsroom.md#writing-and-classifying-a-story), use **Details** for the primary category and **Coverage** for more categories, locations and Hindi, English or mixed tags. A tag like `SBI डेटा लीक` suggests `sbi-data-leak`. Public tag archives stay in the selected edition. [Database step 15](docs/releases/15_editor_taxonomy.sql) adds category ordering, duplicate protections, revision safeguards and the upgraded editor creation policy. It needs managed review and installation. No additional environment variable is required.
+
+The [reader and sharing guide](docs/newsroom.md#reader-recommendations-and-sharing) covers related stories, platform icons and publication profile links. Signed-in staff can check the panel version, release date and developer credit at `/admin/about`.
 
 The Media Library reuses saved checks for unchanged images and videos. Administrators can run **Verify All Media** for a fresh check. Shared results and image replacement require the managed database updates described in the [newsroom guide](docs/newsroom.md). The guide also covers Cloudinary folders, deletion safeguards and recovery.
 

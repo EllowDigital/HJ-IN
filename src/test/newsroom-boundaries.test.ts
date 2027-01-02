@@ -6,6 +6,7 @@ import { findBylines } from "@/lib/cms/articles.functions";
 import {
   consentHistory,
   subscriberList,
+  exportSubscriberBatch,
   suppressedAddresses,
   mailbox,
   mailHealth,
@@ -89,6 +90,7 @@ describe("Newsroom authorization boundaries", () => {
       for (const handler of [
         findBylines,
         subscriberList,
+        exportSubscriberBatch,
         suppressedAddresses,
         consentHistory,
         mailbox,
@@ -103,6 +105,49 @@ describe("Newsroom authorization boundaries", () => {
       expect(service).not.toHaveBeenCalled();
     },
   );
+  it("exports the admin's filtered subscriber batch only after recording a receipt without addresses", async () => {
+    const row = {
+      id: other,
+      email: "reader@example.org",
+      status: "active",
+      lang: "hi",
+      categories: [userId],
+    };
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      ilike: vi.fn().mockReturnThis(),
+      contains: vi.fn().mockReturnThis(),
+      gt: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockResolvedValue({ data: [{ ...row, created_at: "private" }], count: 1 }),
+    };
+    const insert = vi.fn().mockResolvedValue({ error: null });
+    service.mockResolvedValue({
+      from: (table: string) => (table === "hj_subscribers" ? query : { insert }),
+    });
+    const request = { q: "reader", filter: "active", lang: "hi", category: userId, after: userId };
+    await expect(invoke(exportSubscriberBatch, session("admin"), request)).resolves.toEqual({
+      rows: [row],
+      remaining: 1,
+    });
+    expect(query.ilike).toHaveBeenCalledWith("email", "%reader%");
+    expect(query.eq).toHaveBeenCalledWith("status", "active");
+    expect(query.eq).toHaveBeenCalledWith("lang", "hi");
+    expect(query.contains).toHaveBeenCalledWith("categories", [userId]);
+    expect(query.gt).toHaveBeenCalledWith("id", userId);
+    expect(query.order).toHaveBeenCalledWith("id");
+    expect(query.limit).toHaveBeenCalledWith(500);
+    expect(insert).toHaveBeenCalledWith({
+      actor: userId,
+      kind: "subscriber_export_batch",
+      details: { rows: "1", continuation: true },
+    });
+    insert.mockResolvedValueOnce({ error: { code: "denied" } });
+    await expect(invoke(exportSubscriberBatch, session("super_admin"), request)).rejects.toThrow(
+      "record subscriber export",
+    );
+  });
   it("rejects a preference write made after the signed-in account changes", async () => {
     await expect(
       invoke(saveChoice, session("admin"), {

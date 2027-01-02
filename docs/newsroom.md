@@ -15,15 +15,27 @@ See the [implementation report, access matrix and database runbook](releases/REA
 
 1. In **Articles**, create a draft or choose **Duplicate** to start a separate copy. Check the byline and the edition. A duplicate gets its own number on first save. The original story keeps its number, URL and first publication date.
 2. In **Settings → Details**, select the required primary category. Editors, managing editors and administrators can create one from the list. Supply a Hindi name, review the suggested Roman slug and optionally choose a parent, description and display order. An active category is selected immediately. An inactive one stays in management until activated.
-3. In **Coverage**, pick up to 20 additional categories and set the reporting locations. For Hindi tags, select a suggestion or enter a name and press Enter, comma or **Add**. You can paste a comma-separated list. Use the remove control on a chip to detach it from this draft. A story can have 50 tags. Writers without creation rights can choose existing names. Saving a new category or tag adds it to the shared list immediately, even if you later discard the story.
+3. In **Coverage**, pick up to 20 additional categories and set the reporting locations. For tags, select a suggestion or enter a Hindi, English or mixed name and press Enter, comma or **Add**. You can paste a comma-separated list. Use the remove control on a chip to detach it from this draft. A story can have 50 tags. Writers without creation rights can choose existing names. Saving a new category or tag adds it to the shared list immediately, even if you later discard the story.
 4. **Media** holds cover details and video. **SEO** includes the URL slug, search preview, focus keyword and social image. Review any suggestions before applying them. Web links in the story use HTTPS. A pasted email or phone number remains visible as text.
 5. Once the title, slug and category are ready, eligible drafts autosave after 2.5 seconds without edits. Check the save indicator before leaving. **Retry save** retries a failed draft. If a version has changed, compare your edits with the latest version before saving. Finish adding any pending tag before submitting. Use **Preview** and then the permitted review or publishing action. Autosave cannot release or schedule the story.
 
 In **Categories** and **Tags**, search for a name or slug and use the article count to inspect linked stories. Use alphabetical or most-used sorting. To move a category, clear the search, choose manual order and move it within the current page. Use the display-order field for changes across pages. A newer edit invalidates a stale move. Prefer deactivation when a label has history. Removing a label from the current story leaves older versions intact. The upgraded newsroom reserves management of existing labels for administrators.
 
-The article list retains filters in its URL, including tag, section, primary author, featured or breaking status, location and dates. Dashboard counts reflect accessible assignments, and **Published today** uses India time. Public tag links use `/tag/<slug>`. Readers can also filter search by a Hindi tag in either edition. Only a story published in the selected language belongs in the results.
+Keep abbreviations such as **SBI** in their usual spelling. New tag suggestions use conventional English terms for common newsroom topics and Roman transliteration for other Hindi words. For example, **SBI डेटा लीक** suggests `sbi-data-leak` and **साइबर सुरक्षा** suggests `cyber-security`. Check the proposed slug before saving. Existing tag URLs stay unchanged unless edited. Category names still require Hindi.
+
+The article list retains filters in its URL, including tag, section, primary author, featured or breaking status, location and dates. Dashboard counts reflect accessible assignments, and **Published today** uses India time. Public tag links use `/tag/<slug>`. Readers can filter search by any active tag in either edition. Only a story published in the selected language belongs in the results.
 
 See [the managed release instructions](releases/README.md#editor-categories-and-tags) for database prerequisites. The application and local verification scripts do not install changes in Supabase.
+
+### Reader recommendations and sharing
+
+The reader page gives priority to the newsroom’s ordered related links. Next come matches on active topics, shared categories, parent sections and local coverage. City and district matching considers the state and country when available. If the homepage contains only part of the edition, the page can fetch one extra page of topic or section results. All recommendations come from published stories in the same edition. A story appears at most once across the lists.
+
+Wide screens put recommendations beside the article. On mobile, the story comes first. Section pages use the full width below the lead stories. **Most read** requires recorded views. **Latest stories** can appear when views are unavailable.
+
+Article sharing offers WhatsApp, Facebook, X, Telegram and LinkedIn, plus copy and the device share menu when supported. The controls use the public news URL even on a preview host. In **Settings**, enter the publication’s HTTPS profile addresses to display the corresponding footer icons. Instagram and YouTube are supported there too. Leave absent accounts empty. Authors’ public profile links use the same icon rules.
+
+Signed-in staff can open **About** at `/admin/about`. The panel reads its version from `package.json`, credits EllowDigital and shows **1 January 2026** as the specified release date. The displayed date is maintained separately from build and publication times.
 
 ### Author photographs
 
@@ -46,7 +58,7 @@ Select **Mailing centre** for templates, messages, campaigns and consent records
 
 Start from an existing template to link the next version. Open a message to preview it and follow its template history. Link previews cannot change subscription state. The message preview uses the currently published headlines.
 
-Subscribers can request different language or category preferences by submitting the newsletter form again and confirming the email. A staff import requests confirmation. Filter subscriber records by address, language, status or an explicitly chosen category. Export covers the current page. Use **Suppression** for bounce and complaint records. Staff alerts follow the language and opt-in under **My profile**. See [delivery setup and safeguards](releases/README.md#mail-and-newsletters).
+Subscribers can request different language or category preferences by submitting the newsletter form again and confirming the email. A staff import requests confirmation. Filter subscriber records by address, language, status or an explicitly chosen category. **Export this page** downloads the visible rows. For multiple pages, **Export all matches** asks for confirmation and shows progress. Cancelling discards the partial file. If the result count changes, refresh the list before retrying. Keep exported contact data private. A CSV includes the selected subscription statuses and does not confer mailing consent. Use **Suppression** for bounce and complaint records. Staff alerts follow the language and opt-in under **My profile**. See [delivery setup and safeguards](releases/README.md#mail-and-newsletters).
 
 ## Existing release
 
