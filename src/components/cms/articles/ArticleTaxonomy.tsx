@@ -49,7 +49,7 @@ export function useArticleTaxonomy(options:Choices|undefined,canCreate:boolean,p
  const suggestions=index.filter(t=>!tags.includes(t.id)&&termKey(t.name_hi).includes(termKey(text))).slice(0,8);
  async function persist(table:TermTable,fields:Record<string,unknown>){
    const row=await write({data:{table,record:{...fields,inline:true}}});
-   if(!("name_hi" in row))throw new Error("Unable to read the saved name. Try again.");
+   if(row.kind!=="term")throw new Error("Unable to read the saved name. Try again.");
    if(row.is_active)client.setQueryData<Choices>(["article-options"],old=>{
      if(!old||old[table].some(t=>t.id===row.id))return old;
      return {...old,[table]:[...old[table],row]};

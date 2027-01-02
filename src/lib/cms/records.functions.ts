@@ -113,7 +113,7 @@ export const listRecords = createServerFn({ method: "GET" })
           ? query.not("trashed_at", "is", null)
           : query.is("trashed_at", null);
       if(data.tag)query=query.eq("article_tags.tag_id",data.tag);
-      if(data.flag)query=query.eq(data.flag==="featured"?"is_featured":"is_breaking",true);
+      if(data.flag)query=query.filter(data.flag==="featured"?"is_featured":"is_breaking","eq",true);
       if (data.author) query = query.filter("author_id", "eq", data.author);
       if (data.from) query = query.gte("published_at", data.from + "T00:00:00+05:30");
       if (data.to)
@@ -266,7 +266,7 @@ export const saveRecord = createServerFn({ method: "POST" })
     if(data.table==="categories"||data.table==="tags"){
       const create=data.record["inline"]===true && data.record["id"]===undefined;
       if(!isReviewer(role)||(!create&&newsroomEnabled()&&!canAdminister(role)))throw new Error("Editorial permission required.");
-      return storeTerm(context.supabase,data.table,data.record);
+      return {...await storeTerm(context.supabase,data.table,data.record), kind:"term" as const};
     }
     if (newsroomEnabled() ? !canAdminister(role) || data.table === "authors" : !isReviewer(role))
       throw new Error("Administrative permission required.");
@@ -312,7 +312,7 @@ export const saveRecord = createServerFn({ method: "POST" })
       throw new Error("Could not save. Check unique slugs, dates and linked records.");
     if (!result.data)
       throw new Error("The record changed or was removed. Reopen it before saving again.");
-    return result.data;
+    return {...result.data,kind:"other" as const};
   });
 export const reorderCategories=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
 .validator(z.object({items:z.array(z.object({id:z.string().uuid(),version:z.string().datetime({offset:true})})).min(2).max(20)}))

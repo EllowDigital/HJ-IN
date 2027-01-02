@@ -114,6 +114,18 @@ export default function NewsroomDashboard() {
                 })}
               </section>
             )}
+            <section className="cms-panel grid gap-5 p-4 sm:grid-cols-3" aria-label="Editorial totals">
+            <div className="space-y-3 text-sm"><Link to="/admin/articles" className="flex justify-between gap-2 hover:underline">Total articles <strong>{data.all?.toLocaleString("en-IN")}</strong></Link>
+              <Link to="/admin/articles" search={{from:data.today,to:data.today,status:"published"}} className="flex justify-between gap-2 text-primary hover:underline">Published today · IST <strong>{data.todayCount?.toLocaleString("en-IN")}</strong></Link>
+            </div>
+            {(["categories","tags"] as const).map(group=>{
+             const top=group==="categories"?data.topCategories:data.topTags;
+             return <div key={group} className="min-w-0 text-sm"><h3 className="mb-2 font-semibold">Most-used {group}</h3>
+              {!top?.length&&<p className="text-muted-foreground">No linked articles yet.</p>}
+              {top?.map(term=><Link to="/admin/articles" search={group==="categories"?{category:term.id}:{tag:term.id}} key={term.id} className="flex justify-between gap-2 py-1 hover:underline"><span className="truncate" lang="hi">{term.name_hi}</span><strong>{term.usage}</strong></Link>)}
+             </div>
+            })}
+            </section>
             <div className="dashboard-lists">
               <section className="cms-panel dashboard-stories">
                 <div className="cms-heading-row cms-panel-title">

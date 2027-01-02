@@ -40,10 +40,11 @@ export function publicFilters(input: Record<string, unknown>): PublicFilters {
 
 export function searchFilters(
   input: Record<string, unknown>,
-): PublicFilters & { q?: string | number } {
+): PublicFilters & { q?: string | number;tag?:string|undefined } {
   const q = input["q"];
   return {
     ...publicFilters(input),
+    ...(typeof input["tag"]==="string"&&input["tag"].length<=300&&/^[a-z0-9]+(-[a-z0-9]+)*$/.test(input["tag"])?{tag:input["tag"]}:{}),
     ...(typeof q === "string" && q
       ? { q: q.slice(0, 120).replace(/^#(?=\d+$)/, "") }
       : typeof q === "number" && Number.isSafeInteger(q)

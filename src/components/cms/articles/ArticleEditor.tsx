@@ -388,7 +388,7 @@ export function ArticleEditor({ articleId, duplicate }: { articleId?: string; du
   });
   useEffect(() => {
     if (
-      (newsroom && stage === "scheduled") ||
+      (newsroom && !["draft","changes_requested"].includes(stage)) ||
       taxonomy.busy ||
       !dirty ||
       status !== "draft" ||
