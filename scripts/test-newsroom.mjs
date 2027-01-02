@@ -57,7 +57,9 @@ await run(
 );
 await run(
   "Standalone verification ledger",
-  read("docs/releases/14_media_verification.sql") + "\n" + read("scripts/fixtures/media-verification.sql"),
+  read("docs/releases/14_media_verification.sql") +
+    "\n" +
+    read("scripts/fixtures/media-verification.sql"),
   true,
 );
 console.log("Baseline, legacy cleanup, standalone verification and image replacement passed");

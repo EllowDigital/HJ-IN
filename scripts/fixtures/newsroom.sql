@@ -131,6 +131,8 @@ begin
  set local role authenticated;
  if private.hj_media_retention(portrait) is distinct from 'Author photo' or private.hj_media_retention(photo) is distinct from 'Newsroom revision' then raise exception 'Admin media history is incomplete';end if;
  perform public.search_hindi_media('{"used":"false"}');
+ if coalesce(public.hj_media_revision_links(array[cover,portrait])->>cover::text,'') not like 'Revision % of #'||old_no
+ then raise exception 'Admin media revision label unavailable';end if;
  reset role;
  perform set_config('request.jwt.claim.sub',writer::text,true);
  set local role authenticated;

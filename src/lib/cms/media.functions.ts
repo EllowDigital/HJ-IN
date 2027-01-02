@@ -17,7 +17,7 @@ import {
   scanMedia,
   forgetVerification,
   loadMediaInventory,
-  revisionLink,
+  revisionLinks,
 } from "./media-verification.server";
 import { canAdminister, isReviewer, validateMedia } from "./permissions";
 import { uploadPresets } from "./media";
@@ -319,15 +319,14 @@ export const pendingMedia = createServerFn({ method: "GET" })
     if (error) throw new Error("Unable to check incomplete deletions.");
     // Deleted entries retained solely for revision history are complete.
     // Keep the interrupted queue for real retries, including legacy orphans.
-    const history = await Promise.all(
-      data.map(async (row) =>
-        row.status === "deleted"
-          ? await revisionLink(context.supabase, row.id).catch(() => "unknown")
-          : "",
-      ),
+    const history = await revisionLinks(
+      context.supabase,
+      data.filter((row) => row.status === "deleted").map((row) => row.id),
     );
+    if ([...history.values()].includes("unknown"))
+      throw new Error("Unable to check deletion history.");
     return data
-      .filter((_, i) => !history[i])
+      .filter((row) => !history.get(row.id))
       .map((row) => ({
         id: row.id,
         legacy: row.status === "deleted",

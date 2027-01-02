@@ -83,7 +83,7 @@ export function useMediaVerification(enabled: boolean, admin: boolean) {
   }
   const storageKey = [
     "hj-media-v1",
-    import.meta.env["VITE_SUPABASE_PROJECT_ID"] ?? location.origin,
+    import.meta.env["VITE_SUPABASE_PROJECT_ID"] ?? "publication",
     staffId,
     admin ? "admin" : "staff",
     "",
@@ -114,7 +114,6 @@ export function useMediaVerification(enabled: boolean, admin: boolean) {
       progress.done++;
       if (reused) progress.reused++;
     }
-    let timer: ReturnType<typeof setTimeout>;
     async function scanLibrary() {
       const force = manual.current;
       manual.current = false;
@@ -175,7 +174,7 @@ export function useMediaVerification(enabled: boolean, admin: boolean) {
       }
     }
     update();
-    timer = setTimeout(() => void scanLibrary(), 0);
+    const timer = setTimeout(() => void scanLibrary(), 0);
     return () => {
       controller.abort();
       clearTimeout(timer);

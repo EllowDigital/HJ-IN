@@ -186,7 +186,7 @@ export async function inspectBatch(rows: Row[], force: boolean): Promise<Group> 
   return { results, warning };
 }
 
-export async function revisionLink(db: NewsClient, id: string) {
+async function revisionLink(db: NewsClient, id: string) {
   const history = await db
     .from("article_revisions")
     .select("revision,articles(article_number)")
@@ -246,14 +246,31 @@ async function savedChecks(
     throw new Error("Media changed. Reload the inventory.");
   return parsed;
 }
-async function withHistory(scope: Scope, item: Result): Promise<MediaHealth> {
-  return {
-    ...item,
-    history:
-      scope.admin && item.status === "missing"
-        ? await revisionLink(scope.db, item.id).catch(() => "unknown")
-        : "",
-  };
+// Batch the revision read as well. A saved missing file may still have acquired
+// a new reference since verification. Never treat an unreadable history as empty.
+export async function revisionLinks(db: NewsClient, ids: string[]) {
+  const links = new Map<string, string>();
+  if (!ids.length) return links;
+  if (ids.length > 100) throw new Error("Too many media references.");
+  const { data, error } = await db.rpc("hj_media_revision_links" as never, { _ids: ids } as never);
+  if (error && ["PGRST202", "42883"].includes(error.code)) {
+    // Older databases have the same read policies, but no batch procedure.
+    for (let i = 0; i < ids.length; i += 4) {
+      await Promise.all(
+        ids.slice(i, i + 4).map(async (id) => {
+          links.set(id, await revisionLink(db, id).catch(() => "unknown"));
+        }),
+      );
+    }
+    return links;
+  }
+  const rows = z.record(z.string(), z.string()).safeParse(data);
+  for (const id of ids)
+    links.set(id, (!error && rows.success ? rows.data[id] : undefined) ?? "unknown");
+  return links;
+}
+function withHistory(item: Result, links: Map<string, string>): MediaHealth {
+  return { ...item, history: links.get(item.id) ?? "" };
 }
 const inventorySize = 100;
 // Fetch a compact inventory first. Loading an already verified library costs
@@ -283,24 +300,28 @@ export async function loadMediaInventory(
   ]);
   const pending = new Set(jobs?.data ?? []);
   const index = new Map(saved?.map((item) => [item.id, item]));
+  const links = await revisionLinks(
+    scope.db,
+    scope.admin
+      ? (saved ?? []).filter((item) => item.status === "missing").map((item) => item.id)
+      : [],
+  );
   return {
-    rows: await Promise.all(
-      rows.map(async (row) => {
-        const value = index.get(row.id);
-        const status = value?.status;
-        return {
-          id: row.id,
-          version: row.version,
-          filename: row.media_catalog?.filename ?? "",
-          pending: pending.has(row.id),
-          busy: status === "busy",
-          saved:
-            value && status && status !== "busy" && status !== "unchecked"
-              ? await withHistory(scope, { ...value, status })
-              : null,
-        };
-      }),
-    ),
+    rows: rows.map((row) => {
+      const value = index.get(row.id);
+      const status = value?.status;
+      return {
+        id: row.id,
+        version: row.version,
+        filename: row.media_catalog?.filename ?? "",
+        pending: pending.has(row.id),
+        busy: status === "busy",
+        saved:
+          value && status && status !== "busy" && status !== "unchecked"
+            ? withHistory({ ...value, status }, links)
+            : null,
+      };
+    }),
     total: count,
     next: data.length > inventorySize ? rows.at(-1)!.id : null,
     shared: saved !== null,
@@ -356,5 +377,9 @@ export async function scanMedia(
       warning ||= "Another session is verifying these files. Refresh to load its results.";
     else if (status !== "unchecked") values.push({ ...saved, status });
   }
-  return { results: await Promise.all(values.map((item) => withHistory(scope, item))), warning };
+  const links = await revisionLinks(
+    scope.db,
+    scope.admin ? values.filter((item) => item.status === "missing").map((item) => item.id) : [],
+  );
+  return { results: values.map((item) => withHistory(item, links)), warning };
 }

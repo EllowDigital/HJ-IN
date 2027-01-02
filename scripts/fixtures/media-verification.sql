@@ -76,4 +76,13 @@ begin
  update public.media_assets set status='deleted' where id=clip;
  if public.hj_media_verification(manager,'read',array[clip],false,other,null)<>'[]'::jsonb then raise exception 'Deleted media re-entered inventory';end if;
  reset role;
+ perform set_config('request.jwt.claim.sub',manager::text,true);
+ set local role authenticated;
+ if public.hj_media_revision_links(array[clip,image_id]) is distinct from jsonb_build_object(clip::text,'',image_id::text,'')
+ then raise exception 'Unrelated file identified as protected';end if;
+ perform set_config('request.jwt.claim.sub',reporter::text,true);
+ begin perform public.hj_media_revision_links(array[image_id]);
+   raise exception 'Non-admin received revision labels';
+ exception when insufficient_privilege then null;end;
+ reset role;
 end $$;

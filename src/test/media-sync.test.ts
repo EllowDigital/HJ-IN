@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NewsClient } from "@/lib/cms/control.server";
 import {
   inspectBatch,
+  revisionLinks,
   loadMediaInventory,
   scanMedia,
   forgetVerification,
@@ -193,6 +194,19 @@ describe("Cloudinary inventory checks", () => {
     expect(request).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledTimes(2);
   });
+  it("checks revision protection once for the page and fails closed on an incomplete reply", async () => {
+    const rpc = vi
+      .fn()
+      .mockResolvedValueOnce({ data: { one: "Revision 30 of #1036", two: "" } })
+      .mockResolvedValueOnce({ error: { code: "42501" } });
+    const db = { rpc } as unknown as NewsClient;
+    expect((await revisionLinks(db, [])).size).toBe(0);
+    const links = await revisionLinks(db, ["one", "two", "three"]);
+    expect(Array.from(links.values())).toEqual(["Revision 30 of #1036", "", "unknown"]);
+    expect(rpc).toHaveBeenCalledOnce();
+    expect((await revisionLinks(db, ["two"])).get("two")).toBe("unknown");
+    expect(request).not.toHaveBeenCalled();
+  });
   it("claims only unverified media and saves each provider result once", async () => {
     const other = {
       ...row,
@@ -319,6 +333,37 @@ describe("Cloudinary inventory checks", () => {
       _asset_id: current.asset_id,
     });
     expect(request.mock.calls.every((c) => !c[1]?.method)).toBe(true);
+  });
+  it("rejects empty and ambiguous errors for either identity before any database write", async () => {
+    const { db, rpc } = inventory();
+    request
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(absent())
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(
+        Response.json({ error: { message: "Account not found" } }, { status: 404 }),
+      );
+    for (let i = 0; i < 3; i++)
+      await expect(removeFile(db, "admin", "one", true, 1)).rejects.toThrow(/verification/);
+    expect(request).toHaveBeenCalledTimes(4);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+  it("reuses the two fresh absence checks on a legacy database with no provider delete", async () => {
+    const { db, rpc } = inventory();
+    rpc
+      .mockReset()
+      .mockResolvedValueOnce({ data: null, error: { code: "PGRST202" } })
+      .mockResolvedValueOnce({ data: current.asset_id, error: null })
+      .mockResolvedValueOnce({ data: null, error: null });
+    request.mockResolvedValueOnce(absent()).mockResolvedValueOnce(absent());
+    expect(await removeFile(db, "admin", "one", true, 1)).toBe("missing");
+    expect(rpc.mock.calls.map((call) => call[0])).toEqual([
+      "hj_media_removal",
+      "hj_claim_media",
+      "hj_finish_media",
+    ]);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request.mock.calls.every((call) => !call[1]?.method)).toBe(true);
   });
   it("does not claim a restored, stale or occupied record", async () => {
     const { db, rpc } = inventory();
