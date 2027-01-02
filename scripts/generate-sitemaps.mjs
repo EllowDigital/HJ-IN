@@ -1,12 +1,16 @@
 // Export a review copy from the same anonymous query used by the live routes.
 // Keep snapshots out of public/ so a withdrawn article cannot survive in static XML.
-import { createServer } from "vite";
+import { createServer, loadEnv } from "vite";
 import { mkdir, writeFile, readdir, rename, unlink } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
 
 export async function exportSitemaps(directory = resolve(".output", "sitemaps")) {
+  const fileEnv = loadEnv("development", process.cwd(), "");
+  for (const [key, value] of Object.entries(fileEnv)) {
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_PUBLISHABLE_KEY)
     throw new Error("Supply a Supabase URL and public key for the review project.");
   const server = await createServer({

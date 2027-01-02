@@ -11,6 +11,7 @@ const calls = vi.hoisted(() => ({
   remove: vi.fn(),
   save: vi.fn(),
   modify: vi.fn(),
+  reorder: vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({
@@ -20,7 +21,9 @@ vi.mock("@/lib/cms/trash.functions", () => ({ trashContents: vi.fn(), purgeTrash
 vi.mock("@/lib/cms/media.functions", () => ({ deleteMedia: vi.fn() }));
 vi.mock("@/lib/cms/records.functions", () => ({
   changeStories: calls.modify,
+  reorderCategories: calls.reorder,
   listRecords: calls.list,
+  articleFilterOptions: vi.fn().mockResolvedValue({ authors: [], categories: [], tags: [] }),
   listCategoryOptions: vi.fn().mockResolvedValue([]),
   saveRecord: calls.save,
   deleteRecord: calls.remove,
@@ -46,6 +49,7 @@ describe("CMS list navigation", () => {
   beforeEach(() => {
     localStorage.clear();
     calls.list.mockReset();
+    calls.reorder.mockReset();
     calls.update.mockReset();
     calls.remove.mockReset();
     calls.modify.mockReset();
@@ -70,7 +74,7 @@ describe("CMS list navigation", () => {
     });
     expect(calls.list).toHaveBeenCalledTimes(2);
     expect(calls.list).toHaveBeenLastCalledWith({
-      data: { table: "categories", page: 0, q: "Lucknow" },
+      data: { table: "categories", page: 0, q: "Lucknow", termSort: "manual" },
     });
   });
 
@@ -178,6 +182,25 @@ describe("CMS list navigation", () => {
     });
   });
 
+  it("creates an English tag in administration and preserves a manual slug", async () => {
+    calls.list.mockResolvedValue({ rows: [], count: 0 });
+    calls.save.mockResolvedValueOnce({ id: "sbi" });
+    render(wrap(new QueryClient(), "tags"));
+    fireEvent.click(await screen.findByRole("button", { name: "Add tag" }));
+    const name = screen.getByLabelText("Name · Hindi or English");
+    const slug = screen.getByLabelText("URL slug");
+    fireEvent.change(name, { target: { value: "SBI डेटा लीक" } });
+    expect(slug).toHaveValue("sbi-data-leak");
+    fireEvent.change(slug, { target: { value: "sbi-news" } });
+    fireEvent.change(name, { target: { value: "SBI" } });
+    expect(slug).toHaveValue("sbi-news");
+    fireEvent.click(screen.getByRole("button", { name: "Save record" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls.save.mock.calls[0]?.[0].data.record).toMatchObject({
+      name_hi: "SBI",
+      slug: "sbi-news",
+    });
+  });
   it("closes a successful tag form, then preserves edits and version when a later save fails", async () => {
     const row = { id: "saved-tag", name_hi: "नगर", slug: "nagar", updated_at: "returned" };
     calls.list
@@ -186,12 +209,16 @@ describe("CMS list navigation", () => {
     calls.save.mockResolvedValueOnce(row).mockRejectedValueOnce(new Error("Tag is taken."));
     render(wrap(new QueryClient(), "tags"));
     fireEvent.click(await screen.findByRole("button", { name: "Add tag" }));
-    fireEvent.change(screen.getByLabelText("Name · Hindi"), { target: { value: "नगर" } });
-    fireEvent.change(screen.getByLabelText("URL slug"), { target: { value: "nagar" } });
+    fireEvent.change(screen.getByLabelText("Name · Hindi or English"), {
+      target: { value: "नगर" },
+    });
+    expect(screen.getByLabelText("URL slug")).toHaveValue("nagar");
+    fireEvent.click(screen.getByLabelText("Active and available"));
     fireEvent.click(screen.getByRole("button", { name: "Save record" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(calls.save.mock.calls[0]?.[0].data.record.is_active).toBe(false);
     fireEvent.click(await screen.findByRole("button", { name: "Edit record" }));
-    const field = screen.getByLabelText("Name · Hindi");
+    const field = screen.getByLabelText("Name · Hindi or English");
     expect(field).toHaveValue("नगर");
     fireEvent.change(field, { target: { value: "शहर" } });
     fireEvent.click(screen.getByRole("button", { name: "Save record" }));
@@ -273,6 +300,69 @@ describe("CMS list navigation", () => {
     expect(selected()).toHaveAccessibleName("Grid");
   });
 
+  it("moves categories with the displayed versions and blocks deletion when linked", async () => {
+    calls.list.mockResolvedValue({
+      rows: [
+        { id: "a", updated_at: "before", name_hi: "शिक्षा", usage: 2, children: 1 },
+        { id: "b", updated_at: "after", name_hi: "खेल", parent: "शिक्षा", usage: 0 },
+      ],
+      count: 2,
+    });
+    calls.reorder.mockResolvedValue({ ok: true });
+    render(wrap(new QueryClient()));
+    expect(await screen.findByText("2 linked articles")).toBeVisible();
+    expect(screen.getByText(/Parent · शिक्षा/)).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: "Move down शिक्षा" }));
+    await waitFor(() =>
+      expect(calls.reorder).toHaveBeenCalledExactlyOnceWith({
+        data: {
+          items: [
+            { id: "b", version: "after" },
+            { id: "a", version: "before" },
+          ],
+        },
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Move down शिक्षा" })).toBeEnabled(),
+    );
+    fireEvent.click(screen.getAllByRole("button", { name: "Delete record" })[0]!);
+    expect(screen.getByRole("dialog")).toHaveTextContent("2 articles");
+    expect(screen.getByRole("button", { name: "Delete permanently" })).toBeDisabled();
+    expect(calls.remove).not.toHaveBeenCalled();
+  });
+  it("sends tag and highlight filters before page selection", async () => {
+    calls.list.mockResolvedValue({ rows: [], count: 0 });
+    const change = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <RecordsPage
+          table="articles"
+          title="Articles"
+          articleFilters={{ tag: "t", flag: "featured", q: "", status: "published", page: 3 }}
+          onArticleFiltersChange={change}
+        />
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(calls.list).toHaveBeenCalledWith({
+        data: {
+          table: "articles",
+          tag: "t",
+          flag: "featured",
+          q: "",
+          status: "published",
+          page: 2,
+        },
+      }),
+    );
+    fireEvent.change(screen.getByLabelText("Article highlight"), { target: { value: "breaking" } });
+    expect(change).toHaveBeenCalledWith({ flag: "breaking", page: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(change).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tag: "", flag: undefined, page: 1 }),
+    );
+  });
   it("does not delete a record until its confirmation is accepted", async () => {
     calls.list.mockResolvedValue({
       rows: [{ id: "one", updated_at: "shown", name_hi: "Local desk" }],

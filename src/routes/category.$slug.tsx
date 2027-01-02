@@ -1,12 +1,10 @@
 import { publicFilters } from "@/data/public-filters";
 import { cleanGeographicFilter } from "@/lib/cms/classification";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
-import { NewsCard } from "@/components/news/NewsCard";
+import { SectionFeed } from "@/components/news/SectionFeed";
 import { ShareButton } from "@/components/news/ShareButton";
 import { editionLinks, editionPath, regionTitle } from "@/data/edition-links";
-import { TrendingList } from "@/components/news/TrendingList";
-import { getTrending } from "@/data/news";
-import { publicationOptions, usePublication } from "@/data/publication";
+import { publicationOptions } from "@/data/publication";
 import { LocationFilter } from "@/components/news/LocationFilter";
 
 import { publishedListOptions } from "@/data/publication";
@@ -104,7 +102,6 @@ function CategoryPage() {
   } = Route.useSearch();
   const { articles: list, total, pageSize } = initial;
   const navigate = useNavigate();
-  const { articles } = usePublication(english);
 
   const categoryTitle = english
     ? category?.name_en || category?.name_hi || "Latest English news"
@@ -115,15 +112,15 @@ function CategoryPage() {
         : slug;
   const location = regionTitle(initial.selection, english);
   const title = location ? location + " · " + categoryTitle : categoryTitle;
-  const [lead, ...rest] = list;
 
   return (
-    <div lang={english ? "en" : "hi"} className="container-news py-8">
+    <div lang={english ? "en" : "hi"} className="container-news edition-page py-6">
       <div className="section-rule mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <h1 className="text-2xl font-extrabold leading-relaxed sm:text-3xl">{title}</h1>
         <ShareButton
           path={editionPath("/category/" + encodeURIComponent(slug), english, initial.selection)}
           title={title}
+          english={english}
         />
       </div>
       <p className="-mt-3 mb-6 text-sm text-muted-foreground">
@@ -144,33 +141,14 @@ function CategoryPage() {
           })
         }
       />
-      {!lead ? (
+      {!list.length ? (
         <p className="py-16 text-center text-muted-foreground">
           {english
             ? "There are no published English stories in this section yet."
             : "इस खंड में अभी कोई ख़बर नहीं है।"}
         </p>
       ) : (
-        <div className="grid gap-10 lg:grid-cols-12">
-          <div className={english ? "lg:col-span-12" : "lg:col-span-8"}>
-            <NewsCard article={lead} showExcerpt priority />
-            <div className="mt-10 grid gap-x-6 gap-y-8 sm:grid-cols-2">
-              {rest.map((a) => (
-                <NewsCard key={a.id} article={a} variant="compact" showExcerpt />
-              ))}
-            </div>
-          </div>
-          {!english && (
-            <div className="lg:col-span-4 lg:border-l lg:border-border lg:pl-8">
-              <TrendingList
-                articles={getTrending(
-                  6,
-                  articles.filter((a) => !list.some((story) => story.id === a.id)),
-                )}
-              />
-            </div>
-          )}
-        </div>
+        <SectionFeed stories={list} english={english} />
       )}
       <nav
         aria-label={english ? "Story pages" : "समाचार के पन्ने"}

@@ -45,20 +45,24 @@ function Editor() {
 describe("Classification editor", () => {
   it("searches secondary categories in Hindi and keeps the primary selected", () => {
     render(<Editor />);
-    expect(screen.getByRole("checkbox", { name: "समाचार · Primary" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Primary category · required" })).toHaveValue("a");
+    expect(screen.queryByRole("button", { name: "समाचार" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox", { name: "Search article categories" }), {
       target: { value: "राजनीति" },
     });
-    expect(screen.getByRole("checkbox", { name: "समाचार › राजनीति" })).toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: "खेल" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "समाचार › राजनीति" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "खेल" })).not.toBeInTheDocument();
   });
   it("removes the new primary from the secondary selection", () => {
     render(<Editor />);
-    fireEvent.click(screen.getByRole("checkbox", { name: "समाचार › राजनीति" }));
+    fireEvent.click(screen.getByRole("button", { name: "समाचार › राजनीति" }));
+    expect(screen.getByRole("button", { name: "Remove राजनीति" })).toBeVisible();
     fireEvent.change(screen.getByRole("combobox", { name: "Primary category · required" }), {
       target: { value: "b" },
     });
-    expect(screen.getByRole("checkbox", { name: "समाचार › राजनीति · Primary" })).toBeDisabled();
+    expect(screen.getByRole("combobox", { name: "Primary category · required" })).toHaveValue("b");
+    expect(screen.queryByRole("button", { name: "Remove राजनीति" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "समाचार › राजनीति" })).not.toBeInTheDocument();
     expect(screen.getByText("Secondary categories · optional (0/20)")).toBeInTheDocument();
   });
   it("shows only applicable fields and permits multiple countries", () => {

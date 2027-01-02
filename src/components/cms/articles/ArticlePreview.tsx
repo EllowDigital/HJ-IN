@@ -25,7 +25,12 @@ export function ArticlePreview({ id }: { id: string }) {
   if (!query.data) return <FormSkeleton fields={4} />;
   const a = query.data.article;
   const coverage = coverageSummary(query.data.locations);
-  const body = a.content as { blocks?: ArticleNode[]; summary?: string };
+  const body = a.content as {
+    blocks?: ArticleNode[];
+    summary?: string;
+    coverAlt?: string;
+    coverCaption?: string;
+  };
   return (
     <article
       lang={a.language}
@@ -96,13 +101,15 @@ export function ArticlePreview({ id }: { id: string }) {
         query.data.featuredUrl && (
           <img
             src={query.data.featuredUrl}
-            alt={query.data.editorial.alt || a.title}
+            alt={query.data.editorial.alt || body.coverAlt || a.title}
             className="aspect-video w-full object-cover"
           />
         )
       )}
-      {query.data.editorial.caption && (
-        <p className="text-sm text-muted-foreground">{query.data.editorial.caption}</p>
+      {query.data.featuredUrl && (query.data.editorial.caption || body.coverCaption) && (
+        <p className="text-sm text-muted-foreground">
+          {query.data.editorial.caption || body.coverCaption}
+        </p>
       )}
       <div className="story-body space-y-5">
         <ArticleBody blocks={body.blocks ?? []} />

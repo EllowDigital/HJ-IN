@@ -1,7 +1,8 @@
 import { useState, useRef, useId, type Dispatch, type SetStateAction } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Plus, X } from "lucide-react";
+import { Plus } from "lucide-react";
+import { TermChips } from "./TermChips";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +19,8 @@ import { categoryPath, secondaryCategories, type CategoryNode } from "@/lib/cms/
 import {
   matchingTerm,
   splitTags,
+  tagSlug,
+  termLanguage,
   termKey,
   termName,
   termSlug,
@@ -31,43 +34,6 @@ type Option = { id: string; name_hi: string };
 type Choices = { categories: CategoryNode[]; tags: Option[] };
 type Target = "primary" | "secondary";
 type Selection = Dispatch<SetStateAction<string[]>>;
-
-export function TermChips({
-  ids,
-  options,
-  remove,
-  disabled = false,
-}: {
-  ids: string[];
-  options: Option[];
-  remove: (id: string) => void;
-  disabled?: boolean;
-}) {
-  if (!ids.length) return null;
-  return (
-    <div className="flex flex-wrap gap-1.5">
-      {ids.map((id) => {
-        const label =
-          options.find((item) => item.id === id)?.name_hi ?? "Inactive · " + id.slice(0, 8);
-        return (
-          <button
-            key={id}
-            type="button"
-            className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary/20 bg-primary/5 py-1.5 pl-3 pr-2 text-sm text-primary hover:bg-primary/10"
-            aria-label={"Remove " + label}
-            disabled={disabled}
-            onClick={() => remove(id)}
-          >
-            <span lang="hi" className="break-all">
-              {label}
-            </span>
-            <X aria-hidden size={15} className="shrink-0" />
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 // Keep creation state above the four tab panels. A tab switch may unmount
 // Coverage while a request is in progress.
@@ -101,9 +67,14 @@ export function useArticleTaxonomy(
   const inputId = useId();
   const categories = options?.categories ?? [],
     index = options?.tags ?? [];
-  const suggestions = index
-    .filter((t) => !tags.includes(t.id) && termKey(t.name_hi).includes(termKey(text)))
-    .slice(0, 8);
+  const query = termKey(text);
+  const suggestions: Option[] = [];
+  if (show)
+    for (const option of index) {
+      if (!tags.includes(option.id) && termKey(option.name_hi).includes(query))
+        suggestions.push(option);
+      if (suggestions.length === 8) break;
+    }
   async function persist(table: TermTable, fields: Record<string, unknown>) {
     const row = await write({ data: { table, record: { ...fields, inline: true } } });
     if (row.kind !== "term") throw new Error("Unable to read the saved name. Try again.");
@@ -113,8 +84,13 @@ export function useArticleTaxonomy(
         return { ...old, [table]: [...old[table], row] };
       });
     if (!row.reused) {
-      for (const key of ["cms-records", "cms-dashboard", "cms-category-options", "media-options"])
+      for (const key of [
+        "cms-records",
+        "cms-dashboard",
+        ...(table === "categories" ? ["cms-category-options", "media-options"] : []),
+      ])
         void client.invalidateQueries({ queryKey: [key] });
+      void client.invalidateQueries({ queryKey: ["article-options", "filters"] });
       if (table === "categories") {
         notifyPublicationChange();
         void client.invalidateQueries({ queryKey: ["published-news"] });
@@ -200,7 +176,7 @@ export function useArticleTaxonomy(
     }
     for (const item of incoming)
       if (!item.option) {
-        const issue = validateTermName(item.name);
+        const issue = validateTermName(item.name, "tags");
         if (issue || !canCreate) {
           setTagError(issue || "Choose an existing tag from the suggestions.");
           return;
@@ -217,7 +193,7 @@ export function useArticleTaxonomy(
           item.option ??
           (await persist("tags", {
             name_hi: item.name,
-            slug: termSlug(item.name),
+            slug: tagSlug(item.name),
             is_active: true,
           }));
         setTags((ids) => (ids.includes(row.id) ? ids : [...ids, row.id]));
@@ -254,13 +230,25 @@ export function useArticleTaxonomy(
       />
       <div className="flex min-w-0 gap-1.5">
         <Input
+          className="min-w-0 flex-1"
           id={inputId}
+          name="tag"
+          aria-busy={busy}
+          aria-invalid={!!tagError}
           aria-label="समाचार टैग (Article Tags)"
-          lang="hi"
-          disabled={busy}
+          lang={text ? termLanguage(text) : "hi"}
+          readOnly={busy}
           autoComplete="off"
-          placeholder="टैग लिखें और Enter दबाएँ (जैसे: उत्तर प्रदेश, लखनऊ, शिक्षा, राजनीति)"
+          placeholder="लखनऊ, शिक्षा, SBI"
           value={text}
+          onPaste={(event) => {
+            const value = event.clipboardData.getData("text/plain");
+            if (!text.trim() && !lock.current && /[,，\n]/.test(value)) {
+              event.preventDefault();
+              setText(value);
+              void addTags(value);
+            }
+          }}
           onFocus={() => setShow(true)}
           onChange={(event) => {
             const value = event.target.value;
@@ -271,7 +259,7 @@ export function useArticleTaxonomy(
               void addTags(value);
           }}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
+            if (event.nativeEvent.isComposing || lock.current) return;
             if (event.key === "Escape") {
               setShow(false);
               return;
@@ -286,6 +274,7 @@ export function useArticleTaxonomy(
           size="sm"
           variant="outline"
           type="button"
+          className="shrink-0 whitespace-nowrap [overflow-wrap:normal]"
           disabled={busy || !text.trim()}
           onClick={() => void addTags(text)}
         >
@@ -293,7 +282,9 @@ export function useArticleTaxonomy(
         </Button>
       </div>
       <small className="text-muted-foreground">
-        {canCreate ? "Enter or comma adds a Hindi tag." : "Search and select an existing tag."}
+        {canCreate
+          ? "Hindi or English · Press Enter or comma to add."
+          : "Search and select an existing tag."}
       </small>
       {tagError && (
         <p role="alert" className="text-destructive text-sm">
@@ -306,7 +297,7 @@ export function useArticleTaxonomy(
             <button
               key={option.id}
               type="button"
-              lang="hi"
+              lang={termLanguage(option.name_hi)}
               className="flex min-h-10 w-full items-center gap-2 break-all px-3 text-left text-sm hover:bg-muted focus:bg-muted"
               disabled={busy || tags.length >= 50}
               onClick={() => void addTags(option.name_hi, option)}
@@ -326,7 +317,7 @@ export function useArticleTaxonomy(
         if (!v && !busy) setTarget(null);
       }}
     >
-      <DialogContent className="cms-controls max-w-md">
+      <DialogContent className="cms-controls max-h-[90dvh] max-w-md overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Create new category</DialogTitle>
           <DialogDescription>
@@ -435,5 +426,6 @@ export function useArticleTaxonomy(
     open: canCreate ? open : undefined,
     busy,
     hasInput: !!text.trim() || !!target,
+    hasPendingTag: !!text.trim(),
   };
 }

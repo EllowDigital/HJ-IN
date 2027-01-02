@@ -1,3 +1,5 @@
+import { SocialIcon } from "@/components/ui/SocialIcon";
+import { publicationPlatforms, platformName } from "@/lib/social";
 import { notifyPublicationChange } from "@/lib/public-cache";
 import { useBlocker } from "@tanstack/react-router";
 import { FormSkeleton } from "@/components/loading/Loaders";
@@ -163,26 +165,33 @@ export function SettingsPage() {
               description="Use HTTPS links to your official publication accounts."
             >
               <div className="grid gap-5 sm:grid-cols-2">
-                {["facebook", "instagram", "youtube", "x"].map((key) => (
-                  <div key={key}>
-                    <Label htmlFor={`social-${key}`} className="capitalize">
-                      {key} URL
-                    </Label>
-                    <Input
-                      id={`social-${key}`}
-                      type="url"
-                      placeholder="https://"
-                      value={value.social_links[key] ?? ""}
-                      onChange={(e) => {
-                        const links = { ...value.social_links };
-                        if (e.target.value) links[key] = e.target.value;
-                        else delete links[key];
-                        setValue({ ...value, social_links: links });
-                      }}
-                      className="mt-2"
-                    />
-                  </div>
-                ))}
+                {publicationPlatforms.map((platform) => {
+                  const key =
+                    platform === "x" && value.social_links["twitter"] && !value.social_links["x"]
+                      ? "twitter"
+                      : platform;
+                  return (
+                    <div key={key}>
+                      <Label htmlFor={`social-${key}`} className="inline-flex items-center gap-2">
+                        <SocialIcon platform={platform} size={17} />
+                        {platformName(platform, true)} URL
+                      </Label>
+                      <Input
+                        id={`social-${key}`}
+                        type="url"
+                        placeholder="https://"
+                        value={value.social_links[key] ?? ""}
+                        onChange={(e) => {
+                          const links = { ...value.social_links };
+                          if (e.target.value) links[key] = e.target.value;
+                          else delete links[key];
+                          setValue({ ...value, social_links: links });
+                        }}
+                        className="mt-2"
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </CMSPanel>
           </fieldset>

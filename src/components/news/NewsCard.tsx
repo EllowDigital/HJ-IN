@@ -110,8 +110,8 @@ export function NewsCard({
             srcSet={article.imageSet}
             sizes={
               compact
-                ? "(min-width: 1024px) 320px, (min-width: 640px) 46vw, 100vw"
-                : "(min-width: 1024px) 620px, (min-width: 640px) 50vw, 100vw"
+                ? "(min-width: 1680px) 512px, (min-width: 1024px) 33vw, (min-width: 640px) 46vw, 96vw"
+                : "(min-width: 1680px) 810px, (min-width: 1024px) 52vw, 96vw"
             }
             alt={article.imageAlt || article.title}
             loading={eager || priority ? "eager" : "lazy"}

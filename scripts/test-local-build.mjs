@@ -27,6 +27,7 @@ Object.assign(process.env, {
   RESEND_WEBHOOK_SECRET: "",
 });
 const now = new Date(Date.now() - 60000).toISOString();
+const topic = { name_hi: "लखनऊ", slug: "lucknow", is_active: true };
 const rows = ["hi", "en"].map((language, i) => ({
   id: "00000000-0000-4000-8000-00000000000" + (i + 1),
   article_number: 1007 + i,
@@ -40,6 +41,10 @@ const rows = ["hi", "en"].map((language, i) => ({
   category_id: "cat",
   translation_group_id: "group",
   article_categories: [{ category_id: "cat" }],
+  article_tags: [
+    { tags: topic },
+    { tags: { slug: "inactive", name_hi: "निष्क्रिय", is_active: false } },
+  ],
   article_locations: [],
   article_media: [],
   article_authors: [],
@@ -77,6 +82,11 @@ globalThis.fetch = async (input, init) => {
   }
   if (request.method === "GET" && url.origin === api) {
     const table = url.pathname.replace("/rest/v1/", "");
+    if (table === "tags") {
+      assert.equal(p.get("is_active"), "eq.true");
+      assert.match(p.get("select") ?? "", /article_tags!inner/);
+      return Response.json(!p.has("slug") || p.get("slug") === "eq." + topic.slug ? [topic] : []);
+    }
     if (table === "categories")
       return Response.json([
         { id: "cat", name_en: "Local", name_hi: "स्थानीय", slug: "local", is_active: true },
@@ -87,6 +97,8 @@ globalThis.fetch = async (input, init) => {
       calls.push(p);
       const filtered = inventory.filter(
         (a) =>
+          (!p.has("matches_tags.tags.slug") ||
+            p.get("matches_tags.tags.slug") === "eq." + topic.slug) &&
           (!p.has("language") || p.get("language") === "eq." + a.language) &&
           (!p.has("article_number") || p.get("article_number") === "eq." + a.article_number) &&
           p.get("id") !== "neq." + a.id,
@@ -165,6 +177,14 @@ for (const agent of [
       return tags[0].content;
     };
     assert.equal(doc.documentElement.lang, article.language);
+    const chip = doc.querySelector('main nav a[href^="/tag/"]');
+    assert.equal(chip?.textContent, topic.name_hi);
+    assert.equal(chip.getAttribute("lang"), "hi");
+    assert.equal(
+      chip.getAttribute("href"),
+      "/tag/lucknow" + (article.language === "en" ? "?lang=en" : ""),
+    );
+    assert.equal(doc.querySelector('main a[href^="/tag/inactive"]'), null);
     assert.equal(tag("og:title"), article.seo_title);
     assert.equal(tag("og:description"), article.seo_description);
     assert.equal(tag("og:type"), "article");
@@ -190,6 +210,63 @@ assert.equal(requested.filter((path) => path.endsWith("missing.jpg")).length, 5)
 assert.equal(requested.filter((path) => path.endsWith("cover.jpg")).length, 5);
 assert.deepEqual(requested[0].endsWith("missing.jpg"), true);
 assert.deepEqual(requested[1].endsWith("cover.jpg"), true);
+// The production loader must apply the filters before slicing the results.
+for (const row of rows) {
+  const suffix = row.language === "en" ? "?lang=en" : "";
+  for (const path of [
+    "/tag/lucknow" + suffix,
+    "/search?tag=lucknow&q=" +
+      encodeURIComponent(row.language === "en" ? "English" : "समाचार") +
+      (suffix ? "&lang=en" : ""),
+    "/category/local" + suffix,
+  ]) {
+    const start = calls.length;
+    const dom = new JSDOM(await (await route(path, 200)).text());
+    const { document } = dom.window;
+    assert.equal(document.documentElement.lang, row.language);
+    assert.equal(document.querySelectorAll("main").length, 1);
+    const links = [...document.querySelectorAll('main a[href^="/news/"]')].map((x) =>
+      x.getAttribute("href"),
+    );
+    assert.ok(
+      links.includes("/news/" + row.slug + "-" + row.article_number),
+      path + " missing story",
+    );
+    assert.ok(
+      !links.some((link) => link.endsWith(row.language === "en" ? "-1007" : "-1008")),
+      path + " mixed editions",
+    );
+    const query = calls
+      .slice(start)
+      .find((q) =>
+        q.has(
+          path.startsWith("/category")
+            ? "matches_categories.category_id"
+            : "matches_tags.tags.slug",
+        ),
+      );
+    assert.ok(query, path + " missing filter");
+    assert.equal(query.get("status"), "eq.published");
+    assert.equal(query.get("language"), "eq." + row.language);
+    assert.ok(query.get("published_at")?.startsWith("lte."));
+    if (!path.startsWith("/category")) {
+      assert.equal(query.get("matches_tags.tags.slug"), "eq.lucknow");
+      assert.equal(query.get("matches_tags.tags.is_active"), "eq.true");
+      assert.match(query.get("select"), /matches_tags:article_tags!inner\(tags!inner/);
+    }
+    if (path.startsWith("/search")) assert.ok(query.has("search_vector"));
+    if (path.startsWith("/tag")) {
+      assert.equal(document.querySelector("main h1")?.textContent, topic.name_hi);
+      assert.equal(
+        document.querySelector('link[rel="canonical"]').href,
+        "https://hindustanjanmat.com" + path,
+      );
+      assert.equal(document.querySelectorAll("main article").length, 1);
+    }
+    dom.window.close();
+  }
+}
+await route("/tag/no-such-topic", 404);
 const mainPage = new JSDOM(await (await route("/", 200)).text());
 const structured = [
   ...mainPage.window.document.querySelectorAll('script[type="application/ld+json"]'),

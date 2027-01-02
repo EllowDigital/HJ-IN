@@ -11,6 +11,20 @@ See the [implementation report, access matrix and database runbook](releases/REA
 5. The bell opens assignment and decision history. In My profile, choose notification preferences and enable account verification. The search control also opens staff activity for administrators. Only Developers see integration checks. A configured key does not establish that a provider is reachable.
 6. Use Mailing centre to save and preview templates or campaigns. Check the [mail release guide](releases/author-photos-and-email.md) before enabling delivery. Never use production recipients during testing.
 
+### Writing and classifying a story
+
+1. In **Articles**, create a draft or choose **Duplicate** to start a separate copy. Check the byline and the edition. A duplicate gets its own number on first save. The original story keeps its number, URL and first publication date.
+2. In **Settings → Details**, select the required primary category. Editors, managing editors and administrators can create one from the list. Supply a Hindi name, review the suggested Roman slug and optionally choose a parent, description and display order. An active category is selected immediately. An inactive one stays in management until activated.
+3. In **Coverage**, pick up to 20 additional categories and set the reporting locations. For Hindi tags, select a suggestion or enter a name and press Enter, comma or **Add**. You can paste a comma-separated list. Use the remove control on a chip to detach it from this draft. A story can have 50 tags. Writers without creation rights can choose existing names. Saving a new category or tag adds it to the shared list immediately, even if you later discard the story.
+4. **Media** holds cover details and video. **SEO** includes the URL slug, search preview, focus keyword and social image. Review any suggestions before applying them. Web links in the story use HTTPS. A pasted email or phone number remains visible as text.
+5. Once the title, slug and category are ready, eligible drafts autosave after 2.5 seconds without edits. Check the save indicator before leaving. **Retry save** retries a failed draft. If a version has changed, compare your edits with the latest version before saving. Finish adding any pending tag before submitting. Use **Preview** and then the permitted review or publishing action. Autosave cannot release or schedule the story.
+
+In **Categories** and **Tags**, search for a name or slug and use the article count to inspect linked stories. Use alphabetical or most-used sorting. To move a category, clear the search, choose manual order and move it within the current page. Use the display-order field for changes across pages. A newer edit invalidates a stale move. Prefer deactivation when a label has history. Removing a label from the current story leaves older versions intact. The upgraded newsroom reserves management of existing labels for administrators.
+
+The article list retains filters in its URL, including tag, section, primary author, featured or breaking status, location and dates. Dashboard counts reflect accessible assignments, and **Published today** uses India time. Public tag links use `/tag/<slug>`. Readers can also filter search by a Hindi tag in either edition. Only a story published in the selected language belongs in the results.
+
+See [the managed release instructions](releases/README.md#editor-categories-and-tags) for database prerequisites. The application and local verification scripts do not install changes in Supabase.
+
 ### Author photographs
 
 In **Admin → Authors**, choose **Add author** or **New author**, or edit an existing byline. Select **Upload or choose photo**, then pick an image or upload one. Choose a square portrait with the face centred. The circular preview shows how it will appear. **Change photo** lets you confirm a replacement. Use **Remove Author photo** to detach the image. Save the record to apply the change. The original stays in Media.

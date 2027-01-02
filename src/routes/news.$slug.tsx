@@ -8,9 +8,11 @@ import { StoryImage } from "@/components/news/StoryImage";
 import { CategoryLabel } from "@/components/news/CategoryLabel";
 import { NewsCard } from "@/components/news/NewsCard";
 import { SectionHeader } from "@/components/news/SectionHeader";
-import { TrendingList } from "@/components/news/TrendingList";
-import { formatDate, shortPlace, getByCategory, getTrending } from "@/data/news";
-import { publicationOptions, usePublication } from "@/data/publication";
+import { StoryPicks } from "@/components/news/StoryPicks";
+import { storyPicks } from "@/data/recommendations";
+import { termLanguage } from "@/lib/cms/taxonomy";
+import { formatDate, shortPlace } from "@/data/news";
+import { publicationOptions, publishedListOptions, usePublication } from "@/data/publication";
 import { getPublishedArticle, getRelatedStories } from "@/data/publication.functions";
 import { ArticleBody } from "@/components/news/ArticleBody";
 import { useEffect } from "react";
@@ -52,12 +54,30 @@ export const Route = createFileRoute("/news/$slug")({
     const numbers = [...new Set(article.related ?? [])]
       .filter((n) => n !== number && !home.articles.some((a) => a.articleNumber === n))
       .slice(0, 10);
-    const selected = numbers.length
-      ? await getRelatedStories({
-          data: { numbers, lang: article.language === "en" ? "en" : "hi" },
-        }).catch(() => [])
-      : [];
-    return { article, selected };
+    // Older topics may be absent from the recent edition. Limit the fallback to
+    // one cached public query and keep the story readable if it fails.
+    const topic = article.topics?.[0]?.slug;
+    const needsArchive = home.truncated && storyPicks(article, home.articles).related.length < 3;
+    const [selected, archive] = await Promise.all([
+      numbers.length
+        ? getRelatedStories({
+            data: { numbers, lang: article.language === "en" ? "en" : "hi" },
+          }).catch(() => [])
+        : [],
+      needsArchive
+        ? context.queryClient
+            .fetchQuery(
+              publishedListOptions({
+                lang: article.language === "en" ? "en" : "hi",
+                page: 1,
+                ...(topic ? { tag: topic } : { category: article.category }),
+              }),
+            )
+            .then((result) => result.articles)
+            .catch(() => [])
+        : [],
+    ]);
+    return { article, selected: [...selected, ...archive] };
   },
   head: ({ loaderData }) => {
     const a = loaderData?.article;
@@ -264,18 +284,13 @@ function ArticlePage() {
       /* Storage may be disabled; do not count repeatedly. */
     }
   }, [a.id, record]);
-  const related = [
-    ...new Set([
-      ...(a.related ?? []).flatMap((n) => articles.filter((x) => x.articleNumber === n)),
-      ...getByCategory(a.category, 8, articles),
-    ]),
-  ]
-    .filter((x) => x.id !== a.id)
-    .slice(0, 3);
+  const { related, latest, popular, more } = storyPicks(a, articles);
+  const first = related.length ? related : latest;
+  const columns = Number(first.length > 0) + Number(popular.length > 0);
   return (
-    <div lang={a.language ?? "hi"} className="container-news py-8">
+    <div lang={a.language ?? "hi"} className="container-news edition-page py-6">
       <nav
-        aria-label="ख़बर का स्थान"
+        aria-label={english ? "Breadcrumb" : "ख़बर का स्थान"}
         className="mb-6 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
       >
         <Link to="/" search={english ? { lang: "en" } : {}} className="hover:text-primary">
@@ -295,12 +310,8 @@ function ArticlePage() {
           </Link>
         )}
       </nav>
-      <div className="grid gap-10 lg:grid-cols-12">
-        <article
-          className={
-            english ? "story-page lg:col-span-12 max-w-4xl mx-auto" : "story-page lg:col-span-8"
-          }
-        >
+      <div className="reader-layout" data-rails={columns}>
+        <article className="story-page">
           <div className="flex flex-wrap items-center gap-3">
             {(a.categories ?? [a.category]).map((slug) => (
               <CategoryLabel language={a.language} key={slug} slug={slug} variant="solid" />
@@ -390,7 +401,7 @@ function ArticlePage() {
                   <StoryImage
                     priority
                     story={a}
-                    sizes="(min-width: 1280px) 835px, (min-width: 1024px) 64vw, 96vw"
+                    sizes="(min-width: 1440px) 848px, (min-width: 1024px) 65vw, 96vw"
                     className="aspect-video w-full object-cover"
                   />
                 </div>
@@ -437,7 +448,7 @@ function ArticlePage() {
                   to="/tag/$slug"
                   params={{ slug: t.slug }}
                   search={english ? { lang: "en" } : {}}
-                  lang="hi"
+                  lang={termLanguage(t.name_hi)}
                   className="rounded-full border border-primary/20 px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/5"
                 >
                   {t.name_hi}
@@ -483,34 +494,32 @@ function ArticlePage() {
           >
             ← {english ? "Back to home" : "होम पर लौटें"}
           </Link>
-          {related.length > 0 && (
-            <section className="mt-12">
-              <SectionHeader
-                title={english ? "Related stories" : "संबंधित ख़बरें"}
-                english={english}
-                slug={a.category}
-              />
-              <div className="grid gap-6 sm:grid-cols-3">
-                {related.map((r) => (
-                  <NewsCard key={r.id} article={r} variant="compact" />
-                ))}
-              </div>
-            </section>
-          )}
         </article>
-        {!english && (
-          <div className="lg:col-span-4">
-            <div className="lg:sticky lg:top-6">
-              <TrendingList
-                articles={getTrending(
-                  6,
-                  articles.filter((story) => story.id !== a.id),
-                )}
-              />
-            </div>
+        {columns > 0 && (
+          <div className="reader-rails">
+            <StoryPicks
+              kind={related.length ? "related" : "latest"}
+              stories={first}
+              section={a.category}
+            />
+            <StoryPicks kind="popular" stories={popular} />
           </div>
         )}
       </div>
+      {!!more.length && (
+        <section className="mt-10">
+          <SectionHeader
+            title={english ? "More from Hindustan Janmat" : "और ख़बरें"}
+            english={english}
+            slug="latest"
+          />
+          <div className="story-deck" data-count={more.length}>
+            {more.map((r) => (
+              <NewsCard key={r.id} article={r} variant="compact" />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

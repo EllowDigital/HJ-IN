@@ -21,7 +21,8 @@ const targets: Record<string, [Panel, string]> = {
   seo_description: ["seo", '[aria-label="SEO Description"]'],
   video_id: ["media", "button"],
   featured_media_id: ["media", "button"],
-  social_media_id: ["media", "button"],
+  social_media_id: ["seo", "button"],
+  editorial: ["seo", '[aria-label="Canonical URL (HTTPS)"]'],
 };
 
 // The two columns stay mounted across breakpoint changes, including the Tiptap document.

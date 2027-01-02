@@ -271,12 +271,15 @@ export function ArticleEditor({
   const saving = useRef(false);
   async function save(next: Status, automatic = false) {
     if (saving.current) return;
-    if (taxonomy.busy) {
-      if (!automatic) setMessage("Finishing category or tag changes. Please wait.");
-      return;
-    }
+    if (taxonomy.busy) return;
     setRetry(null);
     setFieldErrors({});
+    if (next !== "draft" && taxonomy.hasPendingTag) {
+      setMessage("Add the pending tag or clear the tag field before continuing.");
+      setFocus(false);
+      panels.reveal("tags");
+      return;
+    }
     if (newsroom && stage === "scheduled") {
       setMessage("Withdraw the schedule in Review before editing.");
       return;
@@ -342,7 +345,7 @@ export function ArticleEditor({
         status: next,
         is_featured: featured,
         is_breaking: breaking,
-        seo_title: seoTitle || title.slice(0, 70),
+        seo_title: seoTitle || suggestedTitle,
         seo_description: seoDescription || suggestedDescription,
         scheduled_at: next === "scheduled" ? scheduledPublicationTime(schedule) : null,
         published_at:
@@ -482,7 +485,13 @@ export function ArticleEditor({
       }
   }, [sourceId, access.data]);
   const plain = useMemo(() => bodyText(content.content ?? []), [content]);
-  const suggestedDescription = (excerpt || summary || plain).trim().slice(0, 155);
+  // A quoted English introduction should not make a Hindi draft unsavable.
+  const editionText = language === "en" ? /[a-zA-Z]/ : /[ऄ-ह]/;
+  const suggestedTitle = editionText.test(title.slice(0, 60)) ? title.trim().slice(0, 60) : "";
+  const suggestedDescription =
+    [excerpt, summary, plain]
+      .map((value) => value.trim().slice(0, 155))
+      .find((value) => editionText.test(value)) ?? "";
   const issue = (key: string) =>
     fieldErrors[key] ? (
       <small className="block font-medium text-destructive" data-field-error={key}>
@@ -543,7 +552,6 @@ export function ArticleEditor({
     (item) => item.id === (assigns || id ? author : own?.id),
   );
   const context = { title, number };
-  const suggestedTitle = title.slice(0, 60);
   function field(
     label: string,
     value: string,
@@ -558,6 +566,10 @@ export function ArticleEditor({
       "Article Summary": "समाचार का सारांश लिखें",
       "SEO Title": "समाचार का SEO शीर्षक लिखें",
       "SEO Description": "समाचार का SEO विवरण लिखें",
+      "Focus keyword": "समाचार का मुख्य विषय",
+      "Cover alt text": "चित्र में क्या दिख रहा है?",
+      "Cover caption": "चित्र का विवरण",
+      "Canonical URL (HTTPS)": "https://…",
     };
     const props = {
       value,
@@ -657,7 +669,13 @@ export function ArticleEditor({
             <ShareStory title={savedTitle} number={number} slug={savedSlug} />
           )}
           <span role="status" className="text-xs text-muted-foreground">
-            {saveError ? null : message || hint}
+            {taxonomy.busy
+              ? "Saving selection…"
+              : saveError
+                ? null
+                : taxonomy.hasPendingTag
+                  ? "Tag not added yet"
+                  : message || hint}
           </span>
         </div>
         <div className="composer-actions">
@@ -672,7 +690,7 @@ export function ArticleEditor({
           <Button
             variant="outline"
             aria-label={draftLabel}
-            disabled={pending}
+            disabled={pending || taxonomy.busy}
             onClick={() => {
               if (status === "draft" || window.confirm("Move this article back to drafts?"))
                 void save("draft");
@@ -697,7 +715,7 @@ export function ArticleEditor({
               <Button
                 aria-label="Submit for review"
                 variant={mayPublish ? "outline" : "default"}
-                disabled={pending}
+                disabled={pending || taxonomy.busy}
                 onClick={() => save("in_review")}
               >
                 <span className="action-long">Submit for review</span>
@@ -705,13 +723,17 @@ export function ArticleEditor({
               </Button>
             )}
           {status === "in_review" && (
-            <Button disabled={pending} variant="outline" onClick={() => save("in_review")}>
+            <Button
+              disabled={pending || taxonomy.busy}
+              variant="outline"
+              onClick={() => save("in_review")}
+            >
               Save in review
             </Button>
           )}
           {status === "scheduled" && mayPublish && (
             <Button
-              disabled={pending || !schedule}
+              disabled={pending || taxonomy.busy || !schedule}
               variant="outline"
               onClick={() => save("scheduled")}
             >
@@ -719,7 +741,7 @@ export function ArticleEditor({
             </Button>
           )}
           {mayPublish && (
-            <Button disabled={pending} onClick={() => save("published")}>
+            <Button disabled={pending || taxonomy.busy} onClick={() => save("published")}>
               {status === "published" ? "Update" : "Publish"}
             </Button>
           )}
@@ -732,7 +754,7 @@ export function ArticleEditor({
             <button
               type="button"
               className="ml-2 underline"
-              disabled={pending}
+              disabled={pending || taxonomy.busy}
               onClick={() => void save(retry)}
             >
               Retry {retry === "published" ? "publish" : "save"}
@@ -1020,7 +1042,11 @@ export function ArticleEditor({
                 {id && assigns && (
                   <div className="flex flex-wrap gap-2 border-t pt-3">
                     {id && mayPublish && status !== "archived" && (
-                      <Button variant="outline" disabled={pending} onClick={() => save("archived")}>
+                      <Button
+                        variant="outline"
+                        disabled={pending || taxonomy.busy}
+                        onClick={() => save("archived")}
+                      >
                         Archive
                       </Button>
                     )}
@@ -1028,7 +1054,7 @@ export function ArticleEditor({
                       <Button
                         variant="outline"
                         className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        disabled={pending}
+                        disabled={pending || taxonomy.busy}
                         onClick={async () => {
                           if (
                             !window.confirm(
@@ -1091,6 +1117,7 @@ export function ArticleEditor({
                     changed();
                   }}
                 />
+                {issue("tags")}
                 {taxonomy.tagInput}
               </div>
             )}
@@ -1101,6 +1128,8 @@ export function ArticleEditor({
                   uploadContext={{ ...context, kind: "cover" }}
                   value={featuredMedia}
                   onChange={(asset) => {
+                    if (featuredMedia !== asset?.id)
+                      setExtra((previous) => ({ ...previous, alt: "", caption: "" }));
                     setFeaturedMedia(asset?.id ?? null);
                     setFeaturedUrl(asset?.url ?? "");
                     changed();
@@ -1332,16 +1361,34 @@ export function ArticleEditor({
             />
           ) : (
             featuredUrl && (
-              <img src={featuredUrl} alt={title} className="aspect-video w-full object-cover" />
+              <img
+                src={featuredUrl}
+                alt={extra.alt || title}
+                className="aspect-video w-full object-cover"
+              />
             )
           )}
-          {extra.caption && <p className="text-sm text-muted-foreground">{extra.caption}</p>}
+          {featuredUrl && extra.caption && (
+            <p className="text-sm text-muted-foreground">{extra.caption}</p>
+          )}
           {extra.correction && <p className="border-l-4 border-primary px-3">{extra.correction}</p>}
           <div lang={language} className="story-body space-y-5">
             <ArticleBody
               blocks={(content.content ?? []) as import("@/lib/cms/content").ArticleNode[]}
             />
           </div>
+          {!!tags.length && (
+            <div lang="hi" className="flex flex-wrap gap-2 border-t pt-4">
+              {tags.map((id) => {
+                const tag = data.tags.find((t) => t.id === id);
+                return tag ? (
+                  <span key={id} className="rounded-full border px-3 py-1 text-sm text-primary">
+                    {tag.name_hi}
+                  </span>
+                ) : null;
+              })}
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

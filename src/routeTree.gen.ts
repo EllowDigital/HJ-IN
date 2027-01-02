@@ -33,6 +33,7 @@ import { Route as NewsSlugRouteImport } from './routes/news.$slug'
 import { Route as ShareImageRouteImport } from './routes/share.$image'
 import { Route as TagSlugRouteImport } from './routes/tag.$slug'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated.admin.index'
+import { Route as AuthenticatedAdminAboutRouteImport } from './routes/_authenticated.admin.about'
 import { Route as AuthenticatedAdminAnalyticsRouteImport } from './routes/_authenticated.admin.analytics'
 import { Route as AuthenticatedAdminArticlesRouteImport } from './routes/_authenticated.admin.articles'
 import { Route as AuthenticatedAdminAuthorsRouteImport } from './routes/_authenticated.admin.authors'
@@ -170,6 +171,11 @@ const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const AuthenticatedAdminAboutRoute = AuthenticatedAdminAboutRouteImport.update({
+  id: '/about',
+  path: '/about',
+  getParentRoute: () => AuthenticatedAdminRoute,
+} as any)
 const AuthenticatedAdminAnalyticsRoute =
   AuthenticatedAdminAnalyticsRouteImport.update({
     id: '/analytics',
@@ -291,6 +297,7 @@ export interface FileRoutesByFullPath {
   '/news/$slug': typeof NewsSlugRoute
   '/share/$image': typeof ShareImageRoute
   '/tag/$slug': typeof TagSlugRoute
+  '/admin/about': typeof AuthenticatedAdminAboutRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/articles': typeof AuthenticatedAdminArticlesRouteWithChildren
   '/admin/authors': typeof AuthenticatedAdminAuthorsRoute
@@ -332,6 +339,7 @@ export interface FileRoutesByTo {
   '/news/$slug': typeof NewsSlugRoute
   '/share/$image': typeof ShareImageRoute
   '/tag/$slug': typeof TagSlugRoute
+  '/admin/about': typeof AuthenticatedAdminAboutRoute
   '/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/admin/authors': typeof AuthenticatedAdminAuthorsRoute
   '/admin/breaking-news': typeof AuthenticatedAdminBreakingNewsRoute
@@ -375,6 +383,7 @@ export interface FileRoutesById {
   '/news/$slug': typeof NewsSlugRoute
   '/share/$image': typeof ShareImageRoute
   '/tag/$slug': typeof TagSlugRoute
+  '/_authenticated/admin/about': typeof AuthenticatedAdminAboutRoute
   '/_authenticated/admin/analytics': typeof AuthenticatedAdminAnalyticsRoute
   '/_authenticated/admin/articles': typeof AuthenticatedAdminArticlesRouteWithChildren
   '/_authenticated/admin/authors': typeof AuthenticatedAdminAuthorsRoute
@@ -419,6 +428,7 @@ export interface FileRouteTypes {
     | '/news/$slug'
     | '/share/$image'
     | '/tag/$slug'
+    | '/admin/about'
     | '/admin/analytics'
     | '/admin/articles'
     | '/admin/authors'
@@ -460,6 +470,7 @@ export interface FileRouteTypes {
     | '/news/$slug'
     | '/share/$image'
     | '/tag/$slug'
+    | '/admin/about'
     | '/admin/analytics'
     | '/admin/authors'
     | '/admin/breaking-news'
@@ -502,6 +513,7 @@ export interface FileRouteTypes {
     | '/news/$slug'
     | '/share/$image'
     | '/tag/$slug'
+    | '/_authenticated/admin/about'
     | '/_authenticated/admin/analytics'
     | '/_authenticated/admin/articles'
     | '/_authenticated/admin/authors'
@@ -717,6 +729,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/about': {
+      id: '/_authenticated/admin/about'
+      path: '/about'
+      fullPath: '/admin/about'
+      preLoaderRoute: typeof AuthenticatedAdminAboutRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/analytics': {
       id: '/_authenticated/admin/analytics'
       path: '/analytics'
@@ -862,6 +881,7 @@ const AuthenticatedAdminArticlesRouteWithChildren =
   )
 
 interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminAboutRoute: typeof AuthenticatedAdminAboutRoute
   AuthenticatedAdminAnalyticsRoute: typeof AuthenticatedAdminAnalyticsRoute
   AuthenticatedAdminArticlesRoute: typeof AuthenticatedAdminArticlesRouteWithChildren
   AuthenticatedAdminAuthorsRoute: typeof AuthenticatedAdminAuthorsRoute
@@ -879,6 +899,7 @@ interface AuthenticatedAdminRouteChildren {
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminAboutRoute: AuthenticatedAdminAboutRoute,
   AuthenticatedAdminAnalyticsRoute: AuthenticatedAdminAnalyticsRoute,
   AuthenticatedAdminArticlesRoute: AuthenticatedAdminArticlesRouteWithChildren,
   AuthenticatedAdminAuthorsRoute: AuthenticatedAdminAuthorsRoute,

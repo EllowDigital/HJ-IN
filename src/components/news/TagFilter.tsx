@@ -1,3 +1,4 @@
+import { termLanguage } from "@/lib/cms/taxonomy";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { listPublicTags } from "@/data/search.functions";
@@ -23,7 +24,7 @@ export function TagFilter({
     return () => clearTimeout(timer);
   }, [text]);
   const tags = useQuery({
-    queryKey: ["published-list", "tags", selected ?? null, q],
+    queryKey: ["published-list", "tags", selected ?? null, selected ? "" : q],
     queryFn: () => listPublicTags({ data: selected ? { slug: selected } : { q } }),
     enabled: !!selected || open,
     staleTime: 30000,
@@ -39,7 +40,10 @@ export function TagFilter({
       {selected ? (
         <div className="flex flex-wrap items-center gap-2">
           <strong>{english ? "Topic" : "टैग"}</strong>
-          <span lang="hi">{tags.data?.[0]?.name_hi ?? selected}</span>
+          <span lang={termLanguage(tags.data?.[0]?.name_hi ?? "")}>
+            {tags.data?.[0]?.name_hi ??
+              (tags.isPending ? "…" : english ? "Unavailable" : "उपलब्ध नहीं")}
+          </span>
           <Button variant="outline" size="sm" onClick={() => onPick()}>
             {english ? "Remove tag" : "टैग हटाएँ"} ×
           </Button>
@@ -48,8 +52,7 @@ export function TagFilter({
         <label className="flex flex-wrap items-center gap-2">
           {english ? "Filter by tag" : "टैग से खोजें"}
           <input
-            lang="hi"
-            placeholder="जैसे लखनऊ"
+            placeholder={english ? "e.g. SBI or Lucknow" : "जैसे लखनऊ या SBI"}
             className="min-w-0 max-w-full border bg-background p-2"
             value={text}
             maxLength={120}
@@ -82,7 +85,7 @@ export function TagFilter({
                 type="button"
                 key={t.slug}
                 className="rounded-full border px-3 py-2 text-primary hover:bg-primary/5"
-                lang="hi"
+                lang={termLanguage(t.name_hi)}
                 onClick={() => {
                   onPick(t.slug);
                   setText("");

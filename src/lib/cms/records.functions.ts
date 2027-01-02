@@ -1,3 +1,4 @@
+import { readDirectory } from "@/lib/read-directory.server";
 import { editorialDay, sortTerms, termKey } from "./taxonomy";
 import { readTerms, storeTerm } from "./taxonomy.server";
 import { withPhotos } from "./profiles.server";
@@ -134,14 +135,18 @@ export const listRecords = createServerFn({ method: "GET" })
           new Date(Date.parse(data.to + "T00:00:00+05:30") + 86400000).toISOString(),
         );
       if (data.category) {
-        const categories = await context.supabase
-          .from("categories")
-          .select("id,parent_id")
-          .limit(1000);
-        if (categories.error) throw new Error("Categories could not be loaded.");
+        const categories = await readDirectory(
+          (first, last) =>
+            context.supabase
+              .from("categories")
+              .select("id,parent_id")
+              .order("id")
+              .range(first, last),
+          "Categories could not be loaded.",
+        );
         query = query.in(
           "article_categories.category_id",
-          categoryDescendants(categories.data, data.category),
+          categoryDescendants(categories, data.category),
         );
       }
       if (data.coverage === "local" || data.coverage === "state")
@@ -173,7 +178,7 @@ export const listRecords = createServerFn({ method: "GET" })
                   ? "text_hi"
                   : data.table === "site_settings"
                     ? "setting_key"
-                    : ["categories", "tags", "authors"].includes(data.table)
+                    : data.table === "authors"
                       ? "name_hi"
                       : null;
       if (field) query = query.ilike(field, `%${data.q.replace(/[%_]/g, "")}%`);
@@ -214,17 +219,45 @@ export const listRecords = createServerFn({ method: "GET" })
     }
     return { rows: safeRows, count: count ?? 0 };
   });
+// Filters must cover the directory even when an editor only has one allowed
+// byline. Use the caller's read policies and omit photos and account links.
+export const articleFilterOptions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireStaff(context.supabase, context.userId);
+    setResponseHeader("Cache-Control", "private, no-store");
+    const db = context.supabase;
+    const [categories, tags, authors] = await Promise.all([
+      readTerms(db, "categories", "filter"),
+      readTerms(db, "tags", "filter"),
+      readDirectory(
+        (first, last) =>
+          db.from("authors").select("id,name_hi").order("name_hi").order("id").range(first, last),
+        "Author filters unavailable.",
+      ),
+    ]);
+    return {
+      categories: categories.map(({ id, name_hi, parent_id }) => ({
+        id,
+        name_hi,
+        parent_id: parent_id ?? null,
+      })),
+      tags: tags.map(({ id, name_hi }) => ({ id, name_hi })),
+      authors,
+    };
+  });
 export const listCategoryOptions = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await requireStaff(context.supabase, context.userId);
-    const result = await context.supabase
-      .from("categories")
-      .select("id,name_hi,parent_id,is_active")
-      .order("display_order")
-      .limit(1000);
-    if (result.error) throw new Error("Categories could not be loaded.");
-    return result.data;
+    return (await readTerms(context.supabase, "categories", "filter")).map(
+      ({ id, name_hi, parent_id, is_active }) => ({
+        id,
+        name_hi,
+        parent_id: parent_id ?? null,
+        is_active,
+      }),
+    );
   });
 const common = {
   id: z
@@ -378,6 +411,10 @@ export const deleteRecord = createServerFn({ method: "POST" })
       .eq("id", data.id)
       .eq("updated_at", data.version)
       .select("id");
+    if (error?.code === "23503")
+      throw new Error(
+        "An article, revision or child category still uses this entry. Deactivate it to keep the link intact.",
+      );
     if (error || !deleted?.length)
       throw new Error(
         "This record could not be deleted. Refresh the record and check permissions and linked references.",

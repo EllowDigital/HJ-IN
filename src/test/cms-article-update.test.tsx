@@ -6,6 +6,7 @@ import { ArticleEditor } from "@/components/cms/articles/ArticleEditor";
 
 const calls = vi.hoisted(() => ({
   save: vi.fn(),
+  term: vi.fn(),
   trash: vi.fn(),
   get: vi.fn(),
   options: vi.fn(),
@@ -17,7 +18,7 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useBlocker: vi.fn(),
 }));
-vi.mock("@/lib/cms/records.functions", () => ({ saveRecord: vi.fn() }));
+vi.mock("@/lib/cms/records.functions", () => ({ saveRecord: calls.term }));
 vi.mock("@/lib/cms/articles.functions", () => ({
   saveArticle: calls.save,
   getEditorialArticle: calls.get,
@@ -55,6 +56,7 @@ const article = {
 let client: QueryClient;
 beforeEach(() => {
   vi.clearAllMocks();
+  calls.term.mockReset();
   vi.spyOn(window, "confirm").mockReturnValue(true);
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   calls.get.mockResolvedValue({
@@ -263,6 +265,204 @@ describe("Compact article workspace", () => {
     fireEvent.click(screen.getByRole("button", { name }));
   }
 
+  it("creates a category and Hindi chips in the editor and retains the associations through publishing", async () => {
+    const section = "22222222-2222-4222-8222-222222222224";
+    const first = "11111111-1111-4111-8111-111111111111";
+    const second = "11111111-1111-4111-8111-111111111112";
+    const linked = "11111111-1111-4111-8111-111111111113";
+    const names = [
+      { id: first, name_hi: "उत्तर प्रदेश" },
+      { id: second, name_hi: "शिक्षा" },
+      { id: linked, name_hi: "लखनऊ" },
+    ];
+    const categories = [
+      { id: article.category_id, name_hi: "समाचार" },
+      { id: section, name_hi: "शिक्षा एवं रोजगार" },
+    ];
+    calls.options.mockResolvedValue({
+      categories: categories.slice(0, 1),
+      authors: [],
+      tags: names.slice(2),
+    });
+    for (const item of [categories[1], names[0], names[1]])
+      calls.term.mockResolvedValueOnce({ ...item, kind: "term", is_active: true, reused: false });
+    calls.save
+      .mockResolvedValueOnce({ ...article, published_at: null })
+      .mockResolvedValueOnce(article);
+    openEditor(true);
+    const title = await screen.findByRole("textbox", { name: "Article Title" });
+    fireEvent.change(title, { target: { value: "शिक्षा समाचार" } });
+    click(/^Settings/);
+    click("Details");
+    const primary = screen.getByRole("combobox", { name: "Primary category · required" });
+    fireEvent.change(primary, { target: { value: "__create" } });
+    fireEvent.change(await screen.findByLabelText(/Category name · Hindi/), {
+      target: { value: "शिक्षा एवं रोजगार" },
+    });
+    const slug = screen.getByLabelText(/URL slug/);
+    expect((slug as HTMLInputElement).value).toMatch(/^[a-z0-9-]+$/);
+    fireEvent.change(slug, { target: { value: "education-jobs" } });
+    click("Save category");
+    await waitFor(() => expect(primary).toHaveValue(section));
+    expect(calls.term.mock.calls[0]?.[0].data).toMatchObject({
+      table: "categories",
+      record: { inline: true, slug: "education-jobs", name_hi: "शिक्षा एवं रोजगार" },
+    });
+    click("Coverage");
+    click("समाचार");
+    const input = screen.getByLabelText("समाचार टैग (Article Tags)");
+    fireEvent.change(input, { target: { value: " उत्तर  प्रदेश " } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await screen.findByRole("button", { name: "Remove उत्तर प्रदेश" });
+    fireEvent.change(input, { target: { value: "उत्तर प्रदेश,शिक्षा," } });
+    await screen.findByRole("button", { name: "Remove शिक्षा" });
+    fireEvent.change(input, { target: { value: "लख" } });
+    click("लखनऊ");
+    expect(calls.term).toHaveBeenCalledTimes(3);
+    click("SEO");
+    fireEvent.change(screen.getByRole("textbox", { name: "Focus keyword" }), {
+      target: { value: "शिक्षा" },
+    });
+    click("Coverage");
+    expect(screen.getByRole("button", { name: "Remove लखनऊ" })).toBeVisible();
+    click("Save Draft");
+    await screen.findByText("Article saved.");
+    const links = {
+      category_id: section,
+      secondary_categories: [article.category_id],
+      tags: [first, second, linked],
+    };
+    expect(calls.save.mock.calls[0]?.[0].data).toMatchObject({
+      ...links,
+      status: "draft",
+      id: null,
+      content: { focusKeyword: "शिक्षा" },
+    });
+    cleanup();
+    client.clear();
+    calls.options.mockResolvedValue({ categories, authors: [], tags: names });
+    calls.get.mockResolvedValue({
+      article: { ...article, category_id: section, status: "draft", published_at: null },
+      tags: links.tags,
+      secondaryCategories: links.secondary_categories,
+      locations: [],
+    });
+    openEditor();
+    fireEvent.change(await screen.findByRole("textbox", { name: "Article Title" }), {
+      target: { value: "शिक्षा समाचार अपडेट" },
+    });
+    click(/^Settings/);
+    click("Coverage");
+    for (const name of ["समाचार", "उत्तर प्रदेश", "शिक्षा", "लखनऊ"])
+      expect(screen.getByRole("button", { name: "Remove " + name })).toBeVisible();
+    click("Publish");
+    await screen.findByRole("button", { name: "Update" });
+    expect(calls.save.mock.calls[1]?.[0].data).toMatchObject({ ...links, status: "published", id });
+  }, 12000);
+  it("creates a secondary category with its parent and keeps the original primary section", async () => {
+    const child = {
+      id: "22222222-2222-4222-8222-222222222224",
+      name_hi: "शिक्षा",
+      is_active: true,
+      kind: "term",
+      reused: false,
+      parent_id: article.category_id,
+    };
+    calls.term.mockResolvedValueOnce(child);
+    calls.save.mockResolvedValueOnce(article);
+    openEditor();
+    await screen.findByRole("button", { name: "Update" });
+    click(/^Settings/);
+    click("Coverage");
+    fireEvent.change(screen.getByLabelText("Search article categories"), {
+      target: { value: child.name_hi },
+    });
+    click(/Create New Category/);
+    expect(await screen.findByLabelText(/Category name · Hindi/)).toHaveValue(child.name_hi);
+    fireEvent.change(screen.getByLabelText("Parent category"), {
+      target: { value: article.category_id },
+    });
+    fireEvent.change(screen.getByLabelText("Display order"), { target: { value: "12" } });
+    fireEvent.change(screen.getByLabelText(/Description · Hindi/), {
+      target: { value: "शिक्षा के समाचार" },
+    });
+    click("Save category");
+    await screen.findByRole("button", { name: "Remove शिक्षा" });
+    expect(calls.term.mock.calls[0]?.[0].data.record).toMatchObject({
+      display_order: 12,
+      slug: "shiksha",
+      parent_id: article.category_id,
+      description_hi: "शिक्षा के समाचार",
+    });
+    click("Update");
+    await screen.findByText("Article saved.");
+    expect(calls.save.mock.calls[0]?.[0].data).toMatchObject({
+      category_id: article.category_id,
+      secondary_categories: [child.id],
+    });
+  });
+  it("submits English acronyms once from Coverage with mixed Hindi tags", async () => {
+    calls.term
+      .mockResolvedValueOnce({ id: "sbi", kind: "term", name_hi: "SBI", is_active: true })
+      .mockResolvedValueOnce({
+        id: "mixed",
+        kind: "term",
+        name_hi: "SBI डेटा लीक",
+        is_active: true,
+      });
+    openEditor(true);
+    await screen.findByRole("textbox", { name: "Article Title" });
+    click(/^Settings/);
+    click("Coverage");
+    const input = screen.getByLabelText("समाचार टैग (Article Tags)");
+    fireEvent.paste(input, { clipboardData: { getData: () => "SBI, SBI डेटा लीक, SBI" } });
+    expect(await screen.findByRole("button", { name: "Remove SBI डेटा लीक" })).toBeVisible();
+    expect(calls.term.mock.calls.map(([args]) => args.data.record.slug)).toEqual([
+      "sbi",
+      "sbi-data-leak",
+    ]);
+  });
+  it("keeps pending and failed Hindi tags across tabs and retries only the remaining tag", async () => {
+    calls.term
+      .mockResolvedValueOnce({ kind: "term", is_active: true, id: "t1", name_hi: "शिक्षा" })
+      .mockRejectedValueOnce(new Error("Offline"))
+      .mockResolvedValueOnce({ kind: "term", is_active: true, id: "t2", name_hi: "खेल" });
+    openEditor(true);
+    await screen.findByRole("textbox", { name: "Article Title" });
+    click(/^Settings/);
+    click("Coverage");
+    const tags = screen.getByLabelText("समाचार टैग (Article Tags)");
+    fireEvent.change(tags, { target: { value: "शिक्षा,खेल" } });
+    fireEvent.keyDown(tags, { key: "Enter" });
+    click("Media");
+    click("Coverage");
+    expect(await screen.findByText("Offline")).toBeVisible();
+    expect(screen.getByLabelText("समाचार टैग (Article Tags)")).toHaveValue("खेल");
+    click("Retry");
+    await screen.findByRole("button", { name: "Remove खेल" });
+    expect(calls.term).toHaveBeenCalledTimes(3);
+    click("Remove शिक्षा");
+    expect(screen.queryByRole("button", { name: "Remove शिक्षा" })).not.toBeInTheDocument();
+  });
+  it("duplicates into an unnumbered draft without reusing the live article ID or slug", async () => {
+    calls.save.mockResolvedValue({ ...article, published_at: null });
+    render(
+      <QueryClientProvider client={client}>
+        <ArticleEditor duplicate={id} />
+      </QueryClientProvider>,
+    );
+    await screen.findByRole("button", { name: "Save Draft" });
+    expect(calls.save).not.toHaveBeenCalled();
+    click("Save Draft");
+    await screen.findByText("Article saved.");
+    expect(calls.save.mock.calls[0]?.[0].data).toMatchObject({
+      id: null,
+      status: "draft",
+      published_at: null,
+      scheduled_at: null,
+      slug: expect.stringMatching(/^existing-headline-copy-/),
+    });
+  });
   it("opens the missing category on save and keeps draft edits across panels", async () => {
     calls.save.mockResolvedValue({ ...article, published_at: null });
     openEditor(true);
@@ -338,6 +538,56 @@ describe("Compact article workspace", () => {
     expect(calls.save).toHaveBeenCalledTimes(1);
   });
 
+  it("retries a failed autosave as a draft without scheduling or publishing", async () => {
+    calls.get.mockResolvedValue({
+      article: { ...article, status: "draft", published_at: null },
+      tags: [],
+      secondaryCategories: [],
+      locations: [],
+    });
+    calls.save
+      .mockRejectedValueOnce(new Error("Connection lost"))
+      .mockResolvedValueOnce({ ...article, status: "draft", published_at: null });
+    openEditor();
+    fireEvent.change(await screen.findByRole("textbox", { name: "Article Title" }), {
+      target: { value: "शिक्षा समाचार" },
+    });
+    const retry = await screen.findByRole("button", { name: "Retry save" }, { timeout: 6000 });
+    expect(calls.save).toHaveBeenCalledTimes(1);
+    fireEvent.click(retry);
+    await screen.findByText("Article saved.");
+    expect(calls.save).toHaveBeenCalledTimes(2);
+    for (const [input] of calls.save.mock.calls)
+      expect(input.data).toMatchObject({
+        id,
+        status: "draft",
+        scheduled_at: null,
+        published_at: null,
+        title: "शिक्षा समाचार",
+      });
+  }, 10000);
+  it("allows a journalist to pick existing labels without creating new ones", async () => {
+    calls.access.mockResolvedValue({ role: "journalist" });
+    calls.options.mockResolvedValue({
+      categories: [{ id: article.category_id, name_hi: "समाचार" }],
+      tags: [{ id: "t1", name_hi: "शिक्षा" }],
+      authors: [],
+    });
+    openEditor(true);
+    await screen.findByRole("button", { name: "Submit for review" });
+    click(/^Settings/);
+    click("Details");
+    expect(screen.queryByRole("option", { name: /create|add new/i })).toBeNull();
+    click("Coverage");
+    const input = screen.getByLabelText("समाचार टैग (Article Tags)");
+    fireEvent.change(input, { target: { value: "लखनऊ" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(await screen.findByText(/Choose an existing tag/)).toBeVisible();
+    fireEvent.change(input, { target: { value: "शि" } });
+    click("शिक्षा");
+    expect(await screen.findByRole("button", { name: "Remove शिक्षा" })).toBeVisible();
+    expect(calls.term).not.toHaveBeenCalled();
+  });
   it("hides publishing, scheduling and administrator actions from journalists", async () => {
     calls.access.mockResolvedValue({ role: "journalist" });
     openEditor(true);

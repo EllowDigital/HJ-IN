@@ -3,7 +3,7 @@ import { AuthorPhoto } from "@/components/news/AuthorPhoto";
 import { notifyPublicationChange } from "@/lib/public-cache";
 import { canAdminister } from "@/lib/cms/permissions";
 import { changeStories } from "@/lib/cms/records.functions";
-import { articleOptions, changeArticleTrash } from "@/lib/cms/articles.functions";
+import { changeArticleTrash } from "@/lib/cms/articles.functions";
 import { getStaffAccess } from "@/lib/cms/access.functions";
 import { TrashActions } from "./TrashActions";
 import { ShareStory } from "@/components/cms/articles/ShareStory";
@@ -17,6 +17,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   listRecords,
   listCategoryOptions,
+  articleFilterOptions,
   reorderCategories,
   saveRecord,
   deleteRecord,
@@ -68,7 +69,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CoverageFilter } from "@/components/news/CoverageFilter";
-import { termSlug } from "@/lib/cms/taxonomy";
+import { tagSlug, termSlug, validateTermName } from "@/lib/cms/taxonomy";
 import { categoryDescendants, categoryPath, cleanGeographicFilter } from "@/lib/cms/classification";
 import { useWorkspaceLayout } from "@/hooks/useWorkspacePreference";
 import {
@@ -132,6 +133,7 @@ export function RecordsPage({
   onArticleFiltersChange?: (next: Partial<ArticleListFilters>) => void;
 }) {
   const taxonomy = table === "categories" || table === "tags";
+  const suggestSlug = table === "tags" ? tagSlug : termSlug;
   const reorder = useServerFn(reorderCategories);
   const [termSort, setTermSort] = useState<"manual" | "name" | "used">(
     table === "categories" ? "manual" : "name",
@@ -175,11 +177,15 @@ export function RecordsPage({
     ...(articleFilters?.to ? { to: articleFilters.to } : {}),
     ...(articleFilters?.sort ? { sort: articleFilters.sort } : {}),
   };
-  const options = useServerFn(articleOptions),
+  const options = useServerFn(articleFilterOptions),
     staff = useServerFn(getStaffAccess),
     modify = useServerFn(changeStories);
-  const { data: choices } = useQuery({
-    queryKey: ["article-options"],
+  const {
+    data: choices,
+    error: optionsError,
+    refetch: reloadOptions,
+  } = useQuery({
+    queryKey: ["article-options", "filters"],
     queryFn: () => options(),
     enabled: table === "articles",
   });
@@ -371,7 +377,10 @@ export function RecordsPage({
     try {
       const payload = { ...record };
       if (editable === "authors") delete payload["photo"];
-      if (
+      if (editable === "tags") {
+        const problem = validateTermName(String(payload["name_hi"] ?? ""), "tags");
+        if (problem) throw new Error(problem);
+      } else if (
         !/[ऄ-ह]/.test(String(payload[editable === "breaking_news" ? "text_hi" : "name_hi"] ?? ""))
       )
         throw new Error("Enter the public name or headline in Hindi.");
@@ -541,6 +550,9 @@ export function RecordsPage({
                   onChange={(e) => onArticleFiltersChange({ category: e.target.value, page: 1 })}
                 >
                   <option value="">All categories</option>
+                  {categoryFilter && !choices?.categories.some((c) => c.id === categoryFilter) && (
+                    <option value={categoryFilter}>Selected category</option>
+                  )}
                   {choices?.categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {categoryPath(choices?.categories ?? [], c.id)}
@@ -599,7 +611,10 @@ export function RecordsPage({
                   value={extra.author ?? ""}
                   onChange={(e) => onArticleFiltersChange({ author: e.target.value, page: 1 })}
                 >
-                  <option value="">All authors</option>
+                  <option value="">All primary authors</option>
+                  {extra.author && !choices?.authors.some((a) => a.id === extra.author) && (
+                    <option value={extra.author}>Selected author</option>
+                  )}
                   {choices?.authors.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name_hi}
@@ -871,6 +886,14 @@ export function RecordsPage({
             )}
           </DialogContent>
         </Dialog>
+        {table === "articles" && optionsError && (
+          <p role="alert" className="p-3 text-sm text-destructive">
+            Filters could not load.{" "}
+            <Button variant="link" onClick={() => reloadOptions()}>
+              Retry filters
+            </Button>
+          </p>
+        )}
         {rows.error && (
           <div role="alert" className="border-b border-destructive/20 p-4 text-sm text-destructive">
             Records could not be refreshed.{" "}
@@ -1371,7 +1394,9 @@ export function RecordsPage({
             <DialogDescription>
               {editable === "breaking_news"
                 ? "Write the alert in Hindi. Start and expiry times use your local time zone."
-                : "Write public names and descriptions in Hindi. Use lowercase Roman letters and hyphens for slugs."}
+                : editable === "tags"
+                  ? "Use Hindi, English or both. Review the suggested URL slug before saving."
+                  : "Write public names and descriptions in Hindi. Use lowercase Roman letters and hyphens for slugs."}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -1397,7 +1422,11 @@ export function RecordsPage({
               {editable &&
                 fields[editable].map((field) => (
                   <div key={field} className="space-y-1.5">
-                    <Label htmlFor={field}>{fieldLabels[field] ?? field}</Label>
+                    <Label htmlFor={field}>
+                      {editable === "tags" && field === "name_hi"
+                        ? "Name · Hindi or English"
+                        : (fieldLabels[field] ?? field)}
+                    </Label>
                     {/description|bio|text_/.test(field) ? (
                       <Textarea
                         id={field}
@@ -1420,7 +1449,7 @@ export function RecordsPage({
                             ? editable === "categories"
                               ? "श्रेणी का नाम लिखें"
                               : editable === "tags"
-                                ? "टैग लिखें"
+                                ? "लखनऊ, SBI or SBI डेटा लीक"
                                 : "लेखक का नाम लिखें"
                             : field === "text_hi"
                               ? "ताज़ा खबर लिखें"
@@ -1440,8 +1469,8 @@ export function RecordsPage({
                             field === "name_hi" &&
                             !record["id"] &&
                             (!record["slug"] ||
-                              record["slug"] === termSlug(String(record["name_hi"] ?? "")))
-                              ? { slug: termSlug(e.target.value) }
+                              record["slug"] === suggestSlug(String(record["name_hi"] ?? "")))
+                              ? { slug: suggestSlug(e.target.value) }
                               : {}),
                             [field]:
                               field.endsWith("_at") && e.target.value
@@ -1478,17 +1507,15 @@ export function RecordsPage({
                   </select>
                 </Label>
               )}
-              {editable !== "tags" && (
-                <Label className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-primary"
-                    checked={record?.["is_active"] !== false}
-                    onChange={(e) => setRecord({ ...record, is_active: e.target.checked })}
-                  />{" "}
-                  Active and available
-                </Label>
-              )}
+              <Label className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  checked={record?.["is_active"] !== false}
+                  onChange={(e) => setRecord({ ...record, is_active: e.target.checked })}
+                />{" "}
+                Active and available
+              </Label>
             </fieldset>
             {error && (
               <p role="alert" className="text-sm text-destructive">

@@ -63,11 +63,18 @@ await run(
   true,
 );
 console.log("Baseline, legacy cleanup, standalone verification and image replacement passed");
+await run(
+  "Standalone editor taxonomy",
+  read("docs/releases/15_editor_taxonomy.sql") +
+    "\n" +
+    read("scripts/fixtures/editor-taxonomy.sql"),
+  true,
+);
 const releases = readdirSync("docs/releases")
   .filter((f) => f.endsWith(".sql"))
   .sort();
 if (
-  releases.length < 14 ||
+  releases.length < 15 ||
   releases.some((name, i) => !name.startsWith(String(i + 1).padStart(2, "0") + "_"))
 )
   throw new Error("Missing or out-of-order newsroom release file.");
@@ -83,6 +90,8 @@ await run(
 );
 await run("Shared media verification", read("scripts/fixtures/media-verification.sql"), true);
 console.log("Media verification, concurrent claims, replacement, retry and orphan checks passed.");
+await run("Upgraded editor taxonomy", read("scripts/fixtures/editor-taxonomy.sql"), true);
+console.log("Standalone and upgraded category and tag checks passed.");
 await run("verification", read("scripts/fixtures/newsroom.sql"));
 await run("mail verification", read("scripts/fixtures/mail.sql"));
 console.log("Editorial workflow, delivery and consent checks passed.");

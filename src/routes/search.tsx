@@ -139,7 +139,7 @@ function SearchPage() {
     });
   };
   return (
-    <div className="container-news py-8">
+    <div className="container-news edition-page py-6">
       <h1 className="section-rule mb-6 text-2xl font-extrabold leading-relaxed sm:text-3xl">
         {english ? "Search results" : "खोज परिणाम"}
       </h1>
@@ -309,7 +309,7 @@ function SearchPage() {
           {result.total} {english ? "stories" : "ख़बरें"}
         </p>
       )}
-      <div className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="story-deck" data-count={results.length}>
         {results.map((a, i) => (
           <NewsCard key={a.id} article={a} priority={i === 0} variant="compact" showExcerpt />
         ))}
