@@ -340,12 +340,13 @@ describe("Cloudinary inventory checks", () => {
       .mockResolvedValueOnce(new Response(null, { status: 404 }))
       .mockResolvedValueOnce(absent())
       .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({ error: { message: "Not found" } }, { status: 404 }))
       .mockResolvedValueOnce(
         Response.json({ error: { message: "Account not found" } }, { status: 404 }),
       );
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 4; i++)
       await expect(removeFile(db, "admin", "one", true, 1)).rejects.toThrow(/verification/);
-    expect(request).toHaveBeenCalledTimes(4);
+    expect(request).toHaveBeenCalledTimes(5);
     expect(rpc).not.toHaveBeenCalled();
   });
   it("reuses the two fresh absence checks on a legacy database with no provider delete", async () => {

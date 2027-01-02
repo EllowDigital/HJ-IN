@@ -57,10 +57,6 @@ export const authorizeUpload = createServerFn({ method: "POST" })
       (data.type === "video" && data.purpose !== "articles/videos")
     )
       throw new Error("Choose an allowed media type and size.");
-    const config = cloudinaryConfig();
-    await verifyUploadPreset(data.type);
-    const id = crypto.randomUUID();
-
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: existing, error: checkError } = await context.supabase
       .from("media_catalog")
@@ -71,6 +67,10 @@ export const authorizeUpload = createServerFn({ method: "POST" })
       .maybeSingle();
     if (checkError) throw new Error("Unable to check the file.");
     if (existing) throw new Error("File already uploaded. Look for " + existing.filename);
+    // A duplicate or a failed catalog read does not need a Cloudinary request.
+    const config = cloudinaryConfig();
+    await verifyUploadPreset(data.type);
+    const id = crypto.randomUUID();
     const { data: serial, error: serialError } = await supabaseAdmin.rpc("next_upload_serial");
     if (serialError || !serial) throw new Error("Could not assign a filename.");
     const destination = uploadDestination(mediaStem(data.title, data.number, data.kind, serial));

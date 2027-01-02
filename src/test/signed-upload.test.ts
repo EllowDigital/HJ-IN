@@ -230,10 +230,10 @@ describe("signed media workflow", () => {
       overwrite: false,
     });
   });
-  it("refuses duplicates before reserving another ID", async () => {
-    preset("image");
+  it("refuses duplicates before contacting Cloudinary or reserving another ID", async () => {
     calls.duplicate.mockResolvedValueOnce({ data: { filename: "known.png" } });
     await expect(authorizeUpload({ data })).rejects.toThrow("already uploaded");
+    expect(calls.api).not.toHaveBeenCalled();
     expect(calls.insert).not.toHaveBeenCalled();
   });
 });
