@@ -1,5 +1,5 @@
-import {TermChips} from "./ArticleTaxonomy";
-import {termKey} from "@/lib/cms/taxonomy";
+import { TermChips } from "./ArticleTaxonomy";
+import { termKey } from "@/lib/cms/taxonomy";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -22,12 +22,18 @@ import {
 type CategoriesProps = {
   categories: CategoryNode[];
   primary: string;
-  onCreate?:((where:"primary"|"secondary",name?:string)=>void)|undefined;
+  onCreate?: ((where: "primary" | "secondary", name?: string) => void) | undefined;
   secondary: string[];
   onCategories: (primary: string, secondary: string[]) => void;
 };
 
-export function PrimaryCategory({ categories, primary, secondary, onCategories,onCreate }: CategoriesProps) {
+export function PrimaryCategory({
+  categories,
+  primary,
+  secondary,
+  onCategories,
+  onCreate,
+}: CategoriesProps) {
   return (
     <Label className="grid gap-2">
       Primary category · required
@@ -36,12 +42,14 @@ export function PrimaryCategory({ categories, primary, secondary, onCategories,o
         name="category_id"
         value={primary}
         onChange={(e) =>
-          e.target.value==="__create" ? onCreate?.("primary") : onCategories(e.target.value, secondaryCategories(e.target.value, secondary))
+          e.target.value === "__create"
+            ? onCreate?.("primary")
+            : onCategories(e.target.value, secondaryCategories(e.target.value, secondary))
         }
         className="min-w-0 w-full border border-input bg-background p-2"
       >
         <option value="">समाचार की श्रेणी चुनें</option>
-        {onCreate&&<option value="__create">+ Create New Category</option>}
+        {onCreate && <option value="__create">+ Create New Category</option>}
         {categories.map((c) => (
           <option key={c.id} value={c.id}>
             {categoryPath(categories, c.id)}
@@ -68,7 +76,12 @@ export function ArticleClassification({
 }) {
   const [search, setSearch] = useState("");
   const fields = coverageFields(level);
-  const filtered=categories.filter(c=>c.id!==primary&&!secondary.includes(c.id)&&termKey(categoryPath(categories,c.id)).includes(termKey(search)));
+  const filtered = categories.filter(
+    (c) =>
+      c.id !== primary &&
+      !secondary.includes(c.id) &&
+      termKey(categoryPath(categories, c.id)).includes(termKey(search)),
+  );
   return (
     <div className="grid gap-4">
       <fieldset className="space-y-3">
@@ -207,17 +220,52 @@ export function ArticleClassification({
         <legend className="text-sm font-semibold">
           Secondary categories · optional ({secondary.length}/20)
         </legend>
-        <TermChips ids={secondary} options={categories} remove={id=>onCategories(primary,secondary.filter(x=>x!==id))}/>
+        <TermChips
+          ids={secondary}
+          options={categories}
+          remove={(id) =>
+            onCategories(
+              primary,
+              secondary.filter((x) => x !== id),
+            )
+          }
+        />
         <Input
           aria-label="Search article categories"
           placeholder="Search categories"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        {onCreate&&<Button variant="outline" className="w-full" type="button" disabled={secondary.length>=20} onClick={()=>onCreate("secondary",search)}>+ Create New Category</Button>}
+        {onCreate && (
+          <Button
+            variant="outline"
+            className="w-full"
+            type="button"
+            disabled={secondary.length >= 20}
+            onClick={() => onCreate("secondary", search)}
+          >
+            + Create New Category
+          </Button>
+        )}
         <div className="max-h-44 overflow-y-auto rounded-lg border">
-          {filtered.map(c=><button type="button" key={c.id} lang="hi" className="block w-full min-h-10 px-3 py-2 text-left text-sm break-words hover:bg-muted focus:bg-muted" disabled={secondary.length>=20} onClick={()=>{onCategories(primary,secondaryCategories(primary,[...secondary,c.id]));setSearch("");}}>{categoryPath(categories,c.id)}</button>)}
-          {!filtered.length&&<p className="p-2 text-sm text-muted-foreground">No matching categories.</p>}
+          {filtered.map((c) => (
+            <button
+              type="button"
+              key={c.id}
+              lang="hi"
+              className="block w-full min-h-10 px-3 py-2 text-left text-sm break-words hover:bg-muted focus:bg-muted"
+              disabled={secondary.length >= 20}
+              onClick={() => {
+                onCategories(primary, secondaryCategories(primary, [...secondary, c.id]));
+                setSearch("");
+              }}
+            >
+              {categoryPath(categories, c.id)}
+            </button>
+          ))}
+          {!filtered.length && (
+            <p className="p-2 text-sm text-muted-foreground">No matching categories.</p>
+          )}
         </div>
       </fieldset>
     </div>

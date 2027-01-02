@@ -24,7 +24,7 @@ export type ArticleListFilters = GeographicFilter & {
   page: number;
   category?: string | undefined;
   tag?: string | undefined;
-  flag?: "featured"|"breaking"|undefined;
+  flag?: "featured" | "breaking" | undefined;
   author?: string | undefined;
   from?: string | undefined;
   to?: string | undefined;
@@ -33,7 +33,7 @@ export type ArticleListFilters = GeographicFilter & {
 
 /** Eager route parsing stays small. The authenticated list handler validates its own input. */
 export function normalizeArticleFilters(input: Record<string, unknown>): ArticleListFilters {
-  const { q, page, status, category, tag,flag,author, from, to, sort } = input;
+  const { q, page, status, category, tag, flag, author, from, to, sort } = input;
   const order = sortOptions.find((option) => option === sort);
   return {
     ...cleanGeographicFilter(input),
@@ -43,8 +43,8 @@ export function normalizeArticleFilters(input: Record<string, unknown>): Article
       typeof page === "number" && Number.isFinite(page)
         ? Math.min(10001, Math.max(1, Math.floor(page)))
         : 1,
-    ...(typeof tag==="string"&&tag?{tag}:{}),
-    ...(flag==="featured"||flag==="breaking"?{flag}:{}),
+    ...(typeof tag === "string" && tag ? { tag } : {}),
+    ...(flag === "featured" || flag === "breaking" ? { flag } : {}),
     ...(typeof category === "string" && category ? { category } : {}),
     ...(typeof author === "string" && author ? { author } : {}),
     ...(typeof from === "string" && from ? { from } : {}),

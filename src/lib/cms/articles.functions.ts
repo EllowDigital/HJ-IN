@@ -1,4 +1,4 @@
-import {readTerms} from "./taxonomy.server";
+import { readTerms } from "./taxonomy.server";
 import { act, deskDb, workingCopy, newsroomEnabled, service } from "./desk.server";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { type NewsClient } from "./control.server";
@@ -68,18 +68,21 @@ export const articleOptions = createServerFn({ method: "GET" })
     setResponseHeader("Cache-Control", "private, no-store");
     const active = db.from("authors").select(bylineFields).eq("is_active", true);
     const [categories, authors, tags] = await Promise.all([
-      readTerms(context.supabase,"categories","picker"),
+      readTerms(context.supabase, "categories", "picker"),
       newsroomEnabled()
         ? active.eq("profile_id", context.userId)
         : active.order("name_hi").limit(1000),
-      readTerms(context.supabase,"tags","picker"),
+      readTerms(context.supabase, "tags", "picker"),
     ]);
-    if (authors.error)
-      throw new Error("Author or category options unavailable.");
+    if (authors.error) throw new Error("Author or category options unavailable.");
     return {
-      categories:categories.map(({id,name_hi,parent_id})=>({id,name_hi,parent_id:parent_id??null})),
+      categories: categories.map(({ id, name_hi, parent_id }) => ({
+        id,
+        name_hi,
+        parent_id: parent_id ?? null,
+      })),
       authors: await bylineOptions(db, authors.data, context.userId),
-      tags:tags.map(({id,name_hi})=>({id,name_hi})),
+      tags: tags.map(({ id, name_hi }) => ({ id, name_hi })),
     };
   });
 export const getEditorialArticle = createServerFn({ method: "GET" })
@@ -291,11 +294,16 @@ export const saveArticle = createServerFn({ method: "POST" })
     const media = validateContent(article.content.blocks);
     // Match the database's per-language unique constraint. Keep the constraint
     // authoritative when two editors choose the same slug simultaneously.
-    let sameSlug=context.supabase.from("articles").select("id").eq("language",article.language??"hi").eq("slug",article.slug);
-    if(article.id)sameSlug=sameSlug.neq("id",article.id);
-    const conflict=await sameSlug.limit(1);
-    if(conflict.error)throw new Error("Could not check URL slug. Try again.");
-    if(conflict.data.length)throw new Error("URL slug already in use. Choose another slug in SEO.");
+    let sameSlug = context.supabase
+      .from("articles")
+      .select("id")
+      .eq("language", article.language ?? "hi")
+      .eq("slug", article.slug);
+    if (article.id) sameSlug = sameSlug.neq("id", article.id);
+    const conflict = await sameSlug.limit(1);
+    if (conflict.error) throw new Error("Could not check URL slug. Try again.");
+    if (conflict.data.length)
+      throw new Error("URL slug already in use. Choose another slug in SEO.");
     void ignoredMedia;
     const referenced = [
       ...new Set(
@@ -350,7 +358,7 @@ export const saveArticle = createServerFn({ method: "POST" })
         media,
       });
     }
-    const { data: saved, error }  = await context.supabase.rpc("save_hindi_article", {
+    const { data: saved, error } = await context.supabase.rpc("save_hindi_article", {
       _article: article as unknown as Json,
       _tags: tags,
       _media: media,

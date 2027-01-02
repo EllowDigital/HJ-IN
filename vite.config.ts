@@ -1,15 +1,3 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually:
-// - TanStack devtools (dev-only, first), tanstackStart, viteReact, tailwindcss, tsConfigPaths
-// - nitro (build-only, Cloudflare default target)
-// - VITE_* env injection, @ path alias
-// - React/TanStack dedupe, error logger plugins, sandbox detection (port/host/strictPort)
-//
-// Never set ssr.external or resolve.external.
-// Never add compression plugins.
-//
-// Local HTTPS is enabled through vite-plugin-mkcert.
-// Production HTTPS is managed automatically by Netlify.
-
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
@@ -17,9 +5,36 @@ import { defineConfig as defineLovableConfig } from "@lovable.dev/vite-tanstack-
 import { defineConfig, type Plugin, type PluginOption, type UserConfig } from "vite";
 
 import mkcert from "vite-plugin-mkcert";
+import qrcode from "qrcode-terminal";
 
 function isPlugin(plugin: PluginOption): plugin is Plugin {
   return typeof plugin === "object" && plugin !== null && "name" in plugin;
+}
+
+// Display only the first network URL as a compact terminal QR code.
+function singleNetworkQr(): Plugin {
+  return {
+    name: "single-network-qr",
+
+    configureServer(server) {
+      server.httpServer?.once("listening", () => {
+        const networkUrl = server.resolvedUrls?.network?.[0];
+
+        if (!networkUrl) {
+          console.log("\n  No network URL available for QR code.\n");
+          return;
+        }
+
+        console.log("\n  Scan this QR code to open on mobile:\n");
+
+        qrcode.generate(networkUrl, {
+          small: true,
+        });
+
+        console.log(`\n  ${networkUrl}\n`);
+      });
+    },
+  };
 }
 
 // Offline checkouts retain the existing Resend HTTP transport.
@@ -74,10 +89,12 @@ const lovableConfig = defineLovableConfig({
             "@tanstack/router-core/ssr/client",
             "seroval",
           ],
+
           // The SSR middleware has its own environment. Keep server-only imports
           // out of Vite's browser dependency discovery.
           exclude: ["@tanstack/router-core/ssr/server", "h3-v2"],
         },
+
         build: {
           rolldownOptions: {
             output: {
@@ -120,8 +137,13 @@ export default defineConfig(async (environment) => {
     ...config,
 
     // Remove duplicate tsconfig-paths plugin.
-    plugins: (config.plugins ?? []).filter(
-      (plugin) => !isPlugin(plugin) || plugin.name !== "vite-tsconfig-paths",
-    ),
+    // Add one compact QR code in development only.
+    plugins: [
+      ...(config.plugins ?? []).filter(
+        (plugin) => !isPlugin(plugin) || plugin.name !== "vite-tsconfig-paths",
+      ),
+
+      ...(environment.command === "serve" ? [singleNetworkQr()] : []),
+    ],
   } satisfies UserConfig;
 });

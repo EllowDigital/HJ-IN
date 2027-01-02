@@ -34,8 +34,8 @@ export type RecordTable = (typeof recordTables)[number];
 const listSchema = z.object({
   category: z.string().uuid().optional(),
   tag: z.string().uuid().optional(),
-  flag: z.enum(["featured","breaking"]).optional(),
-  termSort:z.enum(["name","used","manual"]).optional(),
+  flag: z.enum(["featured", "breaking"]).optional(),
+  termSort: z.enum(["name", "used", "manual"]).optional(),
   coverage: z.enum(["none", "local", "district", "state", "national", "international"]).optional(),
   country: z.string().max(80).optional(),
   state: z.string().max(80).optional(),
@@ -64,21 +64,32 @@ export const listRecords = createServerFn({ method: "GET" })
         ["profiles", "contact_messages", "site_settings", "audit_logs"].includes(data.table) ||
         (data.table === "articles" && data.status === "trash"),
     );
-    if(data.table==="categories"||data.table==="tags"){
-      const all=await readTerms(context.supabase,data.table,"manage");
-      const byId=new Map(all.map(row=>[row.id,row.name_hi]));
-      const children=new Map<string,number>();
-      for(const row of all)if(row.parent_id)children.set(row.parent_id,(children.get(row.parent_id)??0)+1);
-      const key=termKey(data.q);
-      const terms=sortTerms(all.filter(row=>!key||termKey(row.name_hi+" "+row.slug).includes(key)),data.termSort??(data.table==="categories"?"manual":"name"));
-      return {count:terms.length,rows:terms.slice(data.page*20,data.page*20+20).map(row=>({...row,parent:row.parent_id?byId.get(row.parent_id)??null:null,children:children.get(row.id)??0})) as Record<string,Json>[]};
+    if (data.table === "categories" || data.table === "tags") {
+      const all = await readTerms(context.supabase, data.table, "manage");
+      const byId = new Map(all.map((row) => [row.id, row.name_hi]));
+      const children = new Map<string, number>();
+      for (const row of all)
+        if (row.parent_id) children.set(row.parent_id, (children.get(row.parent_id) ?? 0) + 1);
+      const key = termKey(data.q);
+      const terms = sortTerms(
+        all.filter((row) => !key || termKey(row.name_hi + " " + row.slug).includes(key)),
+        data.termSort ?? (data.table === "categories" ? "manual" : "name"),
+      );
+      return {
+        count: terms.length,
+        rows: terms.slice(data.page * 20, data.page * 20 + 20).map((row) => ({
+          ...row,
+          parent: row.parent_id ? (byId.get(row.parent_id) ?? null) : null,
+          children: children.get(row.id) ?? 0,
+        })) as Record<string, Json>[],
+      };
     }
     const geo =
       data.table === "articles" &&
       Boolean(data.country || data.state || data.district || data.city);
     const columns =
       data.table === "articles"
-        ? `id,language,${newsroomEnabled() && data.status !== "trash" ? "hj_desk!inner(stage,revision,updated_at,working_title)," : ""}title,slug,article_number,status,updated_at,published_at,is_breaking,is_featured,${data.tag?"article_tags!inner(tag_id),":""}article_categories${data.category ? "!inner" : ""}(category_id),article_locations${geo ? "!inner" : ""}(country,state,district,city)`
+        ? `id,language,${newsroomEnabled() && data.status !== "trash" ? "hj_desk!inner(stage,revision,updated_at,working_title)," : ""}title,slug,article_number,status,updated_at,published_at,is_breaking,is_featured,${data.tag ? "article_tags!inner(tag_id)," : ""}article_categories${data.category ? "!inner" : ""}(category_id),article_locations${geo ? "!inner" : ""}(country,state,district,city)`
         : ((
             {
               authors:
@@ -112,8 +123,9 @@ export const listRecords = createServerFn({ method: "GET" })
         data.status === "trash"
           ? query.not("trashed_at", "is", null)
           : query.is("trashed_at", null);
-      if(data.tag)query=query.eq("article_tags.tag_id",data.tag);
-      if(data.flag)query=query.filter(data.flag==="featured"?"is_featured":"is_breaking","eq",true);
+      if (data.tag) query = query.eq("article_tags.tag_id", data.tag);
+      if (data.flag)
+        query = query.filter(data.flag === "featured" ? "is_featured" : "is_breaking", "eq", true);
       if (data.author) query = query.filter("author_id", "eq", data.author);
       if (data.from) query = query.gte("published_at", data.from + "T00:00:00+05:30");
       if (data.to)
@@ -263,10 +275,14 @@ export const saveRecord = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const role = await requireStaff(context.supabase, context.userId);
-    if(data.table==="categories"||data.table==="tags"){
-      const create=data.record["inline"]===true && data.record["id"]===undefined;
-      if(!isReviewer(role)||(!create&&newsroomEnabled()&&!canAdminister(role)))throw new Error("Editorial permission required.");
-      return {...await storeTerm(context.supabase,data.table,data.record), kind:"term" as const};
+    if (data.table === "categories" || data.table === "tags") {
+      const create = data.record["inline"] === true && data.record["id"] === undefined;
+      if (!isReviewer(role) || (!create && newsroomEnabled() && !canAdminister(role)))
+        throw new Error("Editorial permission required.");
+      return {
+        ...(await storeTerm(context.supabase, data.table, data.record)),
+        kind: "term" as const,
+      };
     }
     if (newsroomEnabled() ? !canAdminister(role) || data.table === "authors" : !isReviewer(role))
       throw new Error("Administrative permission required.");
@@ -285,7 +301,7 @@ export const saveRecord = createServerFn({ method: "POST" })
       if (image.error || !image.data)
         throw new Error("Choose an available image from the media library.");
     }
-    const target=data.table;
+    const target = data.table;
     function writeRecord() {
       if (data.record["id"] !== undefined) {
         const schema = {
@@ -312,17 +328,33 @@ export const saveRecord = createServerFn({ method: "POST" })
       throw new Error("Could not save. Check unique slugs, dates and linked records.");
     if (!result.data)
       throw new Error("The record changed or was removed. Reopen it before saving again.");
-    return {...result.data,kind:"other" as const};
+    return { ...result.data, kind: "other" as const };
   });
-export const reorderCategories=createServerFn({method:"POST"}).middleware([requireSupabaseAuth])
-.validator(z.object({items:z.array(z.object({id:z.string().uuid(),version:z.string().datetime({offset:true})})).min(2).max(20)}))
-.handler(async({context,data})=>{
- const role=await requireStaff(context.supabase,context.userId,newsroomEnabled());
- if(!isReviewer(role))throw new Error("Editorial access required.");
- const {error}=await context.supabase.rpc("hj_reorder_categories" as never,{_items:data.items} as never);
- if(error)throw new Error(error.code==="PGRST202"?"Drag ordering requires the taxonomy database update. You can still edit Display order.":"Order could not be saved. Refresh and check for concurrent changes.");
- return {ok:true};
-});
+export const reorderCategories = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    z.object({
+      items: z
+        .array(z.object({ id: z.string().uuid(), version: z.string().datetime({ offset: true }) }))
+        .min(2)
+        .max(20),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const role = await requireStaff(context.supabase, context.userId, newsroomEnabled());
+    if (!isReviewer(role)) throw new Error("Editorial access required.");
+    const { error } = await context.supabase.rpc(
+      "hj_reorder_categories" as never,
+      { _items: data.items } as never,
+    );
+    if (error)
+      throw new Error(
+        error.code === "PGRST202"
+          ? "Drag ordering requires the taxonomy database update. You can still edit Display order."
+          : "Order could not be saved. Refresh and check for concurrent changes.",
+      );
+    return { ok: true };
+  });
 export const deleteRecord = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(
@@ -411,18 +443,45 @@ export const dashboardData = createServerFn({ method: "GET" })
     if (newsroomEnabled())
       recentPromise = recentPromise.or("language.eq.hi,edition_ready.eq.true,status.neq.published");
     if (!isReviewer(role)) recentPromise = recentPromise.eq("created_by", context.userId);
-    const today=editorialDay(new Date());
-    const storyCount=async(day:boolean)=>{
-      let query=context.supabase.from("articles").select("id",{count:"exact",head:true}).is("trashed_at",null);
-      if(!newsroomEnabled())query=query.eq("language","hi");
-      if(day)query=query.eq("status","published").gte("published_at",today+"T00:00:00+05:30").lte("published_at",new Date().toISOString());
-      const result=await query;
-      if(result.error)throw new Error("Story counts unavailable.");
-      return result.count??0;
+    const today = editorialDay(new Date());
+    const storyCount = async (day: boolean) => {
+      let query = context.supabase
+        .from("articles")
+        .select("id", { count: "exact", head: true })
+        .is("trashed_at", null);
+      if (!newsroomEnabled()) query = query.eq("language", "hi");
+      if (day)
+        query = query
+          .eq("status", "published")
+          .gte("published_at", today + "T00:00:00+05:30")
+          .lte("published_at", new Date().toISOString());
+      const result = await query;
+      if (result.error) throw new Error("Story counts unavailable.");
+      return result.count ?? 0;
     };
-    const top=async(table:"categories"|"tags")=>sortTerms((await readTerms(context.supabase,table,"stats")).filter(row=>row.usage>0),"used").slice(0,5).map(({id,name_hi,usage})=>({id,name_hi,usage}));
-    const [all,todayCount,topCategories,topTags,counts, totals, recentResult, views, published, activity] = await Promise.all([
-      storyCount(false),storyCount(true),top("categories"),top("tags"),
+    const top = async (table: "categories" | "tags") =>
+      sortTerms(
+        (await readTerms(context.supabase, table, "stats")).filter((row) => row.usage > 0),
+        "used",
+      )
+        .slice(0, 5)
+        .map(({ id, name_hi, usage }) => ({ id, name_hi, usage }));
+    const [
+      all,
+      todayCount,
+      topCategories,
+      topTags,
+      counts,
+      totals,
+      recentResult,
+      views,
+      published,
+      activity,
+    ] = await Promise.all([
+      storyCount(false),
+      storyCount(true),
+      top("categories"),
+      top("tags"),
       countsPromise,
       totalsPromise,
       recentPromise,
@@ -458,7 +517,12 @@ export const dashboardData = createServerFn({ method: "GET" })
     if (recentResult.error || views.error || published.error || activity.error)
       throw new Error("Dashboard unavailable.");
     return {
-      role,all,today,todayCount,topCategories,topTags,
+      role,
+      all,
+      today,
+      todayCount,
+      topCategories,
+      topTags,
       counts,
       totals,
       recent: recentResult.data ?? [],

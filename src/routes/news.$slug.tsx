@@ -425,10 +425,26 @@ function ArticlePage() {
               ))}
             </section>
           )}
-          {!!a.topics?.length&&<nav className="my-6 flex flex-wrap items-center gap-2 border-t pt-4" aria-label={english?"Article tags":"समाचार टैग"}>
-            <strong className="text-sm">{english?"Topics":"समाचार टैग"}</strong>
-            {a.topics.map(t=><Link key={t.slug} to="/tag/$slug" params={{slug:t.slug}} search={english?{lang:"en"}:{}} lang="hi" className="rounded-full border border-primary/20 px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/5">{t.name_hi}</Link>)}
-          </nav>}
+          {!!a.topics?.length && (
+            <nav
+              className="my-6 flex flex-wrap items-center gap-2 border-t pt-4"
+              aria-label={english ? "Article tags" : "समाचार टैग"}
+            >
+              <strong className="text-sm">{english ? "Topics" : "समाचार टैग"}</strong>
+              {a.topics.map((t) => (
+                <Link
+                  key={t.slug}
+                  to="/tag/$slug"
+                  params={{ slug: t.slug }}
+                  search={english ? { lang: "en" } : {}}
+                  lang="hi"
+                  className="rounded-full border border-primary/20 px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/5"
+                >
+                  {t.name_hi}
+                </Link>
+              ))}
+            </nav>
+          )}
           {a.source && (
             <p className="mt-6 text-sm">
               {english ? "Source" : "स्रोत"} · {a.source}

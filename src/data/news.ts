@@ -26,7 +26,7 @@ export type Article = ArticleContent & {
   coverageLevel?: string;
   coverageLocations?: CoverageLocation[];
   tags: string[];
-  topics?: {name_hi:string;slug:string}[];
+  topics?: { name_hi: string; slug: string }[];
   image: string;
   /** Ready-made srcset; `image` stays the default size. */
   imageSet?: string;
