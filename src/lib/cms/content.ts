@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isSecureArticleLink } from "./article-links";
 export type ArticleNode = {
   type: string;
   text?: string;
@@ -45,8 +46,10 @@ export function validateContent(blocks: Record<string, unknown>[]) {
       for (const mark of node["marks"]) {
         if (!mark || !["bold", "italic", "underline", "strike", "code", "link"].includes(mark.type))
           throw new Error("Unsupported formatting.");
-        if (mark.type === "link" && !/^https:\/\//.test(mark.attrs?.href ?? ""))
-          throw new Error("Links must use HTTPS.");
+        if (mark.type === "link" && !isSecureArticleLink(mark.attrs?.href))
+          throw new Error(
+            "Article Body · Edit or remove the invalid link. Use a complete HTTPS web address.",
+          );
       }
     if (Array.isArray(node["content"])) for (const child of node["content"]) walk(child, depth + 1);
   }

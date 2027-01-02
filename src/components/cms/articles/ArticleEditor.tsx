@@ -27,6 +27,7 @@ import {
 import { MediaPicker } from "@/components/cms/media/MediaPicker";
 import { getStaffAccess } from "@/lib/cms/access.functions";
 import { RichEditor } from "./RichEditor";
+import { prepareEditorLinks } from "@/lib/cms/article-links";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -208,7 +209,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     setVideoUrl(loaded.data.videoUrl ?? "");
     setTags(loaded.data.tags);
     const body = a.content as { blocks?: JSONContent[] };
-    setContent({ type: "doc", content: body.blocks ?? [] });
+    setContent(prepareEditorLinks({ type: "doc", content: body.blocks ?? [] }));
     if (a.scheduled_at) {
       const date = new Date(a.scheduled_at);
       date.setMinutes(date.getMinutes() - date.getTimezoneOffset());

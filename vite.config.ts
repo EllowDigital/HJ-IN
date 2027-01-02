@@ -64,6 +64,20 @@ const lovableConfig = defineLovableConfig({
     // Load validation with the editor.
     environments: {
       client: {
+        // These modules are imported by the Start client entry on first navigation.
+        // Discover them up front to avoid reloading the page during an active request.
+        optimizeDeps: {
+          include: [
+            "@tanstack/history",
+            "@tanstack/router-core",
+            "@tanstack/router-core/isServer",
+            "@tanstack/router-core/ssr/client",
+            "seroval",
+          ],
+          // The SSR middleware has its own environment. Keep server-only imports
+          // out of Vite's browser dependency discovery.
+          exclude: ["@tanstack/router-core/ssr/server", "h3-v2"],
+        },
         build: {
           rolldownOptions: {
             output: {

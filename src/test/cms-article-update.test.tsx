@@ -82,6 +82,56 @@ function openEditor(newStory = false) {
   );
 }
 describe("Published article update", () => {
+  it("publishes a saved draft with copied HTTP and email marks as HTTPS and plain text", async () => {
+    const draft = {
+      ...article,
+      status: "draft",
+      published_at: null,
+      content: {
+        blocks: [
+          {
+            type: "paragraph",
+            content: [
+              {
+                type: "text",
+                text: "रिपोर्ट ",
+                marks: [{ type: "link", attrs: { href: "http://example.org/report" } }],
+              },
+              {
+                type: "text",
+                text: "desk@example.org",
+                marks: [{ type: "link", attrs: { href: "mailto:desk@example.org" } }],
+              },
+            ],
+          },
+        ],
+      },
+    };
+    calls.get.mockResolvedValue({
+      article: draft,
+      tags: [],
+      secondaryCategories: [],
+      locations: [],
+    });
+    calls.save.mockResolvedValue(article);
+    openEditor();
+    fireEvent.click(await screen.findByRole("button", { name: "Publish" }));
+    await screen.findByText("Article saved.");
+    expect(calls.save).toHaveBeenCalledTimes(1);
+    const data = calls.save.mock.calls[0]?.[0].data;
+    expect(data.status).toBe("published");
+    expect(data.content.blocks[0].content).toEqual([
+      {
+        type: "text",
+        text: "रिपोर्ट ",
+        marks: [{ type: "link", attrs: { href: "https://example.org/report" } }],
+      },
+      { type: "text", text: "desk@example.org" },
+    ]);
+    expect(draft.content.blocks[0]?.content[0]?.marks[0]?.attrs.href).toBe(
+      "http://example.org/report",
+    );
+  });
   it("directs scheduled editions to the review desk without accepting unsavable edits", async () => {
     calls.access.mockResolvedValue({ role: "editor", newsroom: true, profile: { id: "user" } });
     calls.get.mockResolvedValue({ article, stage: "scheduled", tags: [], credits: [] });
