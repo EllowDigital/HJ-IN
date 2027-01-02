@@ -238,16 +238,13 @@ export function StoryExtras({
   return (
     <details className="hj-form">
       <summary>Sources, labels & gallery</summary>
-      {(["caption", "alt", "source", "references", "canonical", "correction"] as const).map(
+      {(["source", "references","correction"] as const).map(
         (k, index) => (
           <label key={k}>
             {
               [
-                "Cover caption",
-                "Cover alt text",
                 "Source",
                 "Private references",
-                "Canonical URL (HTTPS)",
                 "Public correction",
               ][index]
             }

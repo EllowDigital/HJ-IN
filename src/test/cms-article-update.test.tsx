@@ -17,6 +17,7 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useBlocker: vi.fn(),
 }));
+vi.mock("@/lib/cms/records.functions",()=>({saveRecord:vi.fn()}));
 vi.mock("@/lib/cms/articles.functions", () => ({
   saveArticle: calls.save,
   getEditorialArticle: calls.get,

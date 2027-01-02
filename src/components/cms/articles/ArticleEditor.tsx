@@ -3,7 +3,8 @@ import { blankEditorial, type Credit, type Editorial, type AuthorOption } from "
 import { FeedbackPanel } from "./FeedbackPanel";
 import { Bylines, StoryExtras } from "./Bylines";
 import { notifyPublicationChange } from "@/lib/public-cache";
-import { canAdminister } from "@/lib/cms/permissions";
+import {useArticleTaxonomy} from "./ArticleTaxonomy";
+import { canAdminister, isReviewer } from "@/lib/cms/permissions";
 import { storySlug } from "@/lib/cms/slug";
 import { ArticleStatusBadge } from "@/components/cms/workspace/WorkspaceUI";
 
@@ -53,7 +54,11 @@ import {
 } from "@/lib/cms/article-input";
 
 type Status = "draft" | "in_review" | "scheduled" | "published" | "archived";
-export function ArticleEditor({ articleId }: { articleId?: string }) {
+export function ArticleEditor({ articleId, duplicate }: { articleId?: string; duplicate?:string|undefined }) {
+  const sourceId=articleId??duplicate;
+  const [fieldErrors,setFieldErrors]=useState<Record<string,string>>({});
+  const [retry,setRetry]=useState<Status|null>(null);
+  const [keyword,setKeyword]=useState("");
   const panels = useComposerPanels();
   const client = useQueryClient();
   const trash = useServerFn(changeArticleTrash);
@@ -78,7 +83,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
   const [language, setLanguage] = useState<"hi" | "en">("hi");
   const initialEdition = useRef(false);
   useEffect(() => {
-    if (!articleId && newsroom && !initialEdition.current) {
+    if (!sourceId && newsroom && !initialEdition.current) {
       initialEdition.current = true;
       if (
         access.data?.choices?.some(
@@ -87,7 +92,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       )
         setLanguage("en");
     }
-  }, [newsroom, articleId, access.data]);
+  }, [newsroom, sourceId, access.data]);
   const [translation, setTranslation] = useState("");
   const [picked, setPicked] = useState<AuthorOption[]>([]);
   const [credits, setCredits] = useState<Credit[]>([]);
@@ -97,9 +102,9 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
   const [focus, setFocus] = useState(false);
   const own = options.data?.authors.find((a) => a.mine);
   const loaded = useQuery({
-    queryKey: ["editorial-article", articleId],
-    queryFn: () => getFn({ data: { id: articleId ?? "" } }),
-    enabled: Boolean(articleId),
+    queryKey: ["editorial-article", sourceId],
+    queryFn: () => getFn({ data: { id: sourceId ?? "" } }),
+    enabled: Boolean(sourceId),
     refetchOnWindowFocus: false,
     refetchOnMount: true,
     retry: false,
@@ -142,34 +147,35 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     [socialMedia, setSocialMedia] = useState<string | null>(null),
     [featuredUrl, setFeaturedUrl] = useState(""),
     [dirty, setDirty] = useState(false);
-  const [initialized, setInitialized] = useState(!articleId);
+  const [initialized, setInitialized] = useState(!sourceId);
   const editCount = useRef(0);
   const [change, setChange] = useState(0);
   function changed() {
     editCount.current++;
     setChange(editCount.current);
     setDirty(true);
-    setMessage("");
+    setMessage("");setFieldErrors({});setRetry(null);
   }
+  const taxonomy=useArticleTaxonomy(options.data, !!access.data&&isReviewer(access.data.role), category, secondary,tags,setCategory,setSecondary,setTags,changed);
   useBlocker({
-    shouldBlockFn: () => dirty && !window.confirm("Discard unsaved changes?"),
-    enableBeforeUnload: dirty,
+    shouldBlockFn: () => (dirty||taxonomy.busy||taxonomy.hasInput) && !window.confirm("Discard unsaved changes?"),
+    enableBeforeUnload: dirty||taxonomy.busy||taxonomy.hasInput,
   });
   useEffect(() => {
     // Wait for an invalidated record to refresh before accepting its version.
     // Once editing starts, no background response may replace the working copy.
-    if (!loaded.data || initialized || loaded.isFetching || loaded.error) return;
+    if (!loaded.data || !access.data || initialized || loaded.isFetching || loaded.error) return;
     setInitialized(true);
     const a = loaded.data.article;
-    setId(a.id);
-    setVersion(a.updated_at);
-    setNumber(a.article_number);
+    if(!duplicate){setId(a.id);setVersion(a.updated_at);setNumber(a.article_number);}
+    const metadata=a.content as {focusKeyword?:string;coverAlt?:string;coverCaption?:string};
+    setKeyword(metadata.focusKeyword??"");
     setVideo(loaded.data.videoId ?? null);
     setManual(true);
     setTitle(a.title);
     setSavedTitle(a.title);
     setSubtitle(a.subtitle ?? "");
-    setSlug(a.slug);
+    setSlug(duplicate?a.slug.slice(0,280).replace(/-+$/,"")+"-copy-"+crypto.randomUUID().slice(0,8):a.slug);
     setSavedSlug(a.slug);
     setExcerpt(a.excerpt ?? "");
     setSummary((a.content as { summary?: string }).summary ?? "");
@@ -190,17 +196,18 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           ? [{ ...emptyLocation(), state: a.location_state, city: a.location_city ?? "" }]
           : []),
     );
-    setAuthor(a.author_id ?? "");
+    setAuthor(duplicate&&!assigns?"":(a.author_id ?? ""));
     setSeoTitle(a.seo_title ?? "");
     setSeoDescription(a.seo_description ?? "");
-    setFeatured(a.is_featured);
-    setBreaking(a.is_breaking);
-    setPublishedAt(a.published_at);
+    setFeatured(!duplicate&&a.is_featured);
+    setBreaking(!duplicate&&a.is_breaking);
+    setPublishedAt(duplicate?null:a.published_at);
     setLanguage(a.language === "en" ? "en" : "hi");
-    setCredits(loaded.data.credits ?? []);
-    setExtra(loaded.data.editorial ?? blankEditorial);
-    setStage(loaded.data.stage ?? a.status);
-    setStatus(loaded.data.stage ? "draft" : a.status);
+    setCredits(duplicate&&!assigns?[]:loaded.data.credits??[]);
+    const details=loaded.data.editorial??blankEditorial;
+    setExtra({...details,...(!newsroom?{alt:metadata.coverAlt??"",caption:metadata.coverCaption??""}:{}),...(duplicate?{canonical:"",correction:"",labels:[],references:""}:{})});
+    setStage(duplicate?"draft":loaded.data.stage ?? a.status);
+    setStatus(duplicate||loaded.data.stage ? "draft" : a.status);
     setFeaturedMedia(a.featured_media_id);
     setSocialMedia(a.social_media_id);
     setDirty(false);
@@ -210,16 +217,18 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     setTags(loaded.data.tags);
     const body = a.content as { blocks?: JSONContent[] };
     setContent(prepareEditorLinks({ type: "doc", content: body.blocks ?? [] }));
-    if (a.scheduled_at) {
+    if (!duplicate&&a.scheduled_at) {
       const date = new Date(a.scheduled_at);
       date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
       setSchedule(date.toISOString().slice(0, 16));
     }
-  }, [loaded.data, loaded.isFetching, loaded.error, initialized]);
+  }, [loaded.data, loaded.isFetching, loaded.error, initialized,access.data,assigns,duplicate,newsroom]);
 
   const saving = useRef(false);
   async function save(next: Status, automatic = false) {
     if (saving.current) return;
+    if(taxonomy.busy){if(!automatic)setMessage("Finishing category or tag changes. Please wait.");return;}
+    setRetry(null);setFieldErrors({});
     if (newsroom && stage === "scheduled") {
       setMessage("Withdraw the schedule in Review before editing.");
       return;
@@ -251,6 +260,8 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         content: {
           version: 1,
           summary,
+          ...(keyword.trim()?{focusKeyword:keyword.trim()}:{}),
+          ...(!newsroom?{coverAlt:extra.alt,coverCaption:extra.caption}:{}),
           blocks: (content.content ?? []) as Record<string, unknown>[],
         },
         category_id: category,
@@ -284,7 +295,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         is_featured: featured,
         is_breaking: breaking,
         seo_title: seoTitle || title.slice(0, 70),
-        seo_description: seoDescription || excerpt.slice(0, 170),
+        seo_description: seoDescription || suggestedDescription,
         scheduled_at: next === "scheduled" ? scheduledPublicationTime(schedule) : null,
         published_at:
           next === "published" ? (publishedAt ?? new Date().toISOString()) : publishedAt,
@@ -292,6 +303,12 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         media: [],
       });
       if (!parsed.success) {
+        const errors:Record<string,string>={};
+        for(const issue of parsed.error.issues){
+          const key=String(issue.path[0]??"");
+          errors[key]??=issue.code==="custom"?issue.message:key==="category_id"?"Select a primary category.":key==="slug"?"Enter a unique lowercase URL slug.":"Check this field.";
+        }
+        setFieldErrors(errors);
         setMessage(articleValidationMessage(parsed.error));
         if (!automatic) panels.reveal(String(parsed.error.issues[0]?.path[0] ?? ""));
         return;
@@ -344,6 +361,10 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         ].map((key) => client.invalidateQueries({ queryKey: [key] })),
       );
     } catch (e) {
+      const problem=e instanceof Error?e.message:"";
+      if(/url slug/i.test(problem)){setFieldErrors({slug:problem});if(!automatic)panels.reveal("slug");}
+      else if(problem==="Choose a future publication time.")setFieldErrors({scheduled_at:problem});
+      else if(!/another editor|changed elsewhere/i.test(problem))setRetry(next);
       if (
         !automatic &&
         next === "scheduled" &&
@@ -368,6 +389,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
   useEffect(() => {
     if (
       (newsroom && stage === "scheduled") ||
+      taxonomy.busy ||
       !dirty ||
       status !== "draft" ||
       pending ||
@@ -379,17 +401,19 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       return;
     const timer = setTimeout(() => void saveCurrent.current("draft", true), 2500);
     return () => clearTimeout(timer);
-  }, [change, dirty, status, pending, message, category, title, slug, newsroom, stage]);
+  }, [change, dirty, status, pending, message, category, title, slug, newsroom, stage,taxonomy.busy]);
   const [recover, setRecover] = useState("");
   useEffect(() => {
-    if (!articleId && access.data?.profile?.id)
+    if (!sourceId && access.data?.profile?.id)
       try {
         setRecover(sessionStorage.getItem("hj-draft-" + access.data.profile.id) ?? "");
       } catch {
         /* optional */
       }
-  }, [articleId, access.data]);
+  }, [sourceId, access.data]);
   const plain = useMemo(() => bodyText(content.content ?? []), [content]);
+  const suggestedDescription=(excerpt || summary || plain).trim().slice(0,155);
+  const issue=(key:string)=>fieldErrors[key]?<small className="block font-medium text-destructive" data-field-error={key}>{fieldErrors[key]}</small>:null;
   const mayPublish = assigns && !newsroom;
   if (removed)
     return (
@@ -405,7 +429,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
         </Link>
       </section>
     );
-  if (options.isPending || access.isPending || (articleId && !initialized && !loaded.error))
+  if (options.isPending || access.isPending || (sourceId && !initialized && !loaded.error))
     return <ComposerSkeleton />;
   if (options.error || access.error || (loaded.error && !initialized) || !options.data)
     return <p role="alert">Article unavailable. Check your permissions.</p>;
@@ -445,7 +469,6 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
   );
   const context = { title, number };
   const suggestedTitle = title.slice(0, 60);
-  const suggestedDescription = (excerpt || summary || plain).trim().slice(0, 155);
   function field(
     label: string,
     value: string,
@@ -483,11 +506,12 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           </small>
         </span>
         {long ? <Textarea {...props} /> : <Input {...props} />}
+        {issue(({"URL Slug":"slug","SEO Title":"seo_title","SEO Description":"seo_description","Short Description":"excerpt","Article Summary":"summary"} as Record<string,string>)[label]??label.toLowerCase())}
       </label>
     );
   }
   const categoryProps = {
-    categories: data.categories,
+    categories: data.categories,onCreate:taxonomy.open,
     primary: category,
     secondary,
     onCategories(primary: string, others: string[]) {
@@ -509,6 +533,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     message && !message.endsWith("saved.") && message !== "Draft saved automatically.";
   return (
     <div className="story-editor" data-focus={focus} data-writing={panels.writing}>
+       {taxonomy.dialog}
       <h1 className="sr-only">{id ? "Edit article" : "New article"}</h1>
       <div className="composer-bar">
         <div className="composer-state">
@@ -616,7 +641,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       </div>
       {saveError && (
         <p role="alert" className="composer-error">
-          {message}
+          {message} {retry&&<button type="button" className="ml-2 underline" disabled={pending} onClick={()=>void save(retry)}>Retry {retry==="published"?"publish":"save"}</button>}
         </p>
       )}
       {loaded.data?.mediaUnavailable && (
@@ -667,6 +692,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
             </button>
             <span className="text-xs text-muted-foreground tabular-nums">{title.length}/500</span>
           </div>
+          {issue("title")}
           <textarea
             id="story-title"
             className="story-title"
@@ -710,6 +736,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
             </small>
           </div>
           <div className="writer-body" id="article-body" hidden={panels.intro}>
+            {issue("content")}
             <RichEditor
               uploadContext={{ ...context, kind: "body" }}
               value={content}
@@ -767,7 +794,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                       </label>
                     ) : (
                       <small>
-                        {loaded.data?.translation
+                        {!duplicate&&loaded.data?.translation
                           ? "Translation #" +
                             loaded.data.translation.article_number +
                             " · " +
@@ -779,7 +806,9 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                     )}
                   </div>
                 )}
-                <PrimaryCategory {...categoryProps} />
+                <PrimaryCategory {...categoryProps} />{issue("category_id")}
+                {publishedAt&&<small>First published · {new Date(publishedAt).toLocaleString("en-IN")}</small>}
+                {duplicate&&!id&&<small>New copy · Save a draft to assign a new article number.</small>}
                 {newsroom ? (
                   <>
                     <Bylines
@@ -868,6 +897,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                             }}
                           />
                         </label>
+                        {issue("scheduled_at")}
                         {status !== "scheduled" && (
                           <Button
                             variant="outline"
@@ -949,6 +979,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
             )}
             {panels.section === "coverage" && (
               <div id="article-coverage" className="option-fields">
+                {issue("locations")}
                 <ArticleClassification
                   {...categoryProps}
                   level={coverage}
@@ -959,29 +990,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                     changed();
                   }}
                 />
-                {data.tags.length > 0 && (
-                  <details open>
-                    <summary>Tags · optional ({tags.length})</summary>
-                    <div className="flex flex-wrap gap-4">
-                      {data.tags.map((t) => (
-                        <label className="flex min-h-11 items-center gap-2" key={t.id}>
-                          <input
-                            type="checkbox"
-                            name="tag"
-                            checked={tags.includes(t.id)}
-                            onChange={(e) => {
-                              setTags(
-                                e.target.checked ? [...tags, t.id] : tags.filter((x) => x !== t.id),
-                              );
-                              changed();
-                            }}
-                          />
-                          {t.name_hi}
-                        </label>
-                      ))}
-                    </div>
-                  </details>
-                )}
+                {taxonomy.tagInput}
               </div>
             )}
             {panels.section === "media" && (
@@ -1003,6 +1012,10 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                     className="max-h-72 w-full object-contain"
                   />
                 )}
+                {featuredMedia&&<>
+                  {field("Cover alt text",extra.alt,v=>setExtra({...extra,alt:v}),250)}
+                  {field("Cover caption",extra.caption,v=>setExtra({...extra,caption:v}),500,true)}
+                </>}
                 <MediaPicker
                   label="Video · optional"
                   video
@@ -1017,15 +1030,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                 {videoUrl && (
                   <video src={videoUrl} controls preload="metadata" className="w-full max-h-72" />
                 )}
-                <MediaPicker
-                  label="Social sharing image · optional"
-                  uploadContext={{ ...context, kind: "social" }}
-                  value={socialMedia}
-                  onChange={(asset) => {
-                    setSocialMedia(asset?.id ?? null);
-                    changed();
-                  }}
-                />
+
               </div>
             )}
             {panels.section === "seo" && (
@@ -1056,18 +1061,24 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                     /news/{slug || "…"}-{number ?? "…"}
                   </small>
                 </div>
+                {field("Focus keyword",keyword,setKeyword,100)}
+                {newsroom&&field("Canonical URL (HTTPS)",extra.canonical,v=>setExtra({...extra,canonical:v}),500)}
+                {issue("editorial")}
                 {field("SEO Title", seoTitle, setSeoTitle, 200)}
                 {field("SEO Description", seoDescription, setSeoDescription, 500, true)}
-                <p className="break-words text-sm">
-                  Suggested preview · {suggestedTitle} — {suggestedDescription}
-                </p>
+                <MediaPicker label="Social sharing image · optional" uploadContext={{...context,kind:"social"}} value={socialMedia} onChange={asset=>{setSocialMedia(asset?.id??null);changed();}}/>
+                <section aria-label="Search result preview" className="min-w-0 space-y-1 rounded-lg border p-3 break-words">
+                  <small className="text-muted-foreground">hindustanjanmat.com › news › {slug||"…"}</small>
+                  <p className="font-semibold text-blue-800">{seoTitle||suggestedTitle||"Article title"}</p>
+                  <p className="text-sm">{seoDescription||suggestedDescription}</p>
+                </section>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     variant="outline"
-                    disabled={!suggestedTitle}
+                    disabled={!suggestedTitle||!!(seoTitle&&seoDescription)}
                     onClick={() => {
-                      setSeoTitle(suggestedTitle);
-                      setSeoDescription(suggestedDescription);
+                      if(!seoTitle)setSeoTitle(suggestedTitle);
+                      if(!seoDescription)setSeoDescription(suggestedDescription);
                       changed();
                     }}
                   >
@@ -1106,9 +1117,9 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
                     <h3>{suggestions.title}</h3>
                     <p>{suggestions.description}</p>
                     <Button
-                      onClick={() => {
-                        setSeoTitle(suggestions.title);
-                        setSeoDescription(suggestions.description);
+                      disabled={!!(seoTitle&&seoDescription)} onClick={() => {
+                        if(!seoTitle)setSeoTitle(suggestions.title);
+                        if(!seoDescription)setSeoDescription(suggestions.description);
                         setSuggestions(null);
                         changed();
                       }}
