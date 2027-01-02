@@ -190,14 +190,14 @@ describe("CMS list navigation", () => {
     calls.save.mockResolvedValueOnce(row).mockRejectedValueOnce(new Error("Tag is taken."));
     render(wrap(new QueryClient(), "tags"));
     fireEvent.click(await screen.findByRole("button", { name: "Add tag" }));
-    fireEvent.change(screen.getByLabelText("Name · Hindi"), { target: { value: "नगर" } });
+    fireEvent.change(screen.getByLabelText("Name · Hindi or English"), { target: { value: "नगर" } });
     expect(screen.getByLabelText("URL slug")).toHaveValue("nagar");
     fireEvent.click(screen.getByLabelText("Active and available"));
     fireEvent.click(screen.getByRole("button", { name: "Save record" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(calls.save.mock.calls[0]?.[0].data.record.is_active).toBe(false);
     fireEvent.click(await screen.findByRole("button", { name: "Edit record" }));
-    const field = screen.getByLabelText("Name · Hindi");
+    const field = screen.getByLabelText("Name · Hindi or English");
     expect(field).toHaveValue("नगर");
     fireEvent.change(field, { target: { value: "शहर" } });
     fireEvent.click(screen.getByRole("button", { name: "Save record" }));

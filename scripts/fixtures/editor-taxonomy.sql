@@ -37,6 +37,11 @@ begin
  insert into public.categories(id,name_hi,name_en,slug,display_order) values(parent,'शिक्षा','शिक्षा','education',-999);
  insert into public.categories(id,name_hi,name_en,slug,display_order,parent_id) values(child,'रोजगार','रोजगार','jobs',-999,parent);
  insert into public.tags(id,name_hi,name_en,slug) values(tag1,' उत्तर  प्रदेश ','उत्तर प्रदेश','up'),(tag2,'लखनऊ','लखनऊ','lucknow');
+ insert into public.tags(name_hi,name_en,slug) values('SBI','SBI','sbi'),('SBI डेटा लीक','SBI डेटा लीक','sbi-data-leak');
+ begin insert into public.tags(name_hi,name_en,slug) values(' sBi ','sBi','sbi-again');
+   raise exception 'Case-only duplicate accepted';exception when unique_violation then null;end;
+ begin insert into public.categories(name_hi,name_en,slug) values('SBI','SBI','english-only');
+   raise exception 'Hindi category requirement lost';exception when check_violation then null;end;
  if (select name_hi from public.tags where id=tag1) is distinct from 'उत्तर प्रदेश' then raise exception 'Whitespace normalization';end if;
  begin insert into public.tags(name_hi,name_en,slug) values('उत्तर'||chr(8204)||chr(160)||'प्रदेश','उत्तर प्रदेश','up-copy');
    raise exception 'Duplicate accepted';exception when unique_violation then null;end;

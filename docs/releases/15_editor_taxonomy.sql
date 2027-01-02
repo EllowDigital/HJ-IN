@@ -28,8 +28,10 @@ begin
  end if;
  k:=lower(new.name_hi);
  if tg_op='UPDATE' and k=lower(private.hj_clean_term(old.name_hi)) then return new; end if;
- if new.name_hi !~ '[ऄ-हक़-ॡ]' or length(new.name_hi)>200 or new.name_hi ~ '[,<>]' then
-   raise exception 'Invalid Hindi name' using errcode='23514';
+ if (tg_table_name='categories' and new.name_hi !~ '[ऄ-हक़-ॡ]') or
+    (tg_table_name='tags' and new.name_hi !~ '[a-zA-Zऄ-हक़-ॡ]') or
+    length(new.name_hi)>200 or new.name_hi ~ '[,<>]' then
+   raise exception 'Invalid category or tag name' using errcode='23514';
  end if;
  perform pg_advisory_xact_lock(hashtextextended(tg_table_name||':'||k,0));
  execute format('select exists(select from public.%I where lower(private.hj_clean_term(name_hi))=$1 and id<>$2)',tg_table_name)

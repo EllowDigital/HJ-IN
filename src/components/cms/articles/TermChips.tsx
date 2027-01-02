@@ -1,3 +1,4 @@
+import {termLanguage} from "@/lib/cms/taxonomy";
 import { X } from "lucide-react";
 type Option = { id: string; name_hi: string };
 export function TermChips({
@@ -26,7 +27,7 @@ export function TermChips({
             disabled={disabled}
             onClick={() => remove(id)}
           >
-            <span lang="hi" className="break-all">
+            <span lang={termLanguage(label)} className="break-all">
               {label}
             </span>
             <X aria-hidden size={15} className="shrink-0" />

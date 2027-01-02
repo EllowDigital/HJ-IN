@@ -19,6 +19,8 @@ import { categoryPath, secondaryCategories, type CategoryNode } from "@/lib/cms/
 import {
   matchingTerm,
   splitTags,
+  tagSlug,
+  termLanguage,
   termKey,
   termName,
   termSlug,
@@ -174,7 +176,7 @@ export function useArticleTaxonomy(
     }
     for (const item of incoming)
       if (!item.option) {
-        const issue = validateTermName(item.name);
+        const issue = validateTermName(item.name,"tags");
         if (issue || !canCreate) {
           setTagError(issue || "Choose an existing tag from the suggestions.");
           return;
@@ -191,7 +193,7 @@ export function useArticleTaxonomy(
           item.option ??
           (await persist("tags", {
             name_hi: item.name,
-            slug: termSlug(item.name),
+            slug: tagSlug(item.name),
             is_active: true,
           }));
         setTags((ids) => (ids.includes(row.id) ? ids : [...ids, row.id]));
@@ -234,10 +236,10 @@ export function useArticleTaxonomy(
           aria-busy={busy}
           aria-invalid={!!tagError}
           aria-label="समाचार टैग (Article Tags)"
-          lang="hi"
+          lang={text ? termLanguage(text):"hi"}
           readOnly={busy}
           autoComplete="off"
-          placeholder="टैग लिखें और Enter दबाएँ (जैसे: उत्तर प्रदेश, लखनऊ, शिक्षा, राजनीति)"
+          placeholder="लखनऊ, शिक्षा, SBI"
           value={text}
           onPaste={(event) => {
             const value = event.clipboardData.getData("text/plain");
@@ -280,7 +282,7 @@ export function useArticleTaxonomy(
         </Button>
       </div>
       <small className="text-muted-foreground">
-        {canCreate ? "Enter or comma adds a Hindi tag." : "Search and select an existing tag."}
+        {canCreate ? "Hindi or English · Press Enter or comma to add." : "Search and select an existing tag."}
       </small>
       {tagError && (
         <p role="alert" className="text-destructive text-sm">
@@ -293,7 +295,7 @@ export function useArticleTaxonomy(
             <button
               key={option.id}
               type="button"
-              lang="hi"
+              lang={termLanguage(option.name_hi)}
               className="flex min-h-10 w-full items-center gap-2 break-all px-3 text-left text-sm hover:bg-muted focus:bg-muted"
               disabled={busy || tags.length >= 50}
               onClick={() => void addTags(option.name_hi, option)}

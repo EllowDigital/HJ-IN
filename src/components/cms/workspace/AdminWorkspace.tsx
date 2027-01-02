@@ -31,6 +31,7 @@ import {
   Megaphone,
   BarChart3,
   Inbox,
+  Info,
   ShieldCheck,
   Settings,
   type LucideIcon,
@@ -55,6 +56,7 @@ type To =
   | "/admin/settings"
   | "/admin/analytics"
   | "/admin/profile"
+  | "/admin/about"
   | "/admin/desk"
   | "/admin/mail";
 type NavItem = { to: To; label: string; icon: LucideIcon };
@@ -208,6 +210,7 @@ export function AdminWorkspace({
           },
         ]
       : []),
+    { title:"Workspace",items:[{to:"/admin/about",label:"About",icon:Info}] },
   ];
   const all = groups.flatMap((g) => g.items);
   const isActive = (to: To) => {
