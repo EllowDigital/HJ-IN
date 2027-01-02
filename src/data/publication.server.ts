@@ -123,9 +123,8 @@ export async function readPublication(
     "section:categories!articles_category_id_fkey!inner(is_active),id,language,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,location_scope,location_state,location_city,coverage_level,published_at,updated_at,is_featured,is_breaking,article_popularity(views),article_categories(category_id),article_locations(country,state,district,city),article_media(media_asset_id,purpose)" +
     (multi ? ",translation_group_id,editorial,article_authors(author_id,position,credit)" : "") +
     (byAuthor ? ",matches_author:article_authors!inner(author_id)" : "") +
-    (filter.number
-      ? ",content,social_media_id,seo_title,seo_description,article_tags(tags(name_hi,slug,is_active))"
-      : "") +
+    (filter.number ? ",content,social_media_id,seo_title,seo_description" : "") +
+    (home || filter.number || filter.tag || filter.category ? ",article_tags(tags(name_hi,slug,is_active))" : "") +
     (filter.tag ? ",matches_tags:article_tags!inner(tags!inner(slug,is_active))" : "") +
     (category ? ",matches_categories:article_categories!inner(category_id)" : "") +
     (geo ? ",matches_locations:article_locations!inner(country,state,district,city)" : "");
