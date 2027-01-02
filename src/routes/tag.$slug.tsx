@@ -33,6 +33,7 @@ export const Route = createFileRoute("/tag/$slug")({
   headers: () => publicPageHeaders,
   head: ({ loaderData: data, params }) => ({
     meta: [
+      { property: "og:locale", content: data?.english ? "en_IN" : "hi_IN" },
       {
         title:
           (data?.topic.name_hi ?? "") +
@@ -60,7 +61,7 @@ function TagArchive() {
   const edition = english ? { lang: "en" as const } : {};
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
-    <main className="container-news py-8" lang={english ? "en" : "hi"}>
+    <section className="container-news py-8" lang={english ? "en" : "hi"}>
       <div className="section-rule mb-5 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-extrabold leading-relaxed sm:text-3xl" lang="hi">
           {topic.name_hi}
@@ -119,6 +120,6 @@ function TagArchive() {
           )}
         </nav>
       )}
-    </main>
+    </section>
   );
 }

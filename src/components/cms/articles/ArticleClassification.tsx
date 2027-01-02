@@ -1,4 +1,4 @@
-import { TermChips } from "./ArticleTaxonomy";
+import { TermChips } from "./TermChips";
 import { termKey } from "@/lib/cms/taxonomy";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
@@ -49,6 +49,11 @@ export function PrimaryCategory({
         className="min-w-0 w-full border border-input bg-background p-2"
       >
         <option value="">समाचार की श्रेणी चुनें</option>
+        {primary && !categories.some((c) => c.id === primary) && (
+          <option disabled value={primary}>
+            Inactive category · choose an active section
+          </option>
+        )}
         {onCreate && <option value="__create">+ Create New Category</option>}
         {categories.map((c) => (
           <option key={c.id} value={c.id}>

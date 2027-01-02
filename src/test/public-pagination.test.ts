@@ -3,6 +3,7 @@ const fixture = vi.hoisted(() => ({
   from: 0,
   to: 0,
   term: "",
+  sections: [{ id: "cat", slug: "national", name_hi: "देश", name_en: "National" }],
   records: Array.from({ length: 110 }, (_, i) => ({
     id: `story-${i}`,
     slug: `story-${i}`,
@@ -25,6 +26,8 @@ const fixture = vi.hoisted(() => ({
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     from: (table: string) => {
+      let categoryOffset = 0,
+        categoryEnd = 0;
       const chain = {
         select: () => chain,
         returns: () => chain,
@@ -35,6 +38,11 @@ vi.mock("@supabase/supabase-js", () => ({
         in: () => chain,
         maybeSingle: () => Promise.resolve({ data: null, error: null }),
         range: (from: number, to: number) => {
+          if (table === "categories") {
+            categoryOffset = from;
+            categoryEnd = to + 1;
+            return chain;
+          }
           fixture.from = from;
           fixture.to = to;
           return chain;
@@ -50,7 +58,7 @@ vi.mock("@supabase/supabase-js", () => ({
               table === "articles"
                 ? fixture.records.slice(fixture.from, fixture.to + 1)
                 : table === "categories"
-                  ? [{ id: "cat", slug: "national", name_hi: "देश", name_en: "National" }]
+                  ? fixture.sections.slice(categoryOffset, categoryEnd)
                   : [],
             count: table === "articles" ? 110 : 0,
           }),
@@ -81,6 +89,26 @@ describe("Complete published-news pagination", () => {
     await readPublication({ q: "library", page: 2, pageSize: 12 });
     expect(fixture.term).toBe("library");
     expect(fixture.from).toBe(12);
+  });
+  it("loads a section beyond 1,000 without moving the article page", async () => {
+    const original = fixture.sections;
+    try {
+      fixture.sections = [
+        ...Array.from({ length: 1000 }, (_, i) => ({
+          id: "id-" + i,
+          slug: "section-" + i,
+          name_hi: "समाचार",
+          name_en: "News",
+        })),
+        ...original,
+      ];
+      const page = await readPublication({ category: "national", page: 2, pageSize: 12 });
+      expect(page.categories).toHaveLength(1001);
+      expect(page.articles[0]?.category).toBe("national");
+      expect(fixture.from).toBe(12);
+    } finally {
+      fixture.sections = original;
+    }
   });
   it("handles a database out-of-range response without losing the total", async () => {
     const page = await readPublication({ page: 100, pageSize: 12 });

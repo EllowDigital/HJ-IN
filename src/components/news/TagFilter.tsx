@@ -23,7 +23,7 @@ export function TagFilter({
     return () => clearTimeout(timer);
   }, [text]);
   const tags = useQuery({
-    queryKey: ["published-list", "tags", selected ?? null, q],
+    queryKey: ["published-list", "tags", selected ?? null, selected ? "" : q],
     queryFn: () => listPublicTags({ data: selected ? { slug: selected } : { q } }),
     enabled: !!selected || open,
     staleTime: 30000,
@@ -39,7 +39,10 @@ export function TagFilter({
       {selected ? (
         <div className="flex flex-wrap items-center gap-2">
           <strong>{english ? "Topic" : "टैग"}</strong>
-          <span lang="hi">{tags.data?.[0]?.name_hi ?? selected}</span>
+          <span lang="hi">
+            {tags.data?.[0]?.name_hi ??
+              (tags.isPending ? "…" : english ? "Unavailable" : "उपलब्ध नहीं")}
+          </span>
           <Button variant="outline" size="sm" onClick={() => onPick()}>
             {english ? "Remove tag" : "टैग हटाएँ"} ×
           </Button>

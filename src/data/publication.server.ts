@@ -1,3 +1,4 @@
+import { readDirectory } from "@/lib/read-directory.server";
 import { subscriptionsReady } from "@/lib/cms/mail.server";
 import { newsroomEnabled } from "@/lib/cms/desk.server";
 import type { Editorial } from "@/lib/cms/desk";
@@ -89,23 +90,27 @@ export async function readPublication(
   const pageSize = filter.pageSize ?? 60;
   const from = ((filter.page ?? 1) - 1) * pageSize;
   const byCategory = Boolean(filter.category && filter.category !== "latest");
-  const categoryQuery = db
-    .from("categories")
-    .select("id,slug,name_hi,name_en,parent_id")
-    .eq("is_active", true)
-    .order("display_order")
-    .order("id")
-    .limit(1000);
+  const categoryQuery = () =>
+    readDirectory(
+      (first, last) =>
+        db
+          .from("categories")
+          .select("id,slug,name_hi,name_en,parent_id")
+          .eq("is_active", true)
+          .order("display_order")
+          .order("id")
+          .range(first, last),
+      "श्रेणियाँ उपलब्ध नहीं हैं।",
+    );
   // Only a section filter needs the category tree before the story query can be written.
-  const tree = byCategory ? await categoryQuery : null;
-  if (tree?.error) throw new Error("श्रेणियाँ उपलब्ध नहीं हैं।");
-  const category = tree?.data?.find((c) => c.slug === filter.category);
-  if (tree?.data && !category)
+  const tree = byCategory ? await categoryQuery() : null;
+  const category = tree?.find((c) => c.slug === filter.category);
+  if (tree && !category)
     return {
       articles: [] as Article[],
       upgraded,
       acceptingSubscriptions: subscriptionsReady(),
-      categories: tree.data,
+      categories: tree,
       settings: null,
       breaking: [],
       truncated: false,
@@ -181,10 +186,10 @@ export async function readPublication(
     articleQuery = articleQuery.eq("coverage_level", filter.coverage);
     if (filter.coverage === "none") articleQuery = articleQuery.eq("location_scope", "none");
   }
-  if (category && tree?.data)
+  if (category && tree)
     articleQuery = articleQuery.in(
       "matches_categories.category_id",
-      categoryDescendants(tree.data, category.id),
+      categoryDescendants(tree, category.id),
     );
   if (filter.q && isArticleNumber(filter.q.trim()))
     articleQuery = articleQuery.eq("article_number", Number(filter.q.trim()));
@@ -212,7 +217,7 @@ export async function readPublication(
         _lang: english ? "en" : "hi",
         _author: filter.author ?? null,
         _geo: location,
-        _categories: category && tree?.data ? categoryDescendants(tree.data, category.id) : null,
+        _categories: category && tree ? categoryDescendants(tree, category.id) : null,
         _offset: from,
         _limit: pageSize,
         _from: filter.from ? filter.from + "T00:00:00+05:30" : null,
@@ -243,7 +248,7 @@ export async function readPublication(
           .eq("setting_key", "publication")
           .maybeSingle()
       : { data: null, error: null },
-    tree ?? categoryQuery,
+    tree ?? categoryQuery(),
   ]);
   let articles = initialArticles;
   if (initialArticles.error?.code === "PGRST103") {
@@ -251,7 +256,6 @@ export async function readPublication(
     if (first.error) throw new Error("ख़बरें लोड नहीं हो सकीं।");
     articles = { ...first, data: [] };
   }
-  if (categories.error) throw new Error("श्रेणियाँ उपलब्ध नहीं हैं।");
   if (articles.error || breaking.error || settings.error) throw new Error("ख़बरें लोड नहीं हो सकीं।");
   if (ranked) {
     const order = ranked.ids;
@@ -323,7 +327,7 @@ export async function readPublication(
         .limit(1000)
     : { data: [], error: null };
   if (media.error) throw new Error("समाचार का मीडिया उपलब्ध नहीं है।");
-  const categoriesById = new Map(categories.data.map((c) => [c.id, c]));
+  const categoriesById = new Map(categories.map((c) => [c.id, c]));
   const authorsById = new Map(
     (filter.number
       ? await withPhotos(db, authors.data)
@@ -500,7 +504,7 @@ export async function readPublication(
         ]),
       ],
       categoryAncestors: categoryAncestorIds(
-        categories.data,
+        categories,
         (a.article_categories ?? [{ category_id: a.category_id }]).map((link) => link.category_id),
       )
         .map((id) => categoriesById.get(id)?.slug)
@@ -559,7 +563,7 @@ export async function readPublication(
     articles: rows,
     upgraded,
     acceptingSubscriptions: subscriptionsReady(),
-    categories: categories.data,
+    categories,
     settings: branding
       ? {
           ...branding,

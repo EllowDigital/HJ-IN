@@ -752,6 +752,9 @@
   gap: 0.65rem;
   padding: 1rem;
 }
+.record-filters > select {
+  min-width: 0;
+}
 .record-selects {
   display: contents;
 }
@@ -813,22 +816,19 @@
 }
 
 @container workspace (width >= 39rem) {
-  .record-filters[data-articles="true"] {
-    grid-template-columns: repeat(4, minmax(0, 1fr)) 2.75rem;
+  .record-filters[data-articles="true"] .record-selects {
+    display: grid;
+    grid-column: 1/-1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.65rem;
   }
-  .record-selects select:nth-child(4) {
-    grid-column: 4/-1;
+  .record-filters:has(> select) {
+    grid-template-columns: minmax(0, 1fr) minmax(9rem, auto) 2.75rem;
   }
 }
-@container workspace (width >= 60rem) {
-  .record-filters[data-articles="true"] {
-    grid-template-columns:
-      minmax(12rem, 1.6fr) repeat(3, minmax(0, 1fr)) minmax(10rem, 1.2fr)
-      2.75rem;
-  }
-  .record-filters[data-articles="true"] > div:first-child,
-  .record-selects select:nth-child(4) {
-    grid-column: auto;
+@container workspace (width >= 64rem) {
+  .record-filters[data-articles="true"] .record-selects {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 @container workspace (width < 25rem) {

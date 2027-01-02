@@ -26,6 +26,8 @@
 
 Only staff-published stories appear publicly. An empty database deliberately produces empty news pages, not sample reporting.
 
+In the [article editor](docs/newsroom.md#writing-and-classifying-a-story), use **Details** for the primary category and **Coverage** for more categories, locations and Hindi tags. The same tags link to edition-specific public archives. [Database step 15](docs/releases/15_editor_taxonomy.sql) adds category ordering, duplicate protections, revision safeguards and the upgraded editor creation policy. It needs managed review and installation. No additional environment variable is required.
+
 The Media Library reuses saved checks for unchanged images and videos. Administrators can run **Verify All Media** for a fresh check. Shared results and image replacement require the managed database updates described in the [newsroom guide](docs/newsroom.md). The guide also covers Cloudinary folders, deletion safeguards and recovery.
 
 The [newsroom upgrade report and runbook](docs/releases/README.md) covers seven roles, linked bylines, approvals, editions, the publishing calendar, notifications and Resend. The newsroom switch in `.env.example` defaults to off. The [author photo and mail report](docs/releases/author-photos-and-email.md) explains both Authors screens, the single `RESEND_API_KEY` setting, installation, the signed Auth hook, DNS evidence and remaining live checks. Stage the SQL and application together. Later grants close the legacy write path, so do not run the scripts against an active legacy editor.

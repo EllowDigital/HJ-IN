@@ -2,7 +2,7 @@ do $$
 declare
  owner_id uuid:=gen_random_uuid(); founder uuid:=gen_random_uuid(); writer uuid:=gen_random_uuid(); reviewer uuid:=gen_random_uuid(); manager uuid:=gen_random_uuid(); guest uuid:=gen_random_uuid(); senior uuid:=gen_random_uuid();
  cover uuid:=gen_random_uuid();film uuid:=gen_random_uuid();photo uuid:=gen_random_uuid();portrait uuid:=gen_random_uuid();
- cat uuid:=gen_random_uuid(); author uuid:=gen_random_uuid(); other uuid:=gen_random_uuid(); role_name text; uid uuid; result jsonb; payload jsonb; sid uuid; old_no bigint;first_publication timestamptz;second_admin uuid:=gen_random_uuid(); external_id uuid; linked uuid; event_count bigint; second jsonb; authorized boolean;
+ topic uuid:=gen_random_uuid(); secondary uuid:=gen_random_uuid(); cat uuid:=gen_random_uuid(); author uuid:=gen_random_uuid(); other uuid:=gen_random_uuid(); role_name text; uid uuid; result jsonb; payload jsonb; sid uuid; old_no bigint;first_publication timestamptz;second_admin uuid:=gen_random_uuid(); external_id uuid; linked uuid; event_count bigint; second jsonb; authorized boolean;
 begin
  foreach uid in array array[owner_id,founder,writer,reviewer,manager,guest,senior] loop
   insert into auth.users(id,email) values(uid,uid::text||'@example.invalid');
@@ -12,6 +12,8 @@ begin
  end loop;
  insert into public.staff_bootstrap(id,completed_user_id) values(true,owner_id) on conflict(id) do update set completed_user_id=owner_id;
  insert into public.categories(id,name_hi,name_en,slug) values(cat,'समाचार','News','smoke-category');
+ insert into public.categories(id,name_hi,name_en,slug,parent_id) values(secondary,'स्थानीय','Local','smoke-local',cat);
+ insert into public.tags(id,name_hi,name_en,slug) values(topic,'लखनऊ','लखनऊ','smoke-lucknow');
  foreach uid in array array[cover,film,photo,portrait] loop
  insert into public.media_assets(id,cloudinary_public_id,cloudinary_asset_id,resource_type,secure_url,format,folder,version,bytes,width,height,uploaded_by)
  values(uid,'HindustanJanmat/2026/December/'||uid,uid::text,case when uid=film then 'video' else 'image' end,
@@ -36,7 +38,7 @@ begin
  begin perform public.hj_save_profile(second_admin,owner_id,(select updated_at from public.profiles where id=owner_id),'Other name','','','','',null);raise exception 'Peer changed original owner';exception when insufficient_privilege then null;end;
  perform public.hj_save_profile(owner_id,owner_id,(select updated_at from public.profiles where id=owner_id),'Developer profile','','','','',null);
  if not exists (select from public.profiles where id=owner_id and full_name='Developer profile' and is_active) then raise exception 'Owner self service lost';end if;
- payload=jsonb_build_object('title','समाचार','language','hi','slug','first-story','category_id',cat,'author_id',author,'credits',jsonb_build_array(jsonb_build_object('id',author,'kind','primary','visible',true)),'content','{"version":1,"blocks":[{"type":"paragraph","content":[{"type":"text","text":"समाचार"}]}]}'::jsonb,'tags','[]'::jsonb,'media','[]'::jsonb,'editorial','{}'::jsonb);
+ payload=jsonb_build_object('title','समाचार','language','hi','slug','first-story','category_id',cat,'author_id',author,'credits',jsonb_build_array(jsonb_build_object('id',author,'kind','primary','visible',true)),'content','{"version":1,"blocks":[{"type":"paragraph","content":[{"type":"text","text":"समाचार"}]}]}'::jsonb,'tags',jsonb_build_array(topic),'secondary_categories',jsonb_build_array(secondary),'media','[]'::jsonb,'editorial','{}'::jsonb);
  begin perform public.hj_story(writer,'save',payload||jsonb_build_object('author_id',other));raise exception 'Impersonation succeeded';exception when insufficient_privilege then null;end;
  begin perform public.hj_story(reviewer,'save',payload);raise exception 'Editor used another byline';exception when insufficient_privilege then null;end;
  begin perform public.hj_story(senior,'save',payload);raise exception 'Unlinked senior used another author';exception when others then if sqlerrm<>'Link an author first' then raise;end if;end;
@@ -120,6 +122,8 @@ begin
  if (select count(*) from public.media_assets where id=any(array[cover,film,photo,portrait]))<>4 then raise exception 'Public asset access missing';end if;
  perform id,slug,name_hi,name_en,designation,bio_hi,bio_en,verified,public_profile,avatar_media_id,merged_into from public.authors where id=author;
  perform id,language,slug,article_number,title,subtitle,excerpt,category_id,author_id,featured_media_id,location_scope,location_state,location_city,coverage_level,published_at,updated_at,is_featured,is_breaking,translation_group_id,editorial,content,social_media_id,seo_title,seo_description from public.articles where id=linked;
+ if (select count(*) from public.article_tags where article_id in(sid,linked) and tag_id=topic)<>2 or
+ (select count(*) from public.article_categories where article_id in(sid,linked) and category_id=secondary)<>2 then raise exception 'Edition links lost';end if;
  if not exists(select from public.article_categories where article_id=linked) then raise exception 'English category unavailable';end if;
  if (select count(*) from public.article_authors where article_id=linked)<>2 then raise exception 'Internal credit exposed';end if;
  if not exists(select id from public.articles where id=linked and language='en') then raise exception 'English not visible';end if;

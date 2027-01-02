@@ -3,7 +3,7 @@ import { AuthorPhoto } from "@/components/news/AuthorPhoto";
 import { notifyPublicationChange } from "@/lib/public-cache";
 import { canAdminister } from "@/lib/cms/permissions";
 import { changeStories } from "@/lib/cms/records.functions";
-import { articleOptions, changeArticleTrash } from "@/lib/cms/articles.functions";
+import { changeArticleTrash } from "@/lib/cms/articles.functions";
 import { getStaffAccess } from "@/lib/cms/access.functions";
 import { TrashActions } from "./TrashActions";
 import { ShareStory } from "@/components/cms/articles/ShareStory";
@@ -17,6 +17,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   listRecords,
   listCategoryOptions,
+  articleFilterOptions,
   reorderCategories,
   saveRecord,
   deleteRecord,
@@ -175,11 +176,15 @@ export function RecordsPage({
     ...(articleFilters?.to ? { to: articleFilters.to } : {}),
     ...(articleFilters?.sort ? { sort: articleFilters.sort } : {}),
   };
-  const options = useServerFn(articleOptions),
+  const options = useServerFn(articleFilterOptions),
     staff = useServerFn(getStaffAccess),
     modify = useServerFn(changeStories);
-  const { data: choices } = useQuery({
-    queryKey: ["article-options"],
+  const {
+    data: choices,
+    error: optionsError,
+    refetch: reloadOptions,
+  } = useQuery({
+    queryKey: ["article-options", "filters"],
     queryFn: () => options(),
     enabled: table === "articles",
   });
@@ -541,6 +546,9 @@ export function RecordsPage({
                   onChange={(e) => onArticleFiltersChange({ category: e.target.value, page: 1 })}
                 >
                   <option value="">All categories</option>
+                  {categoryFilter && !choices?.categories.some((c) => c.id === categoryFilter) && (
+                    <option value={categoryFilter}>Selected category</option>
+                  )}
                   {choices?.categories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {categoryPath(choices?.categories ?? [], c.id)}
@@ -599,7 +607,10 @@ export function RecordsPage({
                   value={extra.author ?? ""}
                   onChange={(e) => onArticleFiltersChange({ author: e.target.value, page: 1 })}
                 >
-                  <option value="">All authors</option>
+                  <option value="">All primary authors</option>
+                  {extra.author && !choices?.authors.some((a) => a.id === extra.author) && (
+                    <option value={extra.author}>Selected author</option>
+                  )}
                   {choices?.authors.map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name_hi}
@@ -871,6 +882,14 @@ export function RecordsPage({
             )}
           </DialogContent>
         </Dialog>
+        {table === "articles" && optionsError && (
+          <p role="alert" className="p-3 text-sm text-destructive">
+            Filters could not load.{" "}
+            <Button variant="link" onClick={() => reloadOptions()}>
+              Retry filters
+            </Button>
+          </p>
+        )}
         {rows.error && (
           <div role="alert" className="border-b border-destructive/20 p-4 text-sm text-destructive">
             Records could not be refreshed.{" "}
@@ -1478,17 +1497,15 @@ export function RecordsPage({
                   </select>
                 </Label>
               )}
-              {editable !== "tags" && (
-                <Label className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    className="size-4 accent-primary"
-                    checked={record?.["is_active"] !== false}
-                    onChange={(e) => setRecord({ ...record, is_active: e.target.checked })}
-                  />{" "}
-                  Active and available
-                </Label>
-              )}
+              <Label className="flex items-center gap-3">
+                <input
+                  type="checkbox"
+                  className="size-4 accent-primary"
+                  checked={record?.["is_active"] !== false}
+                  onChange={(e) => setRecord({ ...record, is_active: e.target.checked })}
+                />{" "}
+                Active and available
+              </Label>
             </fieldset>
             {error && (
               <p role="alert" className="text-sm text-destructive">
